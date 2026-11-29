@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>IP 상세 · HOM</title>
+<link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+<div id="header"></div>
+<main class="container" id="detail"></main>
+<section class="container" id="related"></section>
+<div class="modal" id="propModal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="pmTitle">
+    <h3 id="pmTitle">협업 제안하기</h3><p class="muted" id="pmSub"></p>
+    <form class="form" id="propForm" novalidate>
+      <div class="field"><label for="pBrand">브랜드명</label><input id="pBrand" required /><div class="err"></div></div>
+      <div class="field"><label for="pType">협업 유형</label><select id="pType"><option>굿즈/MD</option><option>F&amp;B 패키지</option><option>패션</option><option>팝업스토어</option><option>디지털/광고</option></select></div>
+      <div class="field"><label for="pBudget">예산 (만원)</label><input id="pBudget" type="number" min="0" placeholder="예: 500" /></div>
+      <div class="field"><label for="pMsg">제안 내용</label><textarea id="pMsg" required placeholder="프로젝트 개요, 일정, 기대 효과 등을 적어주세요"></textarea><div class="err"></div></div>
+      <div class="form-actions"><button type="button" class="btn btn-ghost" id="pmClose">취소</button><button class="btn btn-primary">제안 보내기</button></div>
+    </form>
+  </div>
+</div>
+<div id="footer"></div>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  const { D, $, esc, icon, charSVG, sectionRow, bindScrollers, store, toast } = HOM;
+  const id = new URLSearchParams(location.search).get('id');
+  const ip = D.ips.find(i => i.id === id) || D.ips[0];
+  const cat = D.categories.find(c => c.id === ip.category);
+  document.title = ip.name + ' · HOM';
+  const likes = store.get('likes', {});
+  $('#detail').innerHTML = `<div class="detail">
+    <div class="detail-art">${charSVG(ip)}</div>
+    <div>
+      <div class="crumbs"><a href="explore.html">탐색</a> › <a href="explore.html?cat=${cat.id}">${cat.name}</a></div>
+      ${ip.enterprise ? `<span class="chip-enterprise" style="position:static;margin-bottom:10px">${icon.crown} Enterprise</span>` : ''}
+      <h1>${esc(ip.name)} ${ip.verified ? icon.verified : ''}</h1>
+      <div class="owner-line"><span class="av">${esc(ip.owner.name.replace('(주)', '').trim()[0])}</span><div><b>${esc(ip.owner.name)}</b><br /><small>${esc(ip.owner.desc)}</small></div></div>
+      <p>${esc(ip.desc)} 다양한 상품군과 캠페인에 활용할 수 있도록 표정·포즈 가이드와 스타일 가이드를 제공합니다.</p>
+      <div class="tags">${ip.tags.map(t => `<span class="tag">#${t}</span>`).join('')}<span class="tag">#${cat.name}</span></div>
+      <div class="stats"><div class="stat"><b id="likeCount">${ip.likes + (likes[ip.id] ? 1 : 0)}</b><span>관심</span></div><div class="stat"><b>${ip.collabs}</b><span>협업 진행</span></div><div class="stat"><b>${ip.verified ? '인증' : '심사중'}</b><span>IP Verified</span></div></div>
+      <div class="detail-actions"><button class="btn btn-primary btn-lg" id="propose" style="flex:1">협업 제안하기</button><button class="like-btn ${likes[ip.id] ? 'on' : ''}" id="like" aria-label="관심 IP" aria-pressed="${!!likes[ip.id]}">${icon.heart}</button></div>
+      <div class="info-box"><h3>라이선스 정보</h3><dl><dt>IP 코드</dt><dd>${ip.id}</dd><dt>등록일</dt><dd>${ip.createdAt}</dd><dt>라이선스 유형</dt><dd>로열티 / 고정 라이선스비 협의</dd><dt>가능 지역</dt><dd>대한민국, 아시아, 글로벌(협의)</dd></dl></div>
+    </div></div>`;
+  const rel = D.ips.filter(i => i.id !== ip.id && (i.category === ip.category || i.owner.id === ip.owner.id)).slice(0, 10);
+  $('#related').innerHTML = sectionRow({ title: '비슷한 IP', sub: '이 캐릭터를 본 브랜드가 함께 찾아본 IP', items: rel, href: 'explore.html?cat=' + cat.id });
+  $('#related').style.paddingBottom = '60px';
+  bindScrollers();
+
+  $('#like').onclick = () => {
+    const l = store.get('likes', {}); l[ip.id] = !l[ip.id]; store.set('likes', l);
+    $('#like').classList.toggle('on', l[ip.id]); $('#like').setAttribute('aria-pressed', l[ip.id]);
+    $('#likeCount').textContent = ip.likes + (l[ip.id] ? 1 : 0);
+    toast(l[ip.id] ? '관심 IP에 추가했어요' : '관심 IP에서 뺐어요');
+  };
+  const modal = $('#propModal');
+  $('#pmSub').textContent = `${ip.name} · ${ip.owner.name}에게 제안을 보냅니다`;
+  $('#propose').onclick = () => {
+    if (!store.get('user', null)) { toast('로그인 후 제안할 수 있어요'); setTimeout(() => location.href = 'login.html?next=' + encodeURIComponent(location.href), 800); return; }
+    modal.hidden = false; $('#pBrand').focus();
+  };
+  $('#pmClose').onclick = () => modal.hidden = true;
+  modal.onclick = e => { if (e.target === modal) modal.hidden = true; };
+  addEventListener('keydown', e => { if (e.key === 'Escape') modal.hidden = true; });
+  $('#propForm').onsubmit = e => {
+    e.preventDefault(); let ok = true;
+    [['#pBrand', '브랜드명을 입력해 주세요'], ['#pMsg', '제안 내용을 입력해 주세요']].forEach(([s, m]) => { const el = $(s); const bad = !el.value.trim(); el.parentElement.querySelector('.err').textContent = bad ? m : ''; if (bad) ok = false; });
+    if (!ok) return;
+    const props = store.get('proposals', []); props.push({ ip: ip.id, brand: $('#pBrand').value, type: $('#pType').value, at: Date.now() }); store.set('proposals', props);
+    modal.hidden = true; e.target.reset(); toast('제안을 보냈어요! 협업 채팅에서 답변을 확인하세요');
+  };
+})();
+</script>
+</body>
+</html>

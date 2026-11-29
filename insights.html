@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>인사이트 · HOM</title>
+<link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+<div id="header"></div>
+<main>
+  <section class="page-hero"><div class="container"><h1>인사이트</h1><p>캐릭터 IP 비즈니스 트렌드와 실전 가이드를 만나보세요</p></div></section>
+  <section class="container page"><div class="toolbar" id="insCats"></div><div class="ins-grid" id="insGrid"></div></section>
+</main>
+<div id="footer"></div>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  const { D, $, $$, esc, toast } = HOM;
+  const colors = { '트렌드': '#3366B6', '가이드': '#2EB8A3', '케이스': '#F37A9B', '데이터': '#9B6BF2', '인터뷰': '#F7A23B' };
+  let f = '전체';
+  const tags = ['전체', ...new Set(D.insights.map(i => i.tag))];
+  $('#insCats').innerHTML = tags.map(t => `<button class="pill" data-t="${t}">${t}</button>`).join('');
+  function render() {
+    $$('#insCats .pill').forEach(b => b.classList.toggle('on', b.dataset.t === f));
+    $('#insGrid').innerHTML = D.insights.filter(i => f === '전체' || i.tag === f).map(i => `<a href="#" class="ins-card" data-id="${i.id}">
+      <div class="ins-cover" style="background:${colors[i.tag]}">${esc(i.tag)}</div>
+      <div class="ins-body"><span class="tag">${esc(i.tag)}</span><h3>${esc(i.title)}</h3><p class="muted">${i.date} · ${i.read}분 읽기</p></div></a>`).join('');
+  }
+  $('#insCats').onclick = e => { const b = e.target.closest('.pill'); if (b) { f = b.dataset.t; render(); } };
+  $('#insGrid').onclick = e => { if (e.target.closest('.ins-card')) { e.preventDefault(); toast('데모: 아티클 본문은 준비 중이에요'); } };
+  render();
+})();
+</script>
+</body>
+</html>

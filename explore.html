@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>IP 탐색 · HOM</title>
+<link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+<div id="header"></div>
+<main>
+  <section class="page-hero"><div class="container"><h1>캐릭터 IP 탐색</h1><p>카테고리와 조건으로 우리 브랜드에 꼭 맞는 캐릭터를 찾아보세요</p></div></section>
+  <section class="container page">
+    <div class="toolbar" id="cats"></div>
+    <div class="toolbar">
+      <div class="grow" id="exSearch"></div>
+      <label class="check"><input type="checkbox" id="fVerified" /> Verified만</label>
+      <label class="check"><input type="checkbox" id="fEnt" /> Enterprise만</label>
+      <select class="select" id="sort" aria-label="정렬"><option value="rec">추천순</option><option value="popular">인기순</option><option value="new">최신순</option><option value="name">이름순</option></select>
+    </div>
+    <p class="result-count" id="count"></p>
+    <div class="grid-cards" id="grid"></div>
+    <div class="empty" id="empty" hidden>조건에 맞는 IP가 없어요. 다른 키워드로 검색해 보세요.</div>
+  </section>
+</main>
+<div id="footer"></div>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  const { D, $, $$, ipCard, searchBar } = HOM;
+  const qs = new URLSearchParams(location.search);
+  const st = { cat: qs.get('cat') || 'all', q: qs.get('q') || '', type: qs.get('type') || 'ip', verified: qs.get('verified') === '1', ent: false, sort: qs.get('sort') || 'rec' };
+  $('#exSearch').innerHTML = searchBar('sm');
+  const input = $('#exSearch input[type=search]'); input.value = st.q;
+  $('#fVerified').checked = st.verified; $('#sort').value = st.sort;
+  $('#cats').innerHTML = D.categories.map(c => `<button class="pill" data-c="${c.id}">${c.name}</button>`).join('');
+  function render() {
+    $$('#cats .pill').forEach(b => b.classList.toggle('on', b.dataset.c === st.cat));
+    const q = st.q.trim().toLowerCase();
+    let list = D.ips.filter(i =>
+      (st.cat === 'all' || i.category === st.cat) &&
+      (!st.verified || i.verified) && (!st.ent || i.enterprise) &&
+      (!q || (st.type === 'owner' ? i.owner.name : i.name + ' ' + i.owner.name + ' ' + i.desc).toLowerCase().includes(q)));
+    const s = { popular: (a, b) => b.likes - a.likes, new: (a, b) => b.createdAt.localeCompare(a.createdAt), name: (a, b) => a.name.localeCompare(b.name, 'ko'), rec: (a, b) => (b.enterprise - a.enterprise) || (b.verified - a.verified) }[st.sort];
+    list = list.slice().sort(s);
+    $('#grid').innerHTML = list.map(ipCard).join('');
+    $('#count').textContent = `총 ${list.length}개의 IP`;
+    $('#empty').hidden = list.length > 0;
+    const u = new URLSearchParams(); if (st.cat !== 'all') u.set('cat', st.cat); if (st.q) u.set('q', st.q); if (st.verified) u.set('verified', '1'); if (st.sort !== 'rec') u.set('sort', st.sort);
+    history.replaceState(null, '', 'explore.html' + (u.toString() ? '?' + u : ''));
+  }
+  $('#cats').onclick = e => { const b = e.target.closest('.pill'); if (b) { st.cat = b.dataset.c; render(); } };
+  $('#exSearch form').onsubmit = e => { if ($('#exSearch input[name=type]').value === 'matchup') return; e.preventDefault(); st.q = input.value; st.type = $('#exSearch input[name=type]').value; render(); };
+  input.oninput = () => { st.q = input.value; render(); };
+  $('#fVerified').onchange = e => { st.verified = e.target.checked; render(); };
+  $('#fEnt').onchange = e => { st.ent = e.target.checked; render(); };
+  $('#sort').onchange = e => { st.sort = e.target.value; render(); };
+  render();
+})();
+</script>
+</body>
+</html>

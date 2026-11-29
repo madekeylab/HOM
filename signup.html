@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>회원가입 · HOM</title>
+<link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+<div id="header"></div>
+<main class="auth-wrap">
+  <div class="auth-card">
+    <h1>회원가입</h1><p class="muted">무료로 시작하고 캐릭터 협업 기회를 만나보세요</p>
+    <form class="form" id="suForm" novalidate>
+      <div class="role-pick">
+        <label><input type="radio" name="role" value="holder" checked /><span>🎨 IP 홀더<br /><small>크리에이터·에이전시</small></span></label>
+        <label><input type="radio" name="role" value="brand" /><span>🏢 브랜드파트너<br /><small>브랜드·마케터</small></span></label>
+      </div>
+      <div class="field"><label for="sName">이름</label><input id="sName" autocomplete="name" required /><div class="err"></div></div>
+      <div class="field"><label for="sEmail">이메일</label><input id="sEmail" type="email" autocomplete="email" required /><div class="err"></div></div>
+      <div class="field"><label for="sPw">비밀번호 (6자 이상)</label><input id="sPw" type="password" autocomplete="new-password" required /><div class="err"></div></div>
+      <label class="check"><input type="checkbox" id="sAgree" /> 이용약관 및 개인정보처리방침에 동의합니다</label>
+      <div class="err" id="agreeErr" style="color:#E03A3A;font-size:12px"></div>
+      <button class="btn btn-primary btn-lg">가입하기</button>
+    </form>
+    <p class="auth-alt">이미 계정이 있나요? <a href="login.html">로그인</a></p>
+  </div>
+</main>
+<div id="footer"></div>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  const { $, store, toast } = HOM;
+  const role = new URLSearchParams(location.search).get('role');
+  if (role === 'brand') document.querySelector('input[value=brand]').checked = true;
+  $('#suForm').onsubmit = e => {
+    e.preventDefault();
+    const n = $('#sName'), em = $('#sEmail'), pw = $('#sPw');
+    const errs = [[n, n.value.trim() ? '' : '이름을 입력해 주세요'], [em, /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.value) ? '' : '올바른 이메일을 입력해 주세요'], [pw, pw.value.length >= 6 ? '' : '비밀번호는 6자 이상이에요']];
+    errs.forEach(([el, m]) => el.parentElement.querySelector('.err').textContent = m);
+    $('#agreeErr').textContent = $('#sAgree').checked ? '' : '약관에 동의해 주세요';
+    if (errs.some(x => x[1]) || !$('#sAgree').checked) return;
+    const accs = store.get('accounts', {}); accs[em.value] = { name: n.value.trim(), role: document.querySelector('input[name=role]:checked').value }; store.set('accounts', accs);
+    store.set('user', { name: n.value.trim() }); toast('가입을 환영해요!'); setTimeout(() => location.href = 'index.html', 700);
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>라이선싱 계산기 · HOM</title>
+<link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+<div id="header"></div>
+<main>
+  <section class="page-hero"><div class="container"><h1>라이선싱 계산기</h1><p>예상 판매량과 로열티율로 라이선스 수익을 미리 계산해 보세요</p></div></section>
+  <section class="container page calc">
+    <div class="calc-card form">
+      <div class="field"><label for="cPrice">제품 소비자가 (원)</label><input id="cPrice" type="number" value="15000" min="0" /></div>
+      <div class="field"><label for="cQty">예상 판매 수량 (개)</label><input id="cQty" type="number" value="5000" min="0" /></div>
+      <div class="field"><label for="cRate">로열티율: <b id="rateLbl">8</b>%</label><input id="cRate" type="range" min="1" max="20" value="8" /></div>
+      <div class="field"><label for="cMg">최소 보장금 MG (원)</label><input id="cMg" type="number" value="3000000" min="0" /></div>
+      <div class="field"><label for="cFee">플랫폼 수수료: <b id="feeLbl">5</b>%</label><input id="cFee" type="range" min="0" max="15" value="5" /></div>
+    </div>
+    <div class="calc-card calc-out" aria-live="polite">
+      <span>IP 홀더 예상 수령액</span>
+      <div class="big" id="outNet">-</div>
+      <dl><dt>총 매출</dt><dd id="outSales"></dd><dt>로열티 금액</dt><dd id="outRoy"></dd><dt>MG 적용 후</dt><dd id="outMg"></dd><dt>플랫폼 수수료</dt><dd id="outFee"></dd></dl>
+    </div>
+  </section>
+</main>
+<div id="footer"></div>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  const { $ } = HOM;
+  const won = n => Math.round(n).toLocaleString('ko-KR') + '원';
+  function calc() {
+    const p = +$('#cPrice').value || 0, q = +$('#cQty').value || 0, r = +$('#cRate').value, mg = +$('#cMg').value || 0, f = +$('#cFee').value;
+    $('#rateLbl').textContent = r; $('#feeLbl').textContent = f;
+    const sales = p * q, roy = sales * r / 100, base = Math.max(roy, mg), fee = base * f / 100;
+    $('#outSales').textContent = won(sales); $('#outRoy').textContent = won(roy); $('#outMg').textContent = won(base); $('#outFee').textContent = '-' + won(fee); $('#outNet').textContent = won(base - fee);
+  }
+  document.querySelectorAll('.calc input').forEach(i => i.addEventListener('input', calc)); calc();
+})();
+</script>
+</body>
+</html>

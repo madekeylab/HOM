@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>매치업 · HOM</title>
+<link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+<div id="header"></div>
+<main>
+  <section class="page-hero"><div class="container"><h1>매치업</h1><p>브랜드가 원하는 IP를 공개 모집하고, IP 홀더는 마음에 드는 프로젝트에 지원해요</p></div></section>
+  <section class="container page mu-layout">
+    <div>
+      <div class="toolbar" id="muCats"></div>
+      <div class="mu-list" id="muList"></div>
+    </div>
+    <aside class="mu-aside" id="new">
+      <h3>매치업 등록하기</h3><p class="muted" style="color:var(--ink-3);font-size:14px;margin-bottom:18px">프로젝트를 올리면 어울리는 IP의 제안을 받을 수 있어요</p>
+      <form class="form" id="muForm" novalidate>
+        <div class="field"><label for="mBrand">브랜드명</label><input id="mBrand" required /><div class="err"></div></div>
+        <div class="field"><label for="mTitle">프로젝트 제목</label><input id="mTitle" required /><div class="err"></div></div>
+        <div class="field"><label for="mType">분야</label><select id="mType"><option>F&amp;B</option><option>문구</option><option>패션</option><option>유통</option><option>팝업스토어</option><option>디지털</option></select></div>
+        <div class="field"><label for="mBudget">예산</label><input id="mBudget" placeholder="예: 500만원 / 로열티 8%" /></div>
+        <div class="field"><label for="mDeadline">모집 마감일</label><input id="mDeadline" type="date" required /><div class="err"></div></div>
+        <button class="btn btn-primary btn-lg">등록하기</button>
+      </form>
+    </aside>
+  </section>
+</main>
+<div id="footer"></div>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+(function () {
+  const { D, $, $$, esc, store, toast } = HOM;
+  let filter = 'all';
+  const types = ['all', ...new Set(D.matchups.map(m => m.type))];
+  $('#muCats').innerHTML = types.map(t => `<button class="pill" data-t="${t}">${t === 'all' ? '전체' : t}</button>`).join('');
+  const today = new Date('2026-11-29');
+  function render() {
+    const mine = store.get('matchups', []);
+    const list = [...mine, ...D.matchups].filter(m => filter === 'all' || m.type === filter);
+    const applied = store.get('applied', {});
+    $$('#muCats .pill').forEach(b => b.classList.toggle('on', b.dataset.t === filter));
+    $('#muList').innerHTML = list.map(m => {
+      const d = Math.ceil((new Date(m.deadline) - today) / 864e5);
+      const cats = (m.cats || []).map(c => D.categories.find(x => x.id === c)?.name).filter(Boolean).join(', ');
+      return `<article class="mu-card"><div><span class="brand">${esc(m.brand)} · ${esc(m.type)}</span><h3>${esc(m.title)}</h3>
+        <div class="mu-meta"><span>💰 ${esc(m.budget || '협의')}</span><span>📅 ~${esc(m.deadline)}</span>${cats ? `<span>🏷️ ${cats}</span>` : ''}<span>👥 지원 ${m.applicants + (applied[m.id] ? 1 : 0)}</span></div></div>
+        <div class="mu-side"><span class="dday">${d >= 0 ? 'D-' + d : '마감'}</span><br /><button class="btn ${applied[m.id] ? 'btn-ghost' : 'btn-primary'}" data-apply="${m.id}" ${d < 0 ? 'disabled' : ''}>${applied[m.id] ? '지원 완료' : '지원하기'}</button></div></article>`;
+    }).join('');
+  }
+  $('#muCats').onclick = e => { const b = e.target.closest('.pill'); if (b) { filter = b.dataset.t; render(); } };
+  $('#muList').onclick = e => {
+    const b = e.target.closest('[data-apply]'); if (!b) return;
+    if (!store.get('user', null)) { toast('로그인 후 지원할 수 있어요'); return; }
+    const a = store.get('applied', {}); a[b.dataset.apply] = !a[b.dataset.apply]; store.set('applied', a);
+    toast(a[b.dataset.apply] ? '지원했어요!' : '지원을 취소했어요'); render();
+  };
+  $('#muForm').onsubmit = e => {
+    e.preventDefault(); let ok = true;
+    [['#mBrand', '브랜드명을 입력해 주세요'], ['#mTitle', '제목을 입력해 주세요'], ['#mDeadline', '마감일을 선택해 주세요']].forEach(([s, m]) => { const el = $(s), bad = !el.value.trim(); el.parentElement.querySelector('.err').textContent = bad ? m : ''; if (bad) ok = false; });
+    if (!ok) return;
+    const mine = store.get('matchups', []);
+    mine.unshift({ id: 'u' + Date.now(), brand: $('#mBrand').value, title: $('#mTitle').value, type: $('#mType').value, budget: $('#mBudget').value, deadline: $('#mDeadline').value, cats: [], applicants: 0 });
+    store.set('matchups', mine); e.target.reset(); filter = 'all'; render(); toast('매치업이 등록되었어요');
+    scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  render();
+})();
+</script>
+</body>
+</html>
