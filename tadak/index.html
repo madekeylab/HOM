@@ -1,0 +1,841 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>타닥 스위치 키보드</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<style>
+/* 레이아웃: 데스크톱에선 폰 프레임 하나 + 옆 메모, 폰 폭에선 앱이 화면 전체. 키캡처럼 아래 그림자가 두꺼운 버튼이 기본 문법. */
+:root {
+  --paper: #EEF4F0;      /* 민트빛 바탕 */
+  --card: #FFFFFF;
+  --ink: #2C2A35;        /* 자두빛 먹색 */
+  --ink-2: #6B6878;
+  --ink-3: #A5A2AF;
+  --line: #E1E6E2;
+  --blue: #3D7BFF;       /* 청축 블루 = 주 액션 */
+  --blue-d: #2556C9;
+  --butter: #FFE08A;
+  --butter-d: #E6BE4A;
+  --pink: #FFB8CB;
+  --mint: #9FE3CC;
+  --sky: #CFE3FF;
+  --shadow-key: #C9D2CC;
+  --font-d: "Jua", "Gowun Dodum", "Apple SD Gothic Neo", sans-serif;
+  --font-b: "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body { background: #DCE8E1; color: var(--ink); font-family: var(--font-b); font-size: 15px; line-height: 1.5; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+input, select { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.d { font-family: var(--font-d); font-weight: 400; letter-spacing: -.2px; }
+
+/* ---------- 무대 ---------- */
+.stage { min-height: 100%; display: flex; align-items: center; justify-content: center; gap: 56px; padding-block: 24px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: radial-gradient(circle at 20% 20%, #E9F3EC 0 2px, transparent 3px) 0 0/28px 28px, #DCE8E1; }
+.phone { width: 390px; height: min(844px, calc(100vh - 48px)); min-height: 640px; background: var(--paper); border-radius: 48px; border: 10px solid #2C2A35; position: relative; overflow: hidden; overflow: clip; display: flex; flex-direction: column; box-shadow: 0 30px 60px -20px rgba(44,42,53,.35); flex-shrink: 0; }
+.note { max-width: 300px; }
+.note h1 { font-family: var(--font-d); font-size: 44px; line-height: 1.1; }
+.note h1 span { color: var(--blue); }
+.note p { color: var(--ink-2); margin-top: 12px; }
+.note ul { margin-top: 18px; list-style: none; display: grid; gap: 8px; color: var(--ink-2); font-size: 14px; }
+.note li::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 3px; background: var(--blue); margin-right: 10px; vertical-align: 2px; }
+.note .hint { margin-top: 20px; font-size: 13px; background: #fff; border-radius: 14px; padding: 12px 14px; border: 2px dashed var(--line); }
+
+.status { height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 28px; font-size: 14px; font-weight: 700; }
+.status .notch { width: 110px; height: 28px; background: #2C2A35; border-radius: 20px; }
+
+/* ---------- 화면 ---------- */
+.view { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 6px 18px 24px; scrollbar-width: none; }
+.view::-webkit-scrollbar { display: none; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 16px; }
+.top h2 { font-family: var(--font-d); font-size: 26px; }
+.sub { color: var(--ink-2); font-size: 13px; }
+.sec-t { font-family: var(--font-d); font-size: 19px; margin: 22px 0 10px; display: flex; align-items: center; justify-content: space-between; }
+.sec-t small { font-family: var(--font-b); font-size: 13px; color: var(--ink-3); }
+
+/* 키캡 버튼 */
+.kbtn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 50px; padding: 0 20px; border-radius: 16px; font-family: var(--font-d); font-size: 17px;
+  background: var(--blue); color: #fff; box-shadow: 0 5px 0 var(--blue-d); transition: transform .06s, box-shadow .06s; }
+.kbtn:active, .kbtn.down { transform: translateY(4px); box-shadow: 0 1px 0 var(--blue-d); }
+.kbtn.y { background: var(--butter); color: var(--ink); box-shadow: 0 5px 0 var(--butter-d); }
+.kbtn.y:active { box-shadow: 0 1px 0 var(--butter-d); }
+.kbtn.w { background: #fff; color: var(--ink); box-shadow: 0 5px 0 var(--shadow-key); }
+.kbtn.w:active { box-shadow: 0 1px 0 var(--shadow-key); }
+.kbtn.full { width: 100%; }
+.kbtn[disabled] { opacity: .45; pointer-events: none; }
+.card { background: var(--card); border-radius: 22px; padding: 16px; box-shadow: 0 3px 0 var(--line); }
+
+/* 홈 */
+.hello { display: flex; align-items: center; gap: 12px; }
+.hello .bubble { background: #fff; border-radius: 18px 18px 18px 4px; padding: 10px 14px; font-size: 14px; box-shadow: 0 3px 0 var(--line); }
+.now { margin-top: 16px; display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; background: var(--ink); color: #fff; border-radius: 24px; padding: 16px; box-shadow: 0 5px 0 #15141B; }
+.now .lbl { font-size: 12px; color: #BDB9C9; }
+.now .nm { font-family: var(--font-d); font-size: 22px; line-height: 1.2; }
+.now .meta { font-size: 12px; color: #BDB9C9; }
+.now button { background: rgba(255,255,255,.14); padding: 8px 12px; border-radius: 12px; font-size: 13px; }
+.typed { margin-top: 16px; min-height: 92px; background: #fff; border-radius: 20px; padding: 14px 16px; font-size: 20px; line-height: 1.4; word-break: break-all; box-shadow: inset 0 2px 0 var(--line); position: relative; }
+.typed .ph { color: var(--ink-3); font-size: 15px; }
+.typed .caret { display: inline-block; width: 2px; height: 22px; background: var(--blue); vertical-align: -4px; animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.typed .clear { position: absolute; right: 10px; bottom: 8px; font-size: 12px; color: var(--ink-3); padding: 4px 8px; }
+.vol { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 13px; color: var(--ink-2); }
+.vol input { flex: 1; accent-color: var(--blue); }
+.setup { margin-top: 18px; display: flex; gap: 12px; align-items: center; background: var(--sky); border-radius: 20px; padding: 14px; }
+.setup b { font-family: var(--font-d); font-weight: 400; font-size: 16px; display: block; }
+.setup p { font-size: 13px; color: var(--ink-2); }
+.setup .go { margin-left: auto; flex-shrink: 0; width: 36px; height: 36px; border-radius: 12px; background: #fff; display: grid; place-items: center; box-shadow: 0 3px 0 #A9C7EE; }
+
+/* 키보드 (하단 고정 영역) */
+.kb { background: #D6DCD8; padding: 8px 4px 6px; flex-shrink: 0; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.kb .row { display: flex; gap: 5px; justify-content: center; margin-bottom: 9px; padding: 0 2px; }
+.kb .row.r2 { padding: 0 18px; }
+.key { flex: 1; height: 42px; border-radius: 8px; background: #fff; box-shadow: 0 3px 0 #9EA8A2; font-size: 18px; display: grid; place-items: center; transition: transform .04s, box-shadow .04s, background .1s; min-width: 0; }
+.key.fn { background: #B9C2BC; font-size: 14px; flex: 1.4; }
+.key.space { flex: 4.6; font-size: 13px; color: var(--ink-2); }
+.key.ent { flex: 1.9; background: var(--blue); color: #fff; box-shadow: 0 3px 0 var(--blue-d); font-size: 14px; }
+.key.on { background: #B9C2BC; }
+.key.down { transform: translateY(3px); box-shadow: 0 0 0 #9EA8A2; }
+.key.ent.down { box-shadow: 0 0 0 var(--blue-d); }
+.kb .tag { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 11px; color: var(--ink-2); margin-bottom: 6px; }
+.pop { position: absolute; pointer-events: none; font-family: var(--font-d); color: var(--blue); font-size: 14px; animation: pop .5s ease-out forwards; z-index: 30; }
+@keyframes pop { to { transform: translateY(-34px) rotate(var(--r)); opacity: 0; } }
+
+/* 탭바 */
+.tabs { flex-shrink: 0; height: 76px; padding-bottom: env(safe-area-inset-bottom, 0px); background: #fff; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; border-top: 2px solid var(--line); }
+.tab { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--ink-3); padding: 6px 0; }
+.tab svg { width: 24px; height: 24px; }
+.tab.on { color: var(--ink); }
+.tab.on svg { color: var(--blue); }
+.tab.rec { position: relative; top: -10px; padding: 0; }
+.tab.rec .disc { width: 54px; height: 54px; border-radius: 20px; background: var(--butter); box-shadow: 0 5px 0 var(--butter-d); display: grid; place-items: center; color: var(--ink); }
+.tab.rec .disc .dot { width: 20px; height: 20px; border-radius: 50%; background: #FF5D6C; box-shadow: 0 0 0 5px #fff; }
+.tab.rec > span:last-child { margin-top: 7px; color: var(--ink); }
+
+/* 칩/검색 */
+.search { display: flex; align-items: center; gap: 8px; height: 46px; background: #fff; border-radius: 16px; padding: 0 14px; box-shadow: inset 0 2px 0 var(--line); }
+.search input { flex: 1; border: 0; outline: 0; background: none; min-width: 0; }
+.chips { display: flex; gap: 8px; overflow-x: auto; margin: 12px -18px 4px; padding: 2px 18px 6px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex-shrink: 0; height: 36px; padding: 0 14px; border-radius: 12px; background: #fff; box-shadow: 0 3px 0 var(--line); font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+.chip.on { background: var(--ink); color: #fff; box-shadow: 0 3px 0 #15141B; }
+.chip .sw { width: 10px; height: 10px; border-radius: 3px; }
+
+/* 스위치 카드 */
+.list { display: grid; gap: 10px; margin-top: 8px; }
+.sw-card { display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: center; background: #fff; border-radius: 20px; padding: 12px; box-shadow: 0 3px 0 var(--line); text-align: left; width: 100%; }
+.sw-card .nm { font-family: var(--font-d); font-size: 17px; line-height: 1.2; }
+.sw-card .meta { font-size: 12px; color: var(--ink-2); display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
+.sw-card .using { font-size: 11px; color: var(--blue); font-weight: 700; }
+.pill { font-size: 11px; padding: 1px 7px; border-radius: 6px; background: var(--paper); color: var(--ink-2); }
+.play { width: 44px; height: 44px; border-radius: 14px; background: var(--paper); display: grid; place-items: center; box-shadow: 0 3px 0 var(--line); }
+.play:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
+.play.playing { background: var(--butter); }
+.stem-box { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--paper); }
+
+/* 바텀시트 */
+.dim { position: absolute; inset: 0; background: rgba(44,42,53,.35); z-index: 40; opacity: 0; transition: opacity .2s; }
+.dim.show { opacity: 1; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 41; background: var(--paper); border-radius: 30px 30px 0 0; padding: 10px 18px calc(22px + env(safe-area-inset-bottom, 0px)); max-height: 88%; overflow-y: auto; transform: translateY(100%); transition: transform .28s cubic-bezier(.2,.9,.3,1.1); }
+.sheet.show { transform: none; }
+.grab { width: 44px; height: 5px; border-radius: 3px; background: var(--ink-3); margin: 0 auto 14px; opacity: .5; }
+.sw-hero { display: flex; gap: 16px; align-items: center; }
+.sw-hero .stem-box { width: 92px; height: 92px; border-radius: 26px; background: #fff; box-shadow: 0 4px 0 var(--line); }
+.sw-hero h3 { font-family: var(--font-d); font-size: 26px; font-weight: 400; line-height: 1.15; }
+.specs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+.spec { background: #fff; border-radius: 16px; padding: 10px 12px; box-shadow: 0 3px 0 var(--line); }
+.spec b { display: block; font-family: var(--font-d); font-weight: 400; font-size: 20px; font-variant-numeric: tabular-nums; }
+.spec span { font-size: 11px; color: var(--ink-3); }
+.pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+.pad { height: 64px; border-radius: 14px; background: #fff; box-shadow: 0 4px 0 var(--shadow-key); font-size: 13px; display: grid; place-items: center; transition: transform .05s, box-shadow .05s; }
+.pad.down { transform: translateY(3px); box-shadow: 0 1px 0 var(--shadow-key); }
+.rec-by { display: flex; align-items: center; gap: 10px; margin-top: 14px; background: #fff; border-radius: 16px; padding: 10px 12px; font-size: 13px; color: var(--ink-2); }
+.ava { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; font-family: var(--font-d); font-size: 15px; color: var(--ink); flex-shrink: 0; }
+.sheet-actions { display: grid; grid-template-columns: auto 1fr; gap: 10px; margin-top: 18px; }
+.like { width: 50px; height: 50px; border-radius: 16px; background: #fff; box-shadow: 0 5px 0 var(--shadow-key); display: grid; place-items: center; color: var(--ink-3); }
+.like.on { color: #FF5D7A; }
+.like svg { width: 24px; height: 24px; }
+
+/* 녹음 */
+.steps { display: flex; gap: 6px; margin-bottom: 16px; }
+.steps i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.steps i.on { background: var(--blue); }
+.field { margin-bottom: 14px; }
+.field label { display: block; font-size: 13px; color: var(--ink-2); margin-bottom: 6px; }
+.field input[type=text] { width: 100%; height: 48px; border: 0; border-radius: 14px; background: #fff; padding: 0 14px; box-shadow: inset 0 2px 0 var(--line); outline: 0; }
+.field input[type=text]:focus { box-shadow: inset 0 0 0 2px var(--blue); }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button { height: 38px; padding: 0 12px; border-radius: 12px; background: #fff; box-shadow: 0 3px 0 var(--line); font-size: 14px; }
+.seg button.on { background: var(--ink); color: #fff; box-shadow: 0 3px 0 #15141B; }
+.colors { display: flex; flex-wrap: wrap; gap: 8px; }
+.colors button { width: 36px; height: 36px; border-radius: 12px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.12); border: 2px solid rgba(0,0,0,.06); }
+.colors button.on { outline: 3px solid var(--ink); outline-offset: 2px; }
+.wanted { display: flex; gap: 6px; flex-wrap: wrap; }
+.wanted button { font-size: 12px; padding: 5px 10px; border-radius: 10px; background: var(--butter); }
+.err { color: #E0465A; font-size: 12px; margin-top: 4px; min-height: 16px; }
+
+.kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+.kind { background: #fff; border-radius: 16px; padding: 10px 4px; text-align: center; font-size: 12px; box-shadow: 0 3px 0 var(--line); color: var(--ink-2); }
+.kind b { display: block; font-family: var(--font-d); font-weight: 400; font-size: 15px; color: var(--ink); }
+.kind.cur { box-shadow: 0 0 0 3px var(--blue), 0 3px 0 var(--line); }
+.kind.done { background: #E3F7EE; }
+.rec-stage { background: #fff; border-radius: 26px; padding: 22px 18px; text-align: center; box-shadow: 0 4px 0 var(--line); }
+.rec-stage h3 { font-family: var(--font-d); font-weight: 400; font-size: 22px; }
+.rec-stage p { font-size: 13px; color: var(--ink-2); }
+.meter { display: flex; align-items: flex-end; justify-content: center; gap: 4px; height: 70px; margin: 18px 0; }
+.meter i { width: 8px; border-radius: 4px; background: var(--sky); height: 6px; transition: height .06s; }
+.meter.live i { background: var(--blue); }
+.recbtn { width: 92px; height: 92px; border-radius: 30px; background: #FF5D6C; box-shadow: 0 6px 0 #D23B4B; color: #fff; display: grid; place-items: center; margin: 0 auto; font-family: var(--font-d); font-size: 15px; transition: transform .06s; }
+.recbtn:active { transform: translateY(4px); box-shadow: 0 2px 0 #D23B4B; }
+.recbtn.on { background: var(--ink); box-shadow: 0 6px 0 #15141B; animation: breathe 1s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(.96); } }
+.presses { display: flex; justify-content: center; gap: 6px; margin-top: 16px; }
+.presses i { width: 14px; height: 14px; border-radius: 5px; background: var(--line); transition: background .15s, transform .15s; }
+.presses i.hit { background: var(--mint); transform: scale(1.2); }
+.tips { margin-top: 14px; background: var(--butter); border-radius: 18px; padding: 12px 14px; font-size: 13px; }
+.tips b { font-family: var(--font-d); font-weight: 400; }
+.notice { font-size: 12px; background: #FFF1F3; color: #A3384A; border-radius: 12px; padding: 8px 12px; margin-bottom: 12px; }
+.done-wrap { text-align: center; padding-top: 24px; }
+.done-wrap h2 { font-family: var(--font-d); font-weight: 400; font-size: 28px; margin-top: 12px; line-height: 1.25; }
+.done-wrap .no { display: inline-block; margin-top: 10px; background: var(--butter); border-radius: 10px; padding: 3px 10px; font-family: var(--font-d); }
+
+/* 도감 */
+.progress { background: var(--ink); color: #fff; border-radius: 24px; padding: 18px; box-shadow: 0 5px 0 #15141B; }
+.progress .big { font-family: var(--font-d); font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
+.progress .big small { font-size: 16px; color: #BDB9C9; }
+.bar { height: 14px; border-radius: 7px; background: rgba(255,255,255,.15); margin-top: 14px; overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 7px; background: repeating-linear-gradient(-45deg, var(--butter) 0 8px, #FFD25E 8px 16px); }
+.progress p { font-size: 13px; color: #BDB9C9; margin-top: 10px; }
+.dex { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.slot { aspect-ratio: 1/1.15; background: #fff; border-radius: 16px; box-shadow: 0 3px 0 var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px 4px; font-size: 11px; text-align: center; line-height: 1.2; }
+.slot .no { font-size: 10px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.slot.empty { background: transparent; box-shadow: none; border: 2px dashed #C3CCC6; color: var(--ink-3); }
+.slot.empty svg { opacity: .35; filter: grayscale(1); }
+.brand-t { font-family: var(--font-d); font-size: 15px; margin: 18px 0 8px; color: var(--ink-2); }
+
+/* 마이 */
+.me { display: flex; align-items: center; gap: 14px; }
+.me .ava { width: 64px; height: 64px; border-radius: 22px; font-size: 26px; background: var(--pink); }
+.me h2 { font-family: var(--font-d); font-weight: 400; font-size: 24px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+.badges { display: flex; gap: 8px; flex-wrap: wrap; }
+.badge { display: inline-flex; align-items: center; gap: 6px; background: #fff; border-radius: 12px; padding: 6px 10px; font-size: 13px; box-shadow: 0 3px 0 var(--line); }
+.badge.lock { opacity: .45; }
+.row-set { display: flex; align-items: center; justify-content: space-between; padding: 14px 4px; border-bottom: 2px solid var(--line); font-size: 15px; gap: 12px; }
+.row-set:last-child { border-bottom: 0; }
+.row-set small { display: block; color: var(--ink-3); font-size: 12px; }
+.tog { width: 52px; height: 32px; border-radius: 16px; background: #C9D2CC; position: relative; transition: background .2s; flex-shrink: 0; }
+.tog::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 2px 0 rgba(0,0,0,.1); }
+.tog.on { background: var(--blue); }
+.tog.on::after { transform: translateX(20px); }
+.empty-box { text-align: center; padding: 22px 10px; color: var(--ink-3); font-size: 14px; }
+.guide li { margin: 0 0 12px 0; list-style: none; display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: start; }
+.guide li span { width: 30px; height: 30px; border-radius: 10px; background: var(--butter); display: grid; place-items: center; font-family: var(--font-d); }
+
+.toast { position: absolute; left: 50%; bottom: 96px; transform: translate(-50%, 20px); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 14px; font-size: 14px; opacity: 0; pointer-events: none; transition: .2s; z-index: 60; white-space: nowrap; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.wiggle { animation: wiggle 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes wiggle { 0%, 70%, 100% { transform: rotate(0); } 78% { transform: rotate(-6deg); } 86% { transform: rotate(5deg); } 93% { transform: rotate(-2deg); } }
+.confetti { position: absolute; top: -10px; width: 8px; height: 12px; border-radius: 2px; z-index: 70; animation: fall 1.6s ease-in forwards; }
+@keyframes fall { to { transform: translateY(820px) rotate(540deg); } }
+@media (prefers-reduced-motion: reduce) { .wiggle, .recbtn.on, .typed .caret { animation: none; } .confetti { display: none; } }
+
+/* 폰 폭: 앱이 화면 전체 */
+@media (max-width: 760px) {
+  body { background: var(--paper); }
+  .stage { padding: 0; display: block; height: 100%; background: var(--paper); }
+  .note { display: none; }
+  .phone { width: 100%; height: 100%; height: 100dvh; min-height: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .status { display: none; }
+  .view { padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px)); padding-top: 14px; }
+  .sheet { padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px)); }
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone" id="phone">
+    <div class="status" aria-hidden="true"><span>9:41</span><span class="notch"></span><span>●●● ▮</span></div>
+    <main class="view" id="view" aria-live="polite"></main>
+    <div id="kbSlot"></div>
+    <nav class="tabs" id="tabs" aria-label="메뉴"></nav>
+    <div class="dim" id="dim" hidden></div>
+    <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="스위치 정보" hidden></section>
+    <div class="toast" id="toast" role="status"></div>
+  </div>
+  <aside class="note">
+    <h1>타닥<span>.</span></h1>
+    <p>내 폰 키보드를 진짜 기계식 스위치 소리로. 누구나 녹음하고, 모두가 같이 쓰는 스위치 소리 도감이에요.</p>
+    <ul>
+      <li>홈에서 키를 눌러 소리를 들어보세요</li>
+      <li>컴퓨터 키보드로 쳐도 소리가 나요</li>
+      <li>가운데 노란 버튼으로 녹음해 보세요</li>
+      <li>도감의 빈칸은 아직 아무도 녹음 안 한 스위치예요</li>
+    </ul>
+    <p class="hint">프로토타입이에요. 스위치 소리는 녹음 대신 합성음으로 들려드리고, 마이크를 못 쓰는 환경에선 가상 녹음으로 흐름만 보여줘요.</p>
+  </aside>
+</div>
+<script>
+(function () {
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("tadak:" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("tadak:" + k, JSON.stringify(v)); } catch (e) {} }
+};
+
+/* ================= 데이터 (예시) ================= */
+const TYPES = { click: "클릭", tactile: "택타일", linear: "리니어", silent: "저소음", topre: "무접점" };
+const COLORS = ["#2F6BFF", "#8B5A3C", "#E8424A", "#2B2B2B", "#F48FB1", "#B8BEC6", "#3FA34D", "#F2C230", "#34B38A", "#F5F5F5", "#213A7A", "#B9A4F0", "#FF9EC4", "#C9C2B8", "#9C7BE0", "#FFE5A0"];
+const NICKS = ["타닥러버", "저소음요정", "키캡수집가", "도각도각", "윤활장인", "청축은사랑", "새벽타건러", "보강판탐험가"];
+const AVA = ["#FFB8CB", "#9FE3CC", "#CFE3FF", "#FFE08A", "#D9CCFF"];
+// [브랜드, 이름, 타입, 색, 압력gf, 이동mm, 녹음수(0=미녹음)]
+const RAW = [
+  ["체리", "청축", "click", 0, 60, 4.0, 12], ["체리", "갈축", "tactile", 1, 55, 4.0, 9], ["체리", "적축", "linear", 2, 45, 4.0, 15],
+  ["체리", "흑축", "linear", 3, 60, 4.0, 4], ["체리", "저소음 적축", "silent", 4, 45, 3.7, 7], ["체리", "은축", "linear", 5, 45, 3.4, 3],
+  ["체리", "녹축", "click", 6, 80, 4.0, 0], ["체리", "클리어축", "tactile", 9, 65, 4.0, 0],
+  ["게이트론", "황축", "linear", 7, 50, 4.0, 6], ["게이트론", "밀키 옐로", "linear", 15, 50, 4.0, 5], ["게이트론", "잉크 블랙", "linear", 3, 60, 4.0, 2],
+  ["게이트론", "청축", "click", 0, 55, 4.0, 3], ["게이트론", "갈축", "tactile", 1, 55, 4.0, 2], ["게이트론", "오일킹", "linear", 3, 55, 3.5, 0],
+  ["카일", "박스 제이드", "click", 8, 50, 3.6, 4], ["카일", "박스 화이트", "click", 9, 55, 3.6, 3], ["카일", "박스 네이비", "click", 10, 90, 3.6, 1],
+  ["카일", "박스 브라운", "tactile", 1, 60, 3.6, 0], ["카일", "박스 레드", "linear", 2, 45, 3.6, 0],
+  ["아코", "크림 옐로", "linear", 15, 50, 4.0, 5], ["아코", "라벤더 퍼플", "tactile", 11, 36, 4.0, 2], ["아코", "젤리 핑크", "linear", 12, 37, 4.0, 3],
+  ["오테뮤", "청축", "click", 0, 60, 4.0, 8], ["오테뮤", "갈축", "tactile", 1, 55, 4.0, 4], ["오테뮤", "적축", "linear", 2, 50, 4.0, 0],
+  ["토프레", "무접점 45g", "topre", 13, 45, 4.0, 6], ["토프레", "저소음 35g", "topre", 13, 35, 4.0, 2], ["토프레", "변가중", "topre", 13, 45, 4.0, 0],
+  ["듀록", "알파카", "linear", 15, 62, 4.0, 2], ["듀록", "T1", "tactile", 9, 67, 4.0, 1], ["제일", "질리오스 V2", "silent", 14, 67, 4.0, 1],
+  ["글로리어스", "판다", "tactile", 9, 67, 4.0, 3], ["드롭", "홀리 판다", "tactile", 9, 67, 4.0, 0], ["게이트론", "실버", "linear", 5, 45, 3.4, 0],
+  ["체리", "저소음 흑축", "silent", 3, 60, 3.7, 0], ["카일", "미드나잇 프로", "silent", 3, 45, 3.6, 0]
+];
+function hash(s) { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+let SW = RAW.map((r, i) => {
+  const name = r[0] + " " + r[1], h = hash(name);
+  return { id: "s" + (i + 1), no: i + 1, brand: r[0], name: r[1], full: name, type: r[2], color: COLORS[r[3]], gf: r[4], mm: r[5], recs: r[6],
+    likes: r[6] ? 40 + (h % 900) : 0, by: NICKS[h % NICKS.length], ava: AVA[h % AVA.length], board: ["알루미늄 하우징", "폴리카보네이트", "풀윤활", "PE폼 튜닝", "황동 보강판"][h % 5] };
+});
+const mine = store.get("mine", []);           // 내가 녹음한 스위치 메타데이터
+mine.forEach(m => { const s = SW.find(x => x.full === m.full); if (s) { s.recs = Math.max(1, s.recs + 1); s.by = "나"; } else SW.push(Object.assign({}, m, { recs: 1, likes: 0, by: "나", ava: "#FFB8CB", mine: true, no: SW.length + 1, id: "u" + SW.length })); });
+
+/* ================= 상태 ================= */
+const S = {
+  tab: "home", cur: store.get("cur", "s1"), likes: store.get("likes", {}), vol: store.get("vol", 0.8),
+  haptic: store.get("haptic", true), perKey: store.get("perKey", true),
+  text: [], shift: false, filter: "all", q: "", rec: null
+};
+const swById = id => SW.find(s => s.id === id) || SW[0];
+const recorded = () => SW.filter(s => s.recs > 0);
+
+/* ================= 소리 합성 ================= */
+let AC = null, NOISE = null;
+function ac() {
+  if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; AC = new C(); }
+  if (AC.state === "suspended") AC.resume();
+  if (!NOISE) { NOISE = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = NOISE.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  return AC;
+}
+const BASE = {
+  click:   { thock: 2100, q: 5, decay: .045, body: .35, tick: 4600, tickAmt: .9, click: 1, vol: 1 },
+  tactile: { thock: 1200, q: 3, decay: .06, body: .55, tick: 3600, tickAmt: .35, bump: 1, vol: .9 },
+  linear:  { thock: 950, q: 2.5, decay: .065, body: .6, tick: 3400, tickAmt: .25, vol: .85 },
+  silent:  { thock: 520, q: 1.6, decay: .04, body: .45, tick: 2600, tickAmt: .04, vol: .55 },
+  topre:   { thock: 640, q: 2.2, decay: .09, body: .85, tick: 2400, tickAmt: .12, vol: .9 }
+};
+function params(sw) {
+  const h = hash(sw.full), p = Object.assign({}, BASE[sw.type] || BASE.linear);
+  const v = ((h % 100) / 100 - .5);
+  p.thock *= 1 + v * .35; p.decay *= 1 + ((h >> 3) % 10) / 40; p.body *= (sw.gf / 55) ** .3;
+  return p;
+}
+function hit(c, out, t, f, q, dur, amp) {
+  const src = c.createBufferSource(); src.buffer = NOISE;
+  const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = f; bp.Q.value = q;
+  const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(amp, t + .002); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(bp); bp.connect(g); g.connect(out); src.start(t, Math.random() * .8); src.stop(t + dur + .05);
+}
+function thump(c, out, t, f, amp, dur) {
+  const o = c.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .45, t + dur);
+  const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(amp, t + .003); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + .02);
+}
+function playSynth(sw, kind, when) {
+  const c = ac(); if (!c) return;
+  const p = params(sw), t = when || c.currentTime + .005;
+  const out = c.createGain(); out.gain.value = S.vol * p.vol * .9; out.connect(c.destination);
+  const km = S.perKey ? ({ key: 1, space: .62, enter: .78, back: .88 }[kind] || 1) : 1;
+  const big = kind === "space" || kind === "enter";
+  const j = 1 + (Math.random() - .5) * .1;
+  let t0 = t;
+  if (p.click) { hit(c, out, t, 5200 * j, 7, .012, .9); hit(c, out, t + .006, 3800 * j, 6, .015, .5); t0 = t + .018; }
+  if (p.bump) { hit(c, out, t, 800 * j, 2, .02, .25); t0 = t + .012; }
+  hit(c, out, t0, p.thock * km * j, p.q, p.decay * (big ? 1.5 : 1), .9);
+  thump(c, out, t0, 180 * km * j, p.body * .8, p.decay * 1.6);
+  hit(c, out, t0, p.tick * j, 3, .012, p.tickAmt * .6);
+  if (big) hit(c, out, t0 + .028, p.thock * .5, 2, .05, .35); // 스테빌 덜컥
+  hit(c, out, t0 + .09 + Math.random() * .03, p.thock * 1.3 * j, p.q, .025, .25); // 올라올 때
+}
+function playBuffer(buf) {
+  const c = ac(); if (!c) return;
+  const s = c.createBufferSource(); s.buffer = buf; const g = c.createGain(); g.gain.value = S.vol * 1.4;
+  s.connect(g); g.connect(c.destination); s.start();
+}
+const userSounds = {}; // 스위치 id → {key:[AudioBuffer], ...} (이 세션에서 녹음한 실제 소리)
+function playKey(sw, kind) {
+  const u = userSounds[sw.id];
+  if (u && u[kind] && u[kind].length) return playBuffer(u[kind][Math.floor(Math.random() * u[kind].length)]);
+  if (u && u.key && u.key.length) return playBuffer(u.key[Math.floor(Math.random() * u.key.length)]);
+  playSynth(sw, kind);
+  if (S.haptic && navigator.vibrate) try { navigator.vibrate(6); } catch (e) {}
+}
+function preview(sw, btn) {
+  const c = ac(); if (!c) return;
+  const seq = ["key", "key", "key", "back", "key", "space", "key", "key", "enter"];
+  seq.forEach((k, i) => setTimeout(() => playKey(sw, k), i * 130 + Math.random() * 40));
+  if (btn) { btn.classList.add("playing"); setTimeout(() => btn.classList.remove("playing"), seq.length * 135); }
+}
+
+/* ================= 일러스트 ================= */
+function stem(color, size = 40) {
+  const light = ["#F5F5F5", "#FFE5A0", "#C9C2B8", "#B8BEC6"].includes(color);
+  return `<svg width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true">
+    <rect x="3" y="5" width="34" height="32" rx="9" fill="#2C2A35" opacity=".08"/>
+    <rect x="3" y="3" width="34" height="32" rx="9" fill="#E9ECEA"/>
+    <rect x="7" y="7" width="26" height="24" rx="7" fill="#F7F8F7"/>
+    <path d="M17 9h6v7h7v6h-7v7h-6v-7h-7v-6h7z" fill="${color}" ${light ? 'stroke="#BFC5C1" stroke-width="1"' : ""}/>
+  </svg>`;
+}
+function mascot(size = 64, mood = "smile", color = "#FFE08A") {
+  const face = mood === "wow"
+    ? `<ellipse cx="25" cy="31" rx="2.6" ry="3.2" fill="#2C2A35"/><ellipse cx="39" cy="31" rx="2.6" ry="3.2" fill="#2C2A35"/><ellipse cx="32" cy="39" rx="3" ry="3.6" fill="#2C2A35"/>`
+    : `<path d="M22 31q3-3 6 0M36 31q3-3 6 0" stroke="#2C2A35" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M29 37q3 3 6 0" stroke="#2C2A35" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+    <ellipse cx="32" cy="60" rx="20" ry="3" fill="#2C2A35" opacity=".12"/>
+    <rect x="22" y="52" width="6" height="7" rx="3" fill="#2C2A35"/><rect x="36" y="52" width="6" height="7" rx="3" fill="#2C2A35"/>
+    <path d="M8 22c0-6 3-9 9-9h30c6 0 9 3 9 9v24c0 5-3 8-8 8H16c-5 0-8-3-8-8z" fill="${color}"/>
+    <path d="M8 22c0-6 3-9 9-9h30c6 0 9 3 9 9v24c0 5-3 8-8 8H16c-5 0-8-3-8-8z" fill="none" stroke="#2C2A35" stroke-width="2.5"/>
+    <rect x="14" y="17" width="36" height="30" rx="7" fill="#fff" opacity=".55"/>
+    ${face}<circle cx="19" cy="37" r="3" fill="#FF8FA6" opacity=".6"/><circle cx="45" cy="37" r="3" fill="#FF8FA6" opacity=".6"/>
+  </svg>`;
+}
+const IC = {
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg>',
+  find: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg>',
+  dex: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2" stroke-dasharray="2.5 2"/></svg>',
+  me: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="9" r="4"/><path d="M4.5 20c1.5-4 4.3-5.5 7.5-5.5s6 1.5 7.5 5.5"/></svg>',
+  play: '<svg width="18" height="18" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.8l-10-6.5A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg>',
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.5 4.5 7 4.5c2.1 0 3.6 1.1 5 2.9 1.4-1.8 2.9-2.9 5-2.9 3.5 0 5.6 3.4 4.3 6.8C19.5 15.9 12 20.5 12 20.5z" fill="currentColor"/></svg>',
+  arrow: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>'
+};
+
+/* ================= 한글 조합 ================= */
+const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ", JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ";
+const JONG = ["", "ㄱ", "ㄲ", "ㄳ", "ㄴ", "ㄵ", "ㄶ", "ㄷ", "ㄹ", "ㄺ", "ㄻ", "ㄼ", "ㄽ", "ㄾ", "ㄿ", "ㅀ", "ㅁ", "ㅂ", "ㅄ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"];
+const VV = { "ㅗㅏ": "ㅘ", "ㅗㅐ": "ㅙ", "ㅗㅣ": "ㅚ", "ㅜㅓ": "ㅝ", "ㅜㅔ": "ㅞ", "ㅜㅣ": "ㅟ", "ㅡㅣ": "ㅢ" };
+const CC = { "ㄱㅅ": "ㄳ", "ㄴㅈ": "ㄵ", "ㄴㅎ": "ㄶ", "ㄹㄱ": "ㄺ", "ㄹㅁ": "ㄻ", "ㄹㅂ": "ㄼ", "ㄹㅅ": "ㄽ", "ㄹㅌ": "ㄾ", "ㄹㅍ": "ㄿ", "ㄹㅎ": "ㅀ", "ㅂㅅ": "ㅄ" };
+function compose(jamos) {
+  let out = "", cur = {};
+  const flush = () => {
+    if (cur.cho && cur.jung) { const jg = cur.jong ? (cur.jong.length > 1 ? CC[cur.jong] : cur.jong) : "";
+      out += String.fromCharCode(0xAC00 + (CHO.indexOf(cur.cho) * 21 + JUNG.indexOf(cur.jung)) * 28 + JONG.indexOf(jg)); }
+    else out += (cur.cho || "") + (cur.jung || "");
+    cur = {};
+  };
+  for (const j of jamos) {
+    if (JUNG.includes(j)) {
+      if (cur.cho && !cur.jung) cur.jung = j;
+      else if (cur.jung && !cur.jong && VV[cur.jung + j]) cur.jung = VV[cur.jung + j];
+      else if (cur.jung && cur.jong) { const last = cur.jong.slice(-1); cur.jong = cur.jong.slice(0, -1); flush(); cur = { cho: last, jung: j }; }
+      else { flush(); out += j; }
+    } else if (CHO.includes(j)) {
+      if (cur.cho && cur.jung && !cur.jong && JONG.includes(j)) cur.jong = j;
+      else if (cur.jong && cur.jong.length === 1 && CC[cur.jong + j]) cur.jong += j;
+      else { flush(); cur = { cho: j }; }
+    } else { flush(); out += j; }
+  }
+  flush(); return out;
+}
+
+/* ================= 키보드 ================= */
+const ROWS = [["ㅂ", "ㅈ", "ㄷ", "ㄱ", "ㅅ", "ㅛ", "ㅕ", "ㅑ", "ㅐ", "ㅔ"], ["ㅁ", "ㄴ", "ㅇ", "ㄹ", "ㅎ", "ㅗ", "ㅓ", "ㅏ", "ㅣ"], ["ㅋ", "ㅌ", "ㅊ", "ㅍ", "ㅠ", "ㅜ", "ㅡ"]];
+const SHIFT = { "ㅂ": "ㅃ", "ㅈ": "ㅉ", "ㄷ": "ㄸ", "ㄱ": "ㄲ", "ㅅ": "ㅆ", "ㅐ": "ㅒ", "ㅔ": "ㅖ" };
+const QW = "qwertyuiopasdfghjklzxcvbnm", HJ = "ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔㅁㄴㅇㄹㅎㅗㅓㅏㅣㅋㅌㅊㅍㅠㅜㅡ";
+function keyboardHTML() {
+  const sw = swById(S.cur);
+  const r = k => `<button class="key" data-k="${k}" aria-label="${k}">${S.shift && SHIFT[k] ? SHIFT[k] : k}</button>`;
+  return `<div class="kb" id="kb" role="group" aria-label="테스트 키보드">
+    <div class="tag">${stem(sw.color, 14)} <span>${esc(sw.full)} 소리로 치는 중</span></div>
+    <div class="row">${ROWS[0].map(r).join("")}</div>
+    <div class="row r2">${ROWS[1].map(r).join("")}</div>
+    <div class="row"><button class="key fn ${S.shift ? "on" : ""}" data-k="shift" aria-label="쉬프트">⇧</button>${ROWS[2].map(r).join("")}<button class="key fn" data-k="back" aria-label="지우기">⌫</button></div>
+    <div class="row"><button class="key fn" data-k="num">123</button><button class="key fn" data-k="emoji" aria-label="이모지">☺</button><button class="key space" data-k="space">타닥 · ${esc(sw.name)}</button><button class="key ent" data-k="enter">줄바꿈</button></div>
+  </div>`;
+}
+function press(k, el) {
+  const sw = swById(S.cur);
+  const kind = k === "space" ? "space" : k === "enter" ? "enter" : k === "back" ? "back" : "key";
+  playKey(sw, kind);
+  if (el) { el.classList.add("down"); setTimeout(() => el.classList.remove("down"), 90); popAt(el); }
+  if (k === "shift") { S.shift = !S.shift; mountKeyboard(); return; }
+  if (k === "back") S.text.pop();
+  else if (k === "space") S.text.push(" ");
+  else if (k === "enter") S.text.push("\n");
+  else if (k === "num" || k === "emoji") { S.text.push(k === "emoji" ? "♪" : "1"); }
+  else { S.text.push(S.shift && SHIFT[k] ? SHIFT[k] : k); if (S.shift) { S.shift = false; mountKeyboard(); } }
+  if (S.text.length > 160) S.text.splice(0, S.text.length - 160);
+  renderTyped();
+}
+const POPS = ["타", "닥", "탁", "딸깍", "도각"];
+function popAt(el) {
+  const ph = $("#phone").getBoundingClientRect(), r = el.getBoundingClientRect();
+  const p = document.createElement("span"); p.className = "pop";
+  const sw = swById(S.cur);
+  p.textContent = sw.type === "click" ? "딸깍" : sw.type === "silent" ? "소옥" : sw.type === "topre" ? "도각" : POPS[Math.floor(Math.random() * 3)];
+  p.style.left = (r.left - ph.left + r.width / 2 - 12) + "px"; p.style.top = (r.top - ph.top - 10) + "px"; p.style.setProperty("--r", (Math.random() * 30 - 15) + "deg");
+  $("#phone").appendChild(p); setTimeout(() => p.remove(), 520);
+}
+function mountKeyboard() {
+  const slot = $("#kbSlot");
+  slot.innerHTML = S.tab === "home" && !S.rec ? keyboardHTML() : "";
+  const kb = $("#kb"); if (!kb) return;
+  kb.addEventListener("pointerdown", e => { const b = e.target.closest(".key"); if (!b) return; e.preventDefault(); press(b.dataset.k, b); });
+  kb.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest(".key")) { e.preventDefault(); press(e.target.dataset.k, e.target); } });
+}
+function renderTyped() {
+  const t = $("#typed"); if (!t) return;
+  const s = compose(S.text);
+  t.innerHTML = (s ? esc(s).replace(/\n/g, "<br>") : '<span class="ph">아래 키보드를 눌러보세요. 컴퓨터 키보드로 쳐도 돼요.</span>') + '<span class="caret"></span>' + (s ? '<button class="clear" id="clear">모두 지우기</button>' : "");
+  const c = $("#clear"); if (c) c.onclick = () => { S.text = []; renderTyped(); };
+}
+document.addEventListener("keydown", e => {
+  if (S.tab !== "home" || S.rec || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.matches("input, textarea") || $("#sheet").classList.contains("show")) return;
+  const k = e.key.toLowerCase(); let id = null;
+  if (k.length === 1 && QW.includes(k)) id = HJ[QW.indexOf(k)];
+  else if (e.key === " ") id = "space"; else if (e.key === "Enter") id = "enter"; else if (e.key === "Backspace") id = "back";
+  if (!id) return;
+  if (e.target.closest && e.target.closest(".key, button")) { if (id === "space" || id === "enter") return; }
+  e.preventDefault();
+  const el = $(`#kb .key[data-k="${id}"]`);
+  if (e.shiftKey && SHIFT[id]) { S.text.push(SHIFT[id]); playKey(swById(S.cur), "key"); if (el) { el.classList.add("down"); setTimeout(() => el.classList.remove("down"), 90); popAt(el); } renderTyped(); return; }
+  press(id, el);
+});
+
+/* ================= 화면 ================= */
+function card(sw) {
+  const using = sw.id === S.cur;
+  return `<div class="sw-card" role="button" tabindex="0" data-open="${sw.id}">
+    <div class="stem-box">${stem(sw.color, 40)}</div>
+    <div style="min-width:0"><div class="nm">${esc(sw.full)}</div>
+      <div class="meta"><span class="pill">${TYPES[sw.type]}</span><span class="pill">${sw.gf}gf</span><span>♥ ${sw.likes + (S.likes[sw.id] ? 1 : 0)}</span><span>· 녹음 ${sw.recs}개</span></div>
+      ${using ? '<div class="using">지금 쓰는 중</div>' : ""}</div>
+    <button class="play" data-play="${sw.id}" aria-label="${esc(sw.full)} 미리듣기">${IC.play}</button>
+  </div>`;
+}
+const views = {
+  home() {
+    const sw = swById(S.cur);
+    const setupDone = store.get("setup", false);
+    return `<div class="hello"><div class="wiggle">${mascot(56)}</div><div class="bubble">오늘은 <b>${esc(sw.name)}</b> 기분이네요!<br>한 번 쳐볼까요?</div></div>
+      <div class="now"><div class="stem-box" style="background:#3A3845">${stem(sw.color, 40)}</div>
+        <div style="min-width:0"><div class="lbl">지금 쓰는 스위치</div><div class="nm">${esc(sw.full)}</div><div class="meta">${TYPES[sw.type]} · ${sw.gf}gf · ${sw.by === "나" ? "내가 녹음" : "@" + esc(sw.by) + " 녹음"}</div></div>
+        <button id="change">바꾸기</button></div>
+      <div class="typed" id="typed"></div>
+      <div class="vol"><span>소리</span><input type="range" id="vol" min="0" max="1" step=".05" value="${S.vol}" aria-label="키 소리 크기"><span>${Math.round(S.vol * 100)}</span></div>
+      ${setupDone ? "" : `<button class="setup" id="setupBtn" style="width:100%;text-align:left"><div>${mascot(40, "wow", "#CFE3FF")}</div><div><b>실제 키보드에 적용하기</b><p>설정에서 타닥 키보드를 추가하면 모든 앱에서 이 소리가 나요</p></div><span class="go">${IC.arrow}</span></button>`}`;
+  },
+  find() {
+    const types = [["all", "전체"], ...Object.entries(TYPES)];
+    const q = S.q.trim();
+    let list = recorded().filter(s => (S.filter === "all" || s.type === S.filter) && (!q || s.full.includes(q)));
+    list.sort((a, b) => (b.likes + (S.likes[b.id] ? 1 : 0)) - (a.likes + (S.likes[a.id] ? 1 : 0)));
+    return `<div class="top"><div><h2>스위치 찾기</h2><p class="sub">모두가 녹음한 ${recorded().length}가지 소리</p></div></div>
+      <label class="search">${IC.find.replace("<svg", '<svg width="20" height="20"')}<input id="q" type="search" placeholder="청축, 저소음, 토프레…" value="${esc(S.q)}" aria-label="스위치 검색"></label>
+      <div class="chips" role="tablist">${types.map(([k, v]) => `<button class="chip ${S.filter === k ? "on" : ""}" data-f="${k}">${v}</button>`).join("")}</div>
+      <div class="sec-t">인기 순 <small>▶ 눌러서 바로 들어보기</small></div>
+      <div class="list" id="list">${list.map(card).join("") || `<div class="empty-box">${mascot(56, "wow")}<p style="margin-top:8px">아직 녹음된 "${esc(q)}" 소리가 없어요.<br>첫 번째로 녹음해 볼까요?</p><button class="kbtn y" style="margin-top:12px" data-goto="rec">녹음하러 가기</button></div>`}</div>`;
+  },
+  dex() {
+    const total = SW.length, got = recorded().length, pct = Math.round(got / total * 100);
+    const brands = [...new Set(SW.map(s => s.brand))];
+    return `<div class="top"><div><h2>스위치 도감</h2><p class="sub">세상의 모든 스위치를 같이 모아요</p></div></div>
+      <div class="progress"><div class="big">${got}<small> / ${total}종</small></div><div class="bar"><i style="width:${pct}%"></i></div>
+        <p>${pct}% 모았어요. 빈칸을 누르면 그 스위치의 첫 녹음자가 될 수 있어요.</p></div>
+      ${brands.map(b => `<div class="brand-t">${esc(b)}</div><div class="dex">${SW.filter(s => s.brand === b).map(s => s.recs
+        ? `<button class="slot" data-open="${s.id}"><span class="no">No.${String(s.no).padStart(3, "0")}</span>${stem(s.color, 32)}<span>${esc(s.name)}</span></button>`
+        : `<button class="slot empty" data-want="${s.id}" aria-label="${esc(s.full)} 녹음하기"><span class="no">No.${String(s.no).padStart(3, "0")}</span>${stem(s.color, 32)}<span>${esc(s.name)}</span></button>`).join("")}</div>`).join("")}`;
+  },
+  me() {
+    const myRecs = SW.filter(s => s.by === "나");
+    const liked = SW.filter(s => S.likes[s.id]);
+    return `<div class="me"><div class="ava">타</div><div><h2>새벽타건러</h2><p class="sub">녹음 ${myRecs.length} · 좋아요 ${liked.length}</p></div></div>
+      <div class="stats"><div class="spec"><b>${myRecs.length}</b><span>내 녹음</span></div><div class="spec"><b>${myRecs.reduce((a, s) => a + (s.firstBy ? 1 : 0), 0)}</b><span>첫 녹음</span></div><div class="spec"><b>${liked.length}</b><span>좋아요</span></div></div>
+      <div class="sec-t">배지</div>
+      <div class="badges"><span class="badge ${myRecs.length ? "" : "lock"}">🎙 첫 녹음</span><span class="badge ${myRecs.some(s => s.firstBy) ? "" : "lock"}">🌱 도감 개척자</span><span class="badge ${liked.length >= 3 ? "" : "lock"}">💛 소리 수집가</span><span class="badge lock">🏆 녹음 10개</span></div>
+      <div class="sec-t">내가 녹음한 스위치</div>
+      <div class="list">${myRecs.map(card).join("") || `<div class="empty-box">아직 녹음한 스위치가 없어요.<br><button class="kbtn y" style="margin-top:12px" data-goto="rec">첫 녹음 하기</button></div>`}</div>
+      <div class="sec-t">좋아요한 스위치</div>
+      <div class="list">${liked.map(card).join("") || '<div class="empty-box">마음에 드는 소리에 ♥를 눌러 모아보세요.</div>'}</div>
+      <div class="sec-t">설정</div>
+      <div class="card" style="padding:4px 14px">
+        <div class="row-set"><div>키마다 다른 소리<small>스페이스·엔터·지우기는 더 묵직하게</small></div><button class="tog ${S.perKey ? "on" : ""}" data-tog="perKey" role="switch" aria-checked="${S.perKey}" aria-label="키마다 다른 소리"></button></div>
+        <div class="row-set"><div>진동 함께<small>소리와 함께 가볍게 톡</small></div><button class="tog ${S.haptic ? "on" : ""}" data-tog="haptic" role="switch" aria-checked="${S.haptic}" aria-label="진동"></button></div>
+        <button class="row-set" id="guideBtn" style="width:100%;text-align:left"><div>키보드 설정 방법<small>타닥 키보드 추가 · 전체 접근 허용</small></div>${IC.arrow}</button>
+      </div>`;
+  }
+};
+
+/* ================= 녹음 흐름 ================= */
+const KINDS = [["key", "일반 키", "아무 글자 키"], ["space", "스페이스", "긴 스페이스바"], ["enter", "엔터", "엔터 키"], ["back", "지우기", "백스페이스"]];
+function startRec(prefill) {
+  S.rec = { step: 1, name: prefill ? prefill.name : "", brand: prefill ? prefill.brand : "", type: prefill ? prefill.type : "linear", color: prefill ? prefill.color : COLORS[2],
+    board: "", target: prefill ? prefill.id : null, kindIdx: 0, done: {}, sim: false, mic: null };
+  go("rec");
+}
+function recView() {
+  const R = S.rec;
+  const steps = `<div class="steps">${[1, 2, 3].map(i => `<i class="${R.step >= i ? "on" : ""}"></i>`).join("")}</div>`;
+  const head = t => `<div class="top"><div><h2>${t}</h2></div><button class="kbtn w" style="height:38px;padding:0 12px;font-size:14px" id="recClose">닫기</button></div>`;
+  if (R.step === 1) {
+    const wanted = SW.filter(s => !s.recs).slice(0, 6);
+    return head("스위치 녹음하기") + steps + `
+      <div class="field"><label>아직 아무도 녹음 안 한 스위치</label><div class="wanted">${wanted.map(s => `<button data-pick="${s.id}">${esc(s.full)}</button>`).join("")}</div></div>
+      <div class="field"><label for="fBrand">제조사</label><input type="text" id="fBrand" value="${esc(R.brand)}" placeholder="예: 체리, 게이트론, 카일"></div>
+      <div class="field"><label for="fName">스위치 이름</label><input type="text" id="fName" value="${esc(R.name)}" placeholder="예: 청축, 밀키 옐로"><div class="err" id="nameErr"></div></div>
+      <div class="field"><label>느낌</label><div class="seg" id="fType">${Object.entries(TYPES).map(([k, v]) => `<button class="${R.type === k ? "on" : ""}" data-t="${k}">${v}</button>`).join("")}</div></div>
+      <div class="field"><label>축 색깔</label><div class="colors" id="fColor">${COLORS.map(c => `<button class="${R.color === c ? "on" : ""}" style="background:${c}" data-c="${c}" aria-label="색 ${c}"></button>`).join("")}</div></div>
+      <div class="field"><label for="fBoard">내 키보드 (선택)</label><input type="text" id="fBoard" value="${esc(R.board)}" placeholder="예: 알루미늄 하우징, 풀윤활"></div>
+      <button class="kbtn full" id="toStep2">다음: 소리 녹음</button>`;
+  }
+  if (R.step === 2) {
+    const k = KINDS[R.kindIdx];
+    return head(esc((R.brand ? R.brand + " " : "") + R.name)) + steps +
+      (R.sim ? '<div class="notice">여기선 마이크를 쓸 수 없어서 가상 녹음으로 보여드려요. 앱에서는 진짜 소리가 녹음돼요.</div>' : "") + `
+      <div class="kinds">${KINDS.map((x, i) => `<div class="kind ${i === R.kindIdx ? "cur" : ""} ${R.done[x[0]] ? "done" : ""}"><b>${x[1]}</b>${R.done[x[0]] ? "완료 ✓" : i === R.kindIdx ? "지금" : "대기"}</div>`).join("")}</div>
+      <div class="rec-stage">
+        <h3>${k[2]}를 5번 눌러주세요</h3><p>녹음 버튼을 누르고 4초 동안 천천히 또각또각</p>
+        <div class="meter" id="meter">${Array.from({ length: 21 }, () => "<i></i>").join("")}</div>
+        <button class="recbtn" id="recBtn" aria-label="녹음 시작">녹음</button>
+        <div class="presses" id="presses">${"<i></i>".repeat(5)}</div>
+      </div>
+      <div class="tips"><b>잘 녹음하는 꿀팁</b><br>조용한 곳에서, 폰을 키보드 위 10cm쯤에 두세요. 키를 끝까지 눌렀다 떼면 가장 그 스위치다운 소리가 담겨요.</div>`;
+  }
+  if (R.step === 3) {
+    return head("들어보고 올리기") + steps + `
+      <div class="card" style="text-align:center"><div style="display:flex;justify-content:center">${stem(R.color, 64)}</div>
+        <div class="d" style="font-size:22px;margin-top:8px">${esc((R.brand ? R.brand + " " : "") + R.name)}</div><p class="sub">${TYPES[R.type]}${R.board ? " · " + esc(R.board) : ""}</p></div>
+      <div class="sec-t">키별로 들어보기 <small>눌러서 재생</small></div>
+      <div class="pads">${KINDS.map(x => `<button class="pad" data-pad="${x[0]}">${x[1]}</button>`).join("")}</div>
+      <button class="kbtn w full" style="margin-top:16px" id="retake">처음부터 다시 녹음</button>
+      <button class="kbtn y full" style="margin-top:12px" id="upload">모두에게 공유하기</button>
+      <p class="sub" style="text-align:center;margin-top:10px">공유하면 누구나 이 소리를 키보드에 쓸 수 있어요</p>`;
+  }
+  if (R.step === 4) {
+    return `<div class="done-wrap"><div style="display:flex;justify-content:center">${mascot(120, "wow")}</div>
+      <h2>${esc(R.name)} 소리가<br>도감에 들어갔어요!</h2><span class="no">No.${String(R.no).padStart(3, "0")}${R.first ? " · 첫 녹음자 🌱" : ""}</span>
+      <p class="sub" style="margin-top:12px">이제 모두가 이 소리로 타닥타닥 칠 수 있어요.</p>
+      <button class="kbtn full" style="margin-top:28px" id="applyNew">내 키보드에 바로 적용</button>
+      <button class="kbtn w full" style="margin-top:12px" data-goto="dex">도감 보러 가기</button></div>`;
+  }
+}
+function bindRec() {
+  const R = S.rec;
+  const close = $("#recClose"); if (close) close.onclick = () => { stopMic(); S.rec = null; go(S.prevTab || "home"); };
+  if (R.step === 1) {
+    $$("[data-pick]").forEach(b => b.onclick = () => { const s = swById(b.dataset.pick); Object.assign(R, { name: s.name, brand: s.brand, type: s.type, color: s.color, target: s.id }); render(); });
+    $("#fType").onclick = e => { const b = e.target.closest("[data-t]"); if (b) { R.type = b.dataset.t; sync(); render(); } };
+    $("#fColor").onclick = e => { const b = e.target.closest("[data-c]"); if (b) { R.color = b.dataset.c; sync(); render(); } };
+    const sync = () => { R.name = $("#fName").value.trim(); R.brand = $("#fBrand").value.trim(); R.board = $("#fBoard").value.trim(); };
+    ["#fName", "#fBrand", "#fBoard"].forEach(s => $(s).oninput = sync);
+    $("#toStep2").onclick = () => { sync(); if (!R.name) { $("#nameErr").textContent = "스위치 이름을 적어주세요"; $("#fName").focus(); return; } R.step = 2; render(); };
+  }
+  if (R.step === 2) $("#recBtn").onclick = () => recordKind();
+  if (R.step === 3) {
+    const tmp = { id: "tmp", full: R.brand + " " + R.name, type: R.type, gf: 55 };
+    $$(".pad").forEach(p => p.onpointerdown = e => { e.preventDefault(); p.classList.add("down"); setTimeout(() => p.classList.remove("down"), 90); playKey(tmp, p.dataset.pad); });
+    $("#retake").onclick = () => { R.done = {}; R.kindIdx = 0; delete userSounds.tmp; R.step = 2; render(); };
+    $("#upload").onclick = () => finishUpload();
+  }
+  if (R.step === 4) $("#applyNew").onclick = () => { setCur(R.newId); S.rec = null; go("home"); toast("타닥! 새 소리로 바꿨어요"); };
+}
+function stopMic() { const R = S.rec; if (R && R.mic) { R.mic.getTracks().forEach(t => t.stop()); R.mic = null; } }
+async function getMic() {
+  const R = S.rec;
+  if (R.mic) return R.mic;
+  if (R.sim || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { R.sim = true; return null; }
+  try { R.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); return R.mic; }
+  catch (e) { R.sim = true; return null; }
+}
+async function recordKind() {
+  const R = S.rec, btn = $("#recBtn"); if (!btn || btn.classList.contains("on")) return;
+  const c = ac(); btn.classList.add("on"); btn.textContent = "4";
+  const kind = KINDS[R.kindIdx][0];
+  const stream = await getMic();
+  if (R.sim && !$(".notice")) $(".rec-stage").insertAdjacentHTML("beforebegin", '<div class="notice">여기선 마이크를 쓸 수 없어서 가상 녹음으로 보여드려요. 앱에서는 진짜 소리가 녹음돼요.</div>');
+  const bars = $$("#meter i"); $("#meter").classList.add("live");
+  const dots = $$("#presses i");
+  let secs = 4; const cd = setInterval(() => { secs--; if (secs > 0) btn.textContent = secs; }, 1000);
+  const tmp = { id: "tmp", full: R.brand + " " + R.name, type: R.type, gf: 55 };
+  if (!stream) { // 가상 녹음
+    let n = 0; const level = { v: 0 };
+    const raf = () => { level.v *= .82; bars.forEach((b, i) => b.style.height = (6 + level.v * (60 - Math.abs(i - 10) * 4) * (0.6 + Math.random() * .4)) + "px"); if (btn.classList.contains("on")) requestAnimationFrame(raf); };
+    raf();
+    for (let i = 0; i < 5; i++) setTimeout(() => { playSynth(tmp, kind); level.v = 1; dots[n] && dots[n].classList.add("hit"); n++; }, 450 + i * 650);
+    setTimeout(() => endKind(cd, bars), 4000);
+    return;
+  }
+  const src = c.createMediaStreamSource(stream), an = c.createAnalyser(); an.fftSize = 1024; src.connect(an);
+  const data = new Float32Array(an.fftSize); let hits = 0, lastHit = 0, floor = 0.01;
+  const rec = new MediaRecorder(stream), chunks = [];
+  rec.ondataavailable = e => chunks.push(e.data);
+  const raf = () => {
+    an.getFloatTimeDomainData(data); let pk = 0; for (const x of data) pk = Math.max(pk, Math.abs(x));
+    floor = floor * .98 + Math.min(pk, .05) * .02;
+    bars.forEach((b, i) => b.style.height = (6 + Math.min(1, pk * 4) * (60 - Math.abs(i - 10) * 4) * (0.6 + Math.random() * .4)) + "px");
+    const now = performance.now();
+    if (pk > Math.max(.06, floor * 5) && now - lastHit > 150 && hits < 5) { dots[hits].classList.add("hit"); hits++; lastHit = now; }
+    if (btn.classList.contains("on")) requestAnimationFrame(raf);
+  };
+  rec.onstop = async () => {
+    try {
+      const buf = await c.decodeAudioData(await new Blob(chunks).arrayBuffer());
+      const slices = slice(c, buf);
+      userSounds.tmp = userSounds.tmp || {};
+      if (slices.length) userSounds.tmp[kind] = slices;
+      if (!slices.length) toast("소리가 작게 들렸어요. 조금 더 가까이서 해볼까요?");
+    } catch (e) { toast("녹음을 읽지 못했어요. 다시 해볼까요?"); }
+    src.disconnect();
+  };
+  rec.start(); raf();
+  setTimeout(() => { rec.stop(); endKind(cd, bars); }, 4000);
+}
+// 녹음에서 타건 순간을 찾아 짧은 조각으로 자르기
+function slice(c, buf) {
+  const d = buf.getChannelData(0), sr = buf.sampleRate, win = Math.floor(sr * .005);
+  const env = []; for (let i = 0; i < d.length; i += win) { let m = 0; for (let j = i; j < Math.min(i + win, d.length); j++) m = Math.max(m, Math.abs(d[j])); env.push(m); }
+  const peak = Math.max(...env), sorted = env.slice().sort((a, b) => a - b), floor = sorted[Math.floor(sorted.length * .3)] || 0;
+  const th = Math.max(peak * .25, floor * 5, .02), out = []; let last = -1e9;
+  env.forEach((v, i) => {
+    if (v > th && i - last > 30) { // 150ms 간격
+      last = i; const start = Math.max(0, i * win - Math.floor(sr * .008)), len = Math.min(Math.floor(sr * .16), d.length - start);
+      const b = c.createBuffer(1, len, sr), o = b.getChannelData(0);
+      for (let k = 0; k < len; k++) o[k] = d[start + k] * (k > len * .6 ? (len - k) / (len * .4) : 1) / Math.max(peak, .05) * .7;
+      out.push(b);
+    }
+  });
+  return out.slice(0, 8);
+}
+function endKind(cd, bars) {
+  clearInterval(cd);
+  const R = S.rec; if (!R) return;
+  const btn = $("#recBtn"); if (btn) { btn.classList.remove("on"); btn.textContent = "녹음"; }
+  bars.forEach(b => b.style.height = "6px");
+  R.done[KINDS[R.kindIdx][0]] = true;
+  setTimeout(() => {
+    if (!S.rec || S.rec.step !== 2) return;
+    if (R.kindIdx < KINDS.length - 1) { R.kindIdx++; render(); toast("좋아요! 다음 키로 넘어가요"); }
+    else { stopMic(); R.step = 3; render(); }
+  }, 700);
+}
+function finishUpload() {
+  const R = S.rec, full = (R.brand ? R.brand + " " : "") + R.name;
+  let sw = R.target ? swById(R.target) : SW.find(s => s.full === full);
+  const first = !sw || !sw.recs;
+  if (!sw) { sw = { id: "u" + Date.now(), no: SW.length + 1, brand: R.brand || "기타", name: R.name, full, type: R.type, color: R.color, gf: 55, mm: 4.0, recs: 0, likes: 0, board: R.board }; SW.push(sw); }
+  sw.recs++; sw.by = "나"; sw.ava = "#FFB8CB"; sw.firstBy = first || sw.firstBy;
+  if (userSounds.tmp) { userSounds[sw.id] = userSounds.tmp; delete userSounds.tmp; }
+  const m = store.get("mine", []); if (!m.some(x => x.full === sw.full)) m.push({ full: sw.full, brand: sw.brand, name: sw.name, type: sw.type, color: sw.color, gf: sw.gf, mm: sw.mm, firstBy: first }); store.set("mine", m);
+  Object.assign(R, { step: 4, no: sw.no, first, newId: sw.id }); render(); confetti();
+}
+
+/* ================= 시트 / 공통 ================= */
+function openSheet(id) {
+  const sw = swById(id), sh = $("#sheet"), dim = $("#dim");
+  const liked = !!S.likes[sw.id];
+  sh.innerHTML = `<div class="grab"></div>
+    <div class="sw-hero"><div class="stem-box">${stem(sw.color, 64)}</div><div><span class="pill">${TYPES[sw.type]}</span><h3>${esc(sw.full)}</h3><p class="sub">No.${String(sw.no).padStart(3, "0")} · ♥ ${sw.likes + (liked ? 1 : 0)}</p></div></div>
+    <div class="specs"><div class="spec"><b>${sw.gf}<small style="font-size:12px">gf</small></b><span>누르는 힘</span></div><div class="spec"><b>${sw.mm.toFixed(1)}<small style="font-size:12px">mm</small></b><span>눌리는 깊이</span></div><div class="spec"><b>${sw.type === "click" ? "딸깍" : sw.type === "tactile" ? "구분감" : sw.type === "silent" ? "소곤" : sw.type === "topre" ? "도각" : "매끈"}</b><span>느낌</span></div></div>
+    <div class="sec-t">키별 소리 <small>패드를 눌러보세요</small></div>
+    <div class="pads">${KINDS.map(x => `<button class="pad" data-pad="${x[0]}">${x[1]}</button>`).join("")}</div>
+    <div class="rec-by"><span class="ava" style="background:${sw.ava}">${esc(sw.by[0])}</span><div>${sw.by === "나" ? "내가 녹음한 소리" : "@" + esc(sw.by) + " 님의 녹음"}<br><small>${esc(sw.board || "기본 키보드")} · 녹음 ${sw.recs}개 중 인기 1위</small></div></div>
+    <div class="sheet-actions"><button class="like ${liked ? "on" : ""}" id="likeBtn" aria-pressed="${liked}" aria-label="좋아요">${IC.heart}</button>
+      <button class="kbtn full" id="applyBtn" ${sw.id === S.cur ? "disabled" : ""}>${sw.id === S.cur ? "지금 쓰는 중" : "이 소리로 바꾸기"}</button></div>`;
+  dim.hidden = false; sh.hidden = false;
+  requestAnimationFrame(() => { dim.classList.add("show"); sh.classList.add("show"); });
+  $$(".pad", sh).forEach(p => p.onpointerdown = e => { e.preventDefault(); p.classList.add("down"); setTimeout(() => p.classList.remove("down"), 90); playKey(sw, p.dataset.pad); });
+  $("#likeBtn").onclick = () => { S.likes[sw.id] = !S.likes[sw.id]; store.set("likes", S.likes); openSheet(sw.id); render(true); toast(S.likes[sw.id] ? "좋아요한 스위치에 담았어요" : "좋아요를 취소했어요"); };
+  $("#applyBtn").onclick = () => { setCur(sw.id); closeSheet(); toast(`타닥! ${sw.name} 소리로 바꿨어요`); playKey(sw, "enter"); };
+}
+function closeSheet() {
+  const sh = $("#sheet"), dim = $("#dim");
+  sh.classList.remove("show"); dim.classList.remove("show");
+  setTimeout(() => { sh.hidden = true; dim.hidden = true; }, 260);
+}
+$("#dim").onclick = closeSheet;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#sheet").classList.contains("show")) closeSheet(); });
+function guideSheet() {
+  const sh = $("#sheet"), dim = $("#dim");
+  sh.innerHTML = `<div class="grab"></div><div class="sw-hero">${mascot(72)}<div><h3>키보드에 적용하기</h3><p class="sub">한 번만 해두면 모든 앱에서 타닥 소리가 나요</p></div></div>
+    <ol class="guide" style="margin-top:18px">
+      <li><span>1</span><div><b>설정 › 일반 › 키보드</b> 로 가요</div></li>
+      <li><span>2</span><div><b>새로운 키보드 추가</b>에서 <b>타닥</b>을 골라요</div></li>
+      <li><span>3</span><div><b>타닥 › 전체 접근 허용</b>을 켜요<br><small class="sub">소리를 재생하려면 꼭 필요해요. 입력한 글자는 저장하거나 보내지 않아요.</small></div></li>
+      <li><span>4</span><div>글자 칠 때 🌐 버튼을 길게 눌러 <b>타닥</b>으로 바꾸면 끝!</div></li>
+    </ol>
+    <button class="kbtn full" id="guideDone">다 했어요</button>`;
+  dim.hidden = false; sh.hidden = false; requestAnimationFrame(() => { dim.classList.add("show"); sh.classList.add("show"); });
+  $("#guideDone").onclick = () => { store.set("setup", true); closeSheet(); render(); toast("설정 완료! 이제 어디서든 타닥타닥"); };
+}
+function setCur(id) { S.cur = id; store.set("cur", id); render(); }
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1900); }
+function confetti() {
+  const ph = $("#phone"), cs = ["#FFE08A", "#FFB8CB", "#9FE3CC", "#3D7BFF", "#FF5D6C"];
+  for (let i = 0; i < 40; i++) { const c = document.createElement("i"); c.className = "confetti"; c.style.left = Math.random() * 100 + "%"; c.style.background = cs[i % 5]; c.style.animationDelay = Math.random() * .5 + "s"; ph.appendChild(c); setTimeout(() => c.remove(), 2300); }
+}
+
+function tabsHTML() {
+  const t = (id, label, ic) => `<button class="tab ${S.tab === id ? "on" : ""}" data-tab="${id}" aria-current="${S.tab === id}">${ic}<span>${label}</span></button>`;
+  return t("home", "홈", IC.home) + t("find", "찾기", IC.find) +
+    `<button class="tab rec" data-tab="rec" aria-label="녹음하기"><span class="disc"><span class="dot"></span></span><span>녹음</span></button>` +
+    t("dex", "도감", IC.dex) + t("me", "마이", IC.me);
+}
+function go(tab) {
+  if (tab === "rec" && !S.rec) return startRec();
+  if (tab !== "rec") { if (S.rec) stopMic(); S.rec = null; S.prevTab = tab; }
+  S.tab = tab; render(); $("#view").scrollTop = 0;
+}
+function render(keepScroll) {
+  const v = $("#view"), top = v.scrollTop;
+  v.innerHTML = S.tab === "rec" && S.rec ? recView() : views[S.tab]();
+  $("#tabs").innerHTML = tabsHTML();
+  mountKeyboard();
+  if (S.tab === "home") { renderTyped(); }
+  if (S.tab === "rec" && S.rec) bindRec();
+  if (keepScroll) v.scrollTop = top;
+  $("#phone").scrollTop = 0;
+  const q = $("#q"); if (q) q.oninput = () => { S.q = q.value; const pos = q.selectionStart; render(true); const nq = $("#q"); nq.focus(); nq.setSelectionRange(pos, pos); };
+  const vol = $("#vol"); if (vol) vol.oninput = () => { S.vol = +vol.value; store.set("vol", S.vol); vol.nextElementSibling.textContent = Math.round(S.vol * 100); };
+}
+// 이벤트 위임
+$("#tabs").onclick = e => { const b = e.target.closest("[data-tab]"); if (b) go(b.dataset.tab); };
+$("#view").addEventListener("click", e => {
+  const pl = e.target.closest("[data-play]"); if (pl) { e.stopPropagation(); preview(swById(pl.dataset.play), pl); return; }
+  const op = e.target.closest("[data-open]"); if (op) { openSheet(op.dataset.open); return; }
+  const w = e.target.closest("[data-want]"); if (w) { startRec(swById(w.dataset.want)); toast("첫 녹음자가 되어보세요!"); return; }
+  const f = e.target.closest("[data-f]"); if (f) { S.filter = f.dataset.f; render(true); return; }
+  const g = e.target.closest("[data-goto]"); if (g) { go(g.dataset.goto); return; }
+  const tg = e.target.closest("[data-tog]"); if (tg) { const k = tg.dataset.tog; S[k] = !S[k]; store.set(k, S[k]); render(true); return; }
+  if (e.target.closest("#change")) { go("find"); return; }
+  if (e.target.closest("#setupBtn") || e.target.closest("#guideBtn")) { guideSheet(); return; }
+});
+$("#view").addEventListener("keydown", e => { const op = e.target.closest("[data-open]"); if (op && (e.key === "Enter" || e.key === " ") && !e.target.closest("[data-play]")) { e.preventDefault(); openSheet(op.dataset.open); } });
+
+render();
+})();
+</script>
+</body>
+</html>
