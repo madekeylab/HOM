@@ -192,6 +192,18 @@
     </div>
   </dialog>
 
+  <!-- 전체 화면 슬라이드 상세 보기 -->
+  <div id="slider" class="slider hidden" role="dialog" aria-modal="true" aria-label="상세 보기">
+    <header class="slider-top">
+      <span id="slider-count" class="muted small"></span>
+      <button class="icon-btn" id="slider-close" aria-label="닫기">✕</button>
+    </header>
+    <div class="slider-stage" id="slider-stage"></div>
+    <button class="slider-nav prev" id="slider-prev" aria-label="이전">‹</button>
+    <button class="slider-nav next" id="slider-next" aria-label="다음">›</button>
+    <div class="slider-dots" id="slider-dots"></div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
 
   <script type="module" src="app.js"></script>

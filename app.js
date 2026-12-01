@@ -383,6 +383,11 @@ $('#editor-save').addEventListener('click', (e) => {
 $('#automation-list').addEventListener('click', (e) => {
   const card = e.target.closest('[data-id]');
   const act = e.target.closest('[data-act]')?.dataset.act;
+  if (card && !act && !e.target.closest('.switch')) {
+    const ids = state.automations.map((x) => x.id);
+    openSlider('auto', ids, ids.indexOf(card.dataset.id));
+    return;
+  }
   if (!card || !act || act === 'toggle') return;
   const a = state.automations.find((x) => x.id === card.dataset.id);
   if (act === 'run') runAutomation(a.id, { manual: true });
@@ -419,7 +424,9 @@ $('#template-cats').addEventListener('click', (e) => {
 });
 $('#template-grid').addEventListener('click', (e) => {
   const c = e.target.closest('[data-tpl]');
-  if (c) openEditor(TEMPLATES[Number(c.dataset.tpl)], { fromTemplate: true });
+  if (!c) return;
+  const visible = TEMPLATES.map((t, i) => i).filter((i) => state.tplCat === '전체' || TEMPLATES[i].cat === state.tplCat);
+  openSlider('tpl', visible, visible.indexOf(Number(c.dataset.tpl)));
 });
 
 $('#btn-new').addEventListener('click', () => openEditor());
@@ -500,6 +507,121 @@ $('#import-file').addEventListener('change', async (e) => {
     persist(); render(); toast('가져왔어요');
   } catch { toast('올바른 JSON 파일이 아닙니다'); }
   e.target.value = '';
+});
+
+// ---------- 전체 화면 슬라이드 ----------
+const slider = { kind: null, items: [], index: 0, busy: false };
+
+function slideHTML(kind, key) {
+  if (kind === 'tpl') {
+    const t = TEMPLATES[key];
+    return `<div class="slide-inner">
+      <div class="slide-hero">
+        <div class="emoji">${t.emoji}</div>
+        <h2>${esc(t.name)}</h2>
+        <p>${esc(t.desc)}</p>
+        <div class="meta" style="margin-top:14px"><span class="pill">${esc(t.cat)}</span><span class="pill">⏰ ${esc(describeSchedule(t.schedule))}</span>${t.webSearch ? '<span class="pill">🌐 웹 검색</span>' : ''}</div>
+      </div>
+      <div class="slide-section"><h3>에이전트가 하는 일</h3><div class="slide-prompt">${esc(t.prompt)}</div></div>
+      <div class="slide-actions"><button class="btn primary" data-slide-act="use">이 템플릿으로 만들기</button></div>
+    </div>`;
+  }
+  const a = state.automations.find((x) => x.id === key);
+  if (!a) return '<div class="slide-inner"><p class="muted">삭제된 자동화입니다.</p></div>';
+  const runs = state.history.filter((h) => h.automationId === a.id).slice(0, 5);
+  return `<div class="slide-inner">
+    <div class="slide-hero">
+      <div class="emoji">⚡</div>
+      <h2>${esc(a.name)}</h2>
+      <p>${a.enabled ? '활성' : '일시정지'} · 실행 ${a.runCount || 0}회</p>
+      <div class="meta" style="margin-top:14px"><span class="pill">⏰ ${esc(describeSchedule(a.schedule))}</span>${a.enabled && a.nextRunAt ? `<span class="pill">다음 ${formatDateTime(a.nextRunAt)}</span>` : ''}${a.webSearch ? '<span class="pill">🌐 웹 검색</span>' : ''}</div>
+    </div>
+    <div class="slide-section"><h3>에이전트가 하는 일</h3><div class="slide-prompt">${esc(a.prompt)}</div></div>
+    <div class="slide-actions">
+      <button class="btn primary" data-slide-act="run" ${state.running.has(a.id) ? 'disabled' : ''}>▶ 지금 실행</button>
+      <button class="btn" data-slide-act="edit">편집</button>
+    </div>
+    <div class="slide-section"><h3>최근 실행</h3>
+      ${runs.length ? `<div class="list">${runs.map((h) => `<div class="card hist" data-hid="${h.id}"><div class="row between"><span class="pill ${h.status === 'success' ? 'ok' : 'err'}">${h.status === 'success' ? '✓ 성공' : '! 실패'}</span><span class="muted small">${formatDateTime(h.startedAt)}</span></div><div class="snippet">${esc((h.output || '').replace(/[#*>`_]/g, '').slice(0, 200))}</div></div>`).join('')}</div>` : '<p class="muted">아직 실행 기록이 없습니다.</p>'}
+    </div>
+  </div>`;
+}
+
+function sliderChrome() {
+  $('#slider-count').textContent = `${slider.index + 1} / ${slider.items.length}`;
+  $('#slider-prev').disabled = slider.index === 0;
+  $('#slider-next').disabled = slider.index === slider.items.length - 1;
+  $('#slider-dots').innerHTML = slider.items.map((_, i) => `<button data-dot="${i}" class="${i === slider.index ? 'active' : ''}" aria-label="${i + 1}번째"></button>`).join('');
+}
+
+function openSlider(kind, items, index) {
+  if (index < 0) return;
+  Object.assign(slider, { kind, items, index, busy: false });
+  const el = $('#slider');
+  el.classList.remove('hidden', 'closing');
+  $('#slider-stage').innerHTML = `<div class="slide">${slideHTML(kind, items[index])}</div>`;
+  sliderChrome();
+  document.body.style.overflow = 'hidden';
+}
+
+function closeSlider() {
+  const el = $('#slider');
+  if (el.classList.contains('hidden')) return;
+  el.classList.add('closing');
+  setTimeout(() => { el.classList.add('hidden'); el.classList.remove('closing'); document.body.style.overflow = ''; }, 240);
+}
+
+function goSlide(to) {
+  if (slider.busy || to === slider.index || to < 0 || to >= slider.items.length) return;
+  slider.busy = true;
+  const dir = to > slider.index ? 1 : -1;
+  const stage = $('#slider-stage');
+  const old = stage.querySelector('.slide');
+  const next = document.createElement('div');
+  next.className = `slide ${dir > 0 ? 'enter-right' : 'enter-left'}`;
+  next.innerHTML = slideHTML(slider.kind, slider.items[to]);
+  stage.appendChild(next);
+  next.getBoundingClientRect(); // 레이아웃 확정 후 전환 시작
+  old.classList.add(dir > 0 ? 'leave-left' : 'leave-right');
+  next.classList.remove('enter-right', 'enter-left');
+  slider.index = to;
+  sliderChrome();
+  setTimeout(() => { old.remove(); slider.busy = false; }, 460);
+}
+
+$('#slider-prev').addEventListener('click', () => goSlide(slider.index - 1));
+$('#slider-next').addEventListener('click', () => goSlide(slider.index + 1));
+$('#slider-close').addEventListener('click', closeSlider);
+$('#slider-dots').addEventListener('click', (e) => { const d = e.target.closest('[data-dot]'); if (d) goSlide(Number(d.dataset.dot)); });
+document.addEventListener('keydown', (e) => {
+  if ($('#slider').classList.contains('hidden') || document.querySelector('dialog[open]')) return;
+  if (e.key === 'ArrowRight') goSlide(slider.index + 1);
+  if (e.key === 'ArrowLeft') goSlide(slider.index - 1);
+  if (e.key === 'Escape') closeSlider();
+});
+let touchX = null;
+$('#slider-stage').addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+$('#slider-stage').addEventListener('touchend', (e) => {
+  if (touchX === null) return;
+  const dx = e.changedTouches[0].clientX - touchX;
+  touchX = null;
+  if (Math.abs(dx) > 50) goSlide(slider.index + (dx < 0 ? 1 : -1));
+});
+$('#slider-stage').addEventListener('click', (e) => {
+  const h = e.target.closest('[data-hid]');
+  if (h) { openViewer(h.dataset.hid); return; }
+  const act = e.target.closest('[data-slide-act]')?.dataset.slideAct;
+  if (!act) return;
+  const key = slider.items[slider.index];
+  if (act === 'use') { closeSlider(); openEditor(TEMPLATES[key], { fromTemplate: true }); }
+  if (act === 'edit') { closeSlider(); openEditor(state.automations.find((x) => x.id === key)); }
+  if (act === 'run') {
+    runAutomation(key, { manual: true }).then(() => {
+      if (!$('#slider').classList.contains('hidden') && slider.items[slider.index] === key) {
+        $('#slider-stage .slide').innerHTML = slideHTML(slider.kind, key);
+      }
+    });
+  }
 });
 
 // ---------- 시작 ----------
