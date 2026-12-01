@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HOM 에이전트 · 자동화</title>
+  <meta name="description" content="AI 에이전트에게 반복 작업을 맡기세요. 예약된 시간에 자동으로 실행되는 AI 자동화." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><span class="logo">◎</span> HOM <small>Agent</small></div>
+      <nav>
+        <a href="#automations" data-view="automations" class="active">⚡ 자동화</a>
+        <a href="#templates" data-view="templates">✦ 템플릿</a>
+        <a href="#history" data-view="history">🕘 실행 기록</a>
+        <a href="#settings" data-view="settings">⚙ 설정</a>
+      </nav>
+      <div class="sidebar-foot">
+        <div id="engine-status" class="pill"></div>
+        <p class="muted small">이 탭이 열려 있는 동안 예약된 자동화가 실행됩니다.</p>
+      </div>
+    </aside>
+
+    <main>
+      <!-- 자동화 목록 -->
+      <section id="view-automations" class="view active">
+        <header class="view-head">
+          <div>
+            <h1>자동화</h1>
+            <p class="muted">AI 에이전트에게 반복 작업을 맡기세요. 정해진 시간에 알아서 실행하고 결과를 남겨둡니다.</p>
+          </div>
+          <button class="btn primary" id="btn-new">+ 새 자동화</button>
+        </header>
+        <div class="stats" id="stats"></div>
+        <div id="automation-list" class="list"></div>
+        <div id="empty-state" class="empty hidden">
+          <div class="empty-icon">⚡</div>
+          <h2>아직 자동화가 없어요</h2>
+          <p class="muted">템플릿으로 빠르게 시작하거나 직접 만들어 보세요.</p>
+          <div class="row center">
+            <button class="btn" data-goto="templates">템플릿 둘러보기</button>
+            <button class="btn primary" id="btn-new-empty">직접 만들기</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 템플릿 -->
+      <section id="view-templates" class="view">
+        <header class="view-head">
+          <div>
+            <h1>템플릿</h1>
+            <p class="muted">자주 쓰는 자동화를 한 번의 클릭으로 시작하세요.</p>
+          </div>
+        </header>
+        <div class="chips" id="template-cats"></div>
+        <div id="template-grid" class="grid"></div>
+      </section>
+
+      <!-- 실행 기록 -->
+      <section id="view-history" class="view">
+        <header class="view-head">
+          <div>
+            <h1>실행 기록</h1>
+            <p class="muted">모든 자동화의 실행 결과를 확인하세요.</p>
+          </div>
+          <button class="btn ghost" id="btn-clear-history">기록 비우기</button>
+        </header>
+        <div id="history-list" class="list"></div>
+      </section>
+
+      <!-- 설정 -->
+      <section id="view-settings" class="view">
+        <header class="view-head">
+          <div>
+            <h1>설정</h1>
+            <p class="muted">AI 엔진과 알림을 설정합니다.</p>
+          </div>
+        </header>
+        <form id="settings-form" class="card form">
+          <label>Anthropic API 키
+            <input type="password" name="apiKey" placeholder="sk-ant-..." autocomplete="off" />
+            <span class="hint">키는 이 브라우저(localStorage)에만 저장되며 api.anthropic.com 으로만 전송됩니다. 비워 두면 데모 모드로 동작합니다.</span>
+          </label>
+          <div class="two">
+            <label>모델
+              <select name="model">
+                <option value="claude-opus-5-5">Claude Opus 5.5 (기본)</option>
+                <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
+                <option value="claude-haiku-5-5">Claude Haiku 5.5</option>
+              </select>
+            </label>
+            <label>사고 수준 (effort)
+              <select name="effort">
+                <option value="low">낮음 · 빠름</option>
+                <option value="medium">보통</option>
+                <option value="high">높음 · 정밀</option>
+              </select>
+            </label>
+          </div>
+          <label>에이전트 기본 지침 (선택)
+            <textarea name="persona" rows="3" placeholder="예: 항상 한국어로, 핵심만 bullet 로 정리해줘."></textarea>
+          </label>
+          <label class="check"><input type="checkbox" name="notify" /> 실행 완료 시 브라우저 알림 받기</label>
+          <div class="row">
+            <button class="btn primary" type="submit">저장</button>
+            <button class="btn" type="button" id="btn-test">연결 테스트</button>
+            <span id="settings-msg" class="muted small"></span>
+          </div>
+        </form>
+        <div class="card form">
+          <h3>데이터</h3>
+          <p class="muted small">자동화와 실행 기록은 모두 이 브라우저에 저장됩니다.</p>
+          <div class="row">
+            <button class="btn" id="btn-export">JSON 내보내기</button>
+            <label class="btn">JSON 가져오기<input type="file" id="import-file" accept="application/json" hidden /></label>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 자동화 편집 모달 -->
+  <dialog id="editor">
+    <form method="dialog" id="editor-form" class="form">
+      <header class="row between">
+        <h2 id="editor-title">새 자동화</h2>
+        <button class="icon-btn" value="cancel" formnovalidate aria-label="닫기">✕</button>
+      </header>
+      <label>이름
+        <input name="name" required maxlength="60" placeholder="예: 아침 뉴스 브리핑" />
+      </label>
+      <label>에이전트에게 맡길 일
+        <textarea name="prompt" rows="5" required placeholder="예: 오늘 IT 업계 주요 뉴스 5개를 찾아 한 줄 요약과 함께 정리해줘."></textarea>
+      </label>
+      <label class="check"><input type="checkbox" name="webSearch" /> 웹 검색 사용 (최신 정보가 필요한 작업)</label>
+
+      <fieldset>
+        <legend>언제 실행할까요?</legend>
+        <div class="seg" id="freq-seg">
+          <label><input type="radio" name="freq" value="once" /> 한 번</label>
+          <label><input type="radio" name="freq" value="daily" checked /> 매일</label>
+          <label><input type="radio" name="freq" value="weekly" /> 매주</label>
+          <label><input type="radio" name="freq" value="interval" /> 반복 간격</label>
+          <label><input type="radio" name="freq" value="manual" /> 수동</label>
+        </div>
+        <div class="freq-opt" data-for="once">
+          <label>날짜와 시간 <input type="datetime-local" name="onceAt" /></label>
+        </div>
+        <div class="freq-opt" data-for="daily weekly">
+          <label>시간 <input type="time" name="time" value="09:00" /></label>
+        </div>
+        <div class="freq-opt" data-for="weekly">
+          <div class="days" id="days"></div>
+        </div>
+        <div class="freq-opt" data-for="interval">
+          <div class="two">
+            <label>간격 <input type="number" name="every" min="1" value="1" /></label>
+            <label>단위
+              <select name="unit">
+                <option value="minutes">분</option>
+                <option value="hours" selected>시간</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <p class="muted small" id="schedule-preview"></p>
+      </fieldset>
+
+      <footer class="row end">
+        <button class="btn" value="cancel" formnovalidate>취소</button>
+        <button class="btn primary" value="save" id="editor-save">저장</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- 실행 결과 모달 -->
+  <dialog id="viewer">
+    <div class="form">
+      <header class="row between">
+        <div>
+          <h2 id="viewer-title"></h2>
+          <p class="muted small" id="viewer-meta"></p>
+        </div>
+        <button class="icon-btn" id="viewer-close" aria-label="닫기">✕</button>
+      </header>
+      <article id="viewer-body" class="output"></article>
+      <footer class="row end">
+        <button class="btn" id="viewer-copy">복사</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
