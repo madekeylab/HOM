@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/home/user/HOM/.archify/architecture-keyboard-20261206-145344/candidate.json",
+    "sha256": "f29175c92c611f7db994ad4f66e08b365377f1a96a07f5810912c17716a9462c",
+    "bytes": 4719
+  },
+  "artifact": {
+    "path": "/home/user/HOM/.archify/architecture-keyboard-20261206-145344/keyboard.html",
+    "sha256": "da1cbc835fed24068df2f64e78a236f77915e60f393ffcc794f7f3bb3919eb25",
+    "bytes": 953870
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/home/user/HOM/.archify/architecture-keyboard-20261206-145344/keyboard.finalize.json",
+    "summaryReceipt": "/home/user/HOM/.archify/architecture-keyboard-20261206-145344/keyboard.finalize-summary.json",
+    "browserCheckReceipt": "/home/user/HOM/.archify/architecture-keyboard-20261206-145344/keyboard.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.5",
+    "availableVersion": "3.3.5",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-06T14:53:44.719Z",
+    "source": "network",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 4916,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

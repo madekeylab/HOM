@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "USB 키보드 구조: 키 누름부터 화면 입력까지",
+    "output": ".archify/architecture-keyboard-20261206-145344/keyboard.html",
+    "quality_profile": "showcase",
+    "locale": "ko",
+    "legend": {
+      "entries": {
+        "frontend": { "label": "물리 부품" },
+        "cloud": { "label": "회로 기판" },
+        "backend": { "label": "제어·펌웨어" },
+        "messagebus": { "label": "연결" },
+        "external": { "label": "사람·컴퓨터" }
+      }
+    }
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    { "id": "finger", "type": "external", "icon": "person", "label": "사용자", "sublabel": "손가락으로 키 누름" },
+    { "id": "keycap", "type": "frontend", "icon": "none", "label": "키캡", "sublabel": "글자가 새겨진 덮개" },
+    { "id": "switch", "type": "frontend", "icon": "none", "label": "키 스위치", "sublabel": "스프링 + 금속 접점", "explanation": "기계식은 키마다 개별 스위치, 멤브레인은 고무 돔이 눌려 필름 회로의 접점을 닫습니다. 눌리면 회로가 연결되고 떼면 스프링이 되돌립니다." },
+    { "id": "matrix", "type": "cloud", "icon": "none", "label": "키 매트릭스 (PCB)", "sublabel": "행×열 배선 + 다이오드", "explanation": "100개 넘는 키를 핀 하나씩 연결하지 않고 행과 열의 교차점에 배치합니다. 예: 6행×18열이면 24개 핀으로 108키를 읽습니다. 다이오드는 여러 키를 동시에 눌렀을 때 생기는 고스팅을 막습니다." },
+    { "id": "mcu", "type": "backend", "icon": "none", "label": "마이크로컨트롤러", "sublabel": "매트릭스 스캔·디바운스", "explanation": "행을 하나씩 전압으로 구동하고 열을 읽어 어떤 교차점이 닫혔는지 확인합니다. 접점이 떨리는 채터링은 수 ms 동안 상태가 안정될 때까지 기다리는 디바운스로 걸러냅니다." },
+    { "id": "firmware", "type": "backend", "icon": "none", "label": "펌웨어", "sublabel": "키맵·레이어 → 키코드", "tag": "예: QMK", "explanation": "(행, 열) 위치를 키맵 표에서 찾아 HID 키코드로 바꿉니다. Fn 레이어, 매크로도 여기서 처리합니다." },
+    { "id": "led", "type": "frontend", "icon": "none", "label": "상태 LED", "sublabel": "Caps·Num Lock 표시" },
+    { "id": "usb", "type": "messagebus", "label": "USB HID", "sublabel": "케이블 / 무선 수신기", "tag": "폴링 125~1000 Hz" },
+    { "id": "os", "type": "external", "icon": "backend", "label": "운영체제 HID 드라이버", "sublabel": "스캔코드 → 키 이벤트" },
+    { "id": "app", "type": "external", "icon": "frontend", "label": "앱 (입력기 포함)", "sublabel": "한/영 조합 → 글자 표시" }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "키보드 본체", "wraps": ["keycap", "switch", "matrix", "mcu", "firmware", "led"] },
+    { "kind": "region", "label": "컴퓨터", "wraps": ["os", "app"] }
+  ],
+  "connections": [
+    { "id": "press", "from": "finger", "to": "keycap", "label": "누름", "variant": "emphasis" },
+    { "id": "push", "from": "keycap", "to": "switch", "label": "힘 전달" },
+    { "id": "close", "from": "switch", "to": "matrix", "label": "접점 닫힘" },
+    { "id": "scan", "from": "matrix", "to": "mcu", "label": "행·열 신호", "variant": "emphasis" },
+    { "id": "pos", "from": "mcu", "to": "firmware", "label": "(행, 열) 위치" },
+    { "id": "report", "from": "firmware", "to": "usb", "label": "HID 리포트", "variant": "emphasis" },
+    { "id": "poll", "from": "usb", "to": "os", "label": "입력 전송" },
+    { "id": "event", "from": "os", "to": "app", "label": "키 이벤트", "variant": "emphasis" },
+    { "id": "ledstate", "from": "os", "to": "firmware", "label": "LED 상태", "variant": "dashed" },
+    { "id": "light", "from": "firmware", "to": "led", "label": "점등" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "스위치 종류", "items": ["기계식: 키마다 독립 스위치 (청축·적축 등)", "멤브레인: 고무 돔 + 필름 회로", "무접점: 정전용량·자기(홀 센서) 방식"] },
+    { "dot": "emerald", "title": "매트릭스와 롤오버", "items": ["행×열 교차로 적은 핀으로 많은 키 읽기", "키마다 다이오드가 있으면 N키 롤오버 가능", "일반 USB 부트 프로토콜은 동시 6키 제한"] },
+    { "dot": "rose", "title": "호스트 쪽 처리", "items": ["OS가 키 이벤트를 앱에 전달", "한글은 입력기(IME)가 자모를 글자로 조합", "Caps Lock 상태는 호스트가 키보드로 다시 보냄"] }
+  ]
+}

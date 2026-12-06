@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "98cf654b-09c5-46a5-9f2a-f20d58739c08",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/user/HOM/.archify/architecture-keyboard-20261206-145344/candidate.json",
+  "output": "/home/user/HOM/.archify/architecture-keyboard-20261206-145344/keyboard.html",
+  "specification": {
+    "sha256": "f29175c92c611f7db994ad4f66e08b365377f1a96a07f5810912c17716a9462c",
+    "bytes": 4719
+  },
+  "artifact": {
+    "sha256": "da1cbc835fed24068df2f64e78a236f77915e60f393ffcc794f7f3bb3919eb25",
+    "bytes": 953870
+  }
+}
