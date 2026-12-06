@@ -22,6 +22,19 @@ def candidates():
     # macOS: ~/Library/CloudStorage/GoogleDrive-계정/My Drive
     for acct in sorted((home / "Library" / "CloudStorage").glob("GoogleDrive-*")):
         yield from (acct / n for n in MY_DRIVE_NAMES)
+    # 바탕화면에 동기화한 경우 (예: ~/Desktop/Google Drive, ~/Desktop/구글드라이브)
+    desktops = [home / "Desktop", home / "바탕 화면", home / "바탕화면",
+                home / "OneDrive" / "Desktop", home / "OneDrive" / "바탕 화면"]
+    for desk in desktops:
+        if not desk.is_dir():
+            continue
+        for child in sorted(desk.iterdir()):
+            if not child.is_dir():
+                continue
+            name = child.name.lower().replace(" ", "")
+            if any(n in name for n in ["googledrive", "구글드라이브", "구글", "mydrive", "내드라이브"]):
+                yield from (child / n for n in MY_DRIVE_NAMES)
+                yield child
     # 예전 macOS 버전 / 일부 설정
     for base in [Path("/Volumes/GoogleDrive"), home / "Google Drive", home / "GoogleDrive"]:
         yield base
