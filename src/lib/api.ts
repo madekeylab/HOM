@@ -1,7 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
+import { ZodError } from "zod";
 
 export function errorResponse(err: unknown) {
+  if (err instanceof ZodError) {
+    return NextResponse.json({ error: err.issues[0]?.message ?? "입력값이 올바르지 않아요." }, { status: 400 });
+  }
   if (err instanceof Anthropic.AuthenticationError) {
     return NextResponse.json({ error: "서버에 Claude API 키가 설정되지 않았어요." }, { status: 500 });
   }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button, ErrorBox, inputCls, postJSON } from "@/components/ui";
+import { ImagePicker, toPayload, type PickedImage } from "@/components/ImagePicker";
 import type { Generated, Template } from "@/lib/claude";
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
@@ -41,6 +42,7 @@ function toPlainText(g: Generated) {
 export function Studio() {
   const [url, setUrl] = useState("");
   const [text, setText] = useState("");
+  const [images, setImages] = useState<PickedImage[]>([]);
   const [template, setTemplate] = useState<Template | null>(null);
 
   const [topic, setTopic] = useState("");
@@ -62,6 +64,7 @@ export function Studio() {
       const data = await postJSON<{ template: Template }>("/api/analyze", {
         url: url || undefined,
         text: text || undefined,
+        images: toPayload(images),
       });
       setTemplate(data.template);
     } catch (err) {
@@ -104,11 +107,12 @@ export function Studio() {
           />
           <textarea
             className={inputCls + " min-h-28"}
-            placeholder="(권장) 캡션이나 카드 문구를 붙여넣어 주세요. 링크만으로는 이미지 속 글자나 영상 대본을 읽을 수 없어요."
+            placeholder="(권장) 캡션을 붙여넣어 주세요. 릴스라면 대본도 함께요."
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
-          <Button type="submit" loading={loading === "analyze"} disabled={!url && !text}>
+          <ImagePicker images={images} onChange={setImages} />
+          <Button type="submit" loading={loading === "analyze"} disabled={!url && !text && images.length === 0}>
             템플릿 분석하기
           </Button>
         </form>
