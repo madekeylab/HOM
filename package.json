@@ -1,0 +1,14 @@
+{
+  "name": "video-editing",
+  "private": true,
+  "description": "Claude로 영상 편집: HyperFrames · Remotion · FFmpeg · Whisper",
+  "scripts": {
+    "edit": "python3 scripts/edit.py",
+    "check": "bash scripts/setup.sh --check"
+  },
+  "dependencies": {
+    "hyperframes": "^0.10.15",
+    "remotion": "^4.0.548",
+    "@remotion/cli": "^4.0.548"
+  }
+}
