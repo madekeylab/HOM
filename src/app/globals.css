@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #fafaf7;
+  --fg: #1c1b18;
+  --muted: #6b6960;
+  --line: #e6e4dc;
+  --accent: #e2572b;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  word-break: keep-all;
+}
