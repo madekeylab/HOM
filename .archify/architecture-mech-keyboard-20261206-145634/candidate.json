@@ -1,0 +1,258 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "기계식 키보드 구조: 키캡부터 PC까지",
+    "output": ".archify/architecture-mech-keyboard-20261206-145634/mechanical-keyboard.html",
+    "quality_profile": "showcase",
+    "locale": "ko",
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "키캡·스위치 부품"
+        },
+        "cloud": {
+          "label": "판·기판·케이스"
+        },
+        "backend": {
+          "label": "제어·펌웨어"
+        },
+        "messagebus": {
+          "label": "연결 포트"
+        },
+        "external": {
+          "label": "사람·컴퓨터"
+        }
+      }
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "user",
+      "type": "external",
+      "icon": "person",
+      "label": "사용자",
+      "sublabel": "손가락으로 누름"
+    },
+    {
+      "id": "keycap",
+      "type": "frontend",
+      "icon": "none",
+      "label": "키캡",
+      "sublabel": "PBT·ABS 플라스틱",
+      "explanation": "손가락이 닿는 덮개입니다. 아래쪽 십자(+) 구멍으로 스위치 스템에 끼워지며, 소재와 높이(프로파일)에 따라 촉감과 소리가 달라집니다."
+    },
+    {
+      "id": "stab",
+      "type": "frontend",
+      "icon": "none",
+      "label": "스태빌라이저",
+      "sublabel": "스페이스·엔터 등 긴 키",
+      "explanation": "긴 키의 어느 끝을 눌러도 수평으로 내려가도록 양쪽을 철사로 연결한 부품입니다. 윤활 상태가 덜걱거리는 소리를 좌우합니다. 플레이트나 PCB에 장착됩니다."
+    },
+    {
+      "id": "stem",
+      "type": "frontend",
+      "icon": "none",
+      "label": "스템 (축)",
+      "sublabel": "십자 마운트, 위아래 이동",
+      "explanation": "키캡과 함께 내려가는 움직이는 부품입니다. 스템 색으로 축 종류(적축·갈축·청축 등)를 구분하고, 옆면 모양이 걸림감(택타일)이나 클릭음을 만듭니다."
+    },
+    {
+      "id": "spring",
+      "type": "frontend",
+      "icon": "none",
+      "label": "스프링",
+      "sublabel": "누르는 힘·복원",
+      "explanation": "스템을 다시 위로 밀어 올립니다. 스프링 세기(예: 45g, 62g)가 키를 누르는 데 필요한 힘을 정합니다."
+    },
+    {
+      "id": "leaf",
+      "type": "frontend",
+      "icon": "none",
+      "label": "금속 접점 (리프)",
+      "sublabel": "약 2mm에서 닫힘",
+      "explanation": "두 개의 금속판입니다. 스템이 내려가면 두 판이 맞닿아 전기가 통하고(입력 지점), 떼면 다시 떨어집니다. 광축·자석축은 이 대신 빛이나 홀 센서로 감지합니다."
+    },
+    {
+      "id": "plate",
+      "type": "cloud",
+      "icon": "none",
+      "label": "보강판 (플레이트)",
+      "sublabel": "알루미늄·PC·FR4",
+      "explanation": "스위치를 정해진 간격으로 꽉 잡아 주는 판입니다. 재질이 단단할수록 타건감이 딱딱하고, 무를수록 부드럽습니다."
+    },
+    {
+      "id": "socket",
+      "type": "cloud",
+      "icon": "none",
+      "label": "핫스왑 소켓",
+      "sublabel": "또는 납땜 고정",
+      "explanation": "스위치 다리(핀) 2개가 꽂히는 소켓입니다. 핫스왑이면 납땜 없이 스위치를 뽑고 바꿀 수 있습니다."
+    },
+    {
+      "id": "pcb",
+      "type": "cloud",
+      "icon": "none",
+      "label": "PCB 기판",
+      "sublabel": "키 매트릭스 + 다이오드",
+      "explanation": "모든 스위치를 행과 열로 연결한 회로판입니다. 키마다 다이오드가 있어 여러 키를 동시에 눌러도 정확히 인식합니다(N키 롤오버)."
+    },
+    {
+      "id": "case",
+      "type": "cloud",
+      "icon": "none",
+      "label": "케이스 + 흡음재",
+      "sublabel": "알루미늄·플라스틱 / 폼",
+      "explanation": "전체를 감싸는 하우징입니다. 내부 폼(흡음재)이 통울림을 줄이고, 플레이트를 고정하는 마운트 방식이 타건감을 바꿉니다."
+    },
+    {
+      "id": "mcu",
+      "type": "backend",
+      "icon": "none",
+      "label": "MCU + 펌웨어",
+      "sublabel": "스캔 → 키코드 변환",
+      "tag": "QMK·VIA",
+      "explanation": "매트릭스를 1초에 수백~수천 번 훑어 눌린 키를 찾고, 키맵에 따라 키코드로 바꿉니다. VIA를 지원하면 프로그램으로 키 배치를 바꿀 수 있습니다."
+    },
+    {
+      "id": "usb",
+      "type": "messagebus",
+      "label": "USB-C 포트",
+      "sublabel": "유선 / 2.4GHz·블루투스"
+    },
+    {
+      "id": "pc",
+      "type": "external",
+      "icon": "backend",
+      "label": "PC",
+      "sublabel": "운영체제가 글자 입력"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "키 스위치",
+      "wraps": [
+        "stem",
+        "spring",
+        "leaf"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "press",
+      "from": "user",
+      "to": "keycap",
+      "label": "누름",
+      "variant": "emphasis"
+    },
+    {
+      "id": "mount",
+      "from": "keycap",
+      "to": "stem",
+      "label": "십자 결합",
+      "variant": "emphasis"
+    },
+    {
+      "id": "longkey",
+      "from": "keycap",
+      "to": "stab",
+      "label": "긴 키만",
+      "variant": "dashed"
+    },
+    {
+      "id": "compress",
+      "from": "stem",
+      "to": "spring",
+      "label": "압축"
+    },
+    {
+      "id": "contact",
+      "from": "stem",
+      "to": "leaf",
+      "label": "접점 닫힘",
+      "variant": "emphasis"
+    },
+    {
+      "id": "pins",
+      "from": "leaf",
+      "to": "socket",
+      "label": "핀 2개",
+      "variant": "emphasis"
+    },
+    {
+      "id": "solder",
+      "from": "socket",
+      "to": "pcb",
+      "label": "회로 연결",
+      "variant": "emphasis"
+    },
+    {
+      "id": "hold",
+      "from": "plate",
+      "to": "stem",
+      "label": "스위치 고정"
+    },
+    {
+      "id": "casemount",
+      "from": "case",
+      "to": "plate",
+      "label": "마운트"
+    },
+    {
+      "id": "scan",
+      "from": "pcb",
+      "to": "mcu",
+      "label": "행·열 신호",
+      "variant": "emphasis"
+    },
+    {
+      "id": "report",
+      "from": "mcu",
+      "to": "usb",
+      "label": "HID 리포트",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cable",
+      "from": "usb",
+      "to": "pc",
+      "label": "키 입력",
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "축(스위치) 종류",
+      "items": [
+        "리니어(적축·흑축): 걸림 없이 매끄러움",
+        "택타일(갈축): 중간에 걸리는 느낌",
+        "클릭(청축): 걸림 + 딸깍 소리"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "커스텀 포인트",
+      "items": [
+        "핫스왑 소켓이면 납땜 없이 스위치 교체",
+        "스위치·스태빌 윤활로 소리와 감촉 개선",
+        "VIA로 키 배치·레이어 변경"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "소리·타건감 요인",
+      "items": [
+        "플레이트 재질과 마운트 방식(개스킷·트레이)",
+        "케이스 흡음재(폼)",
+        "키캡 소재(PBT·ABS)와 프로파일"
+      ]
+    }
+  ]
+}

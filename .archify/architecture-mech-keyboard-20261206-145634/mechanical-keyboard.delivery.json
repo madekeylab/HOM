@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "2f783b37-23ba-4a0b-b6d1-424905967fe8",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/user/HOM/.archify/architecture-mech-keyboard-20261206-145634/candidate.json",
+  "output": "/home/user/HOM/.archify/architecture-mech-keyboard-20261206-145634/mechanical-keyboard.html",
+  "specification": {
+    "sha256": "4bb80327d7265c9d82e576de2272be4c7bd7806ac399d18bce54433504c8f169",
+    "bytes": 7402
+  },
+  "artifact": {
+    "sha256": "5c383062f77d5b8b3824ba6c777e3ae246c2a92677fde87f6d3845d899ae6b47",
+    "bytes": 959122
+  }
+}
