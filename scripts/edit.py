@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -23,7 +24,24 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent / "영상편집"
+REPO = Path(__file__).resolve().parent.parent
+POINTER = REPO / ".영상폴더"   # scripts/drive.py 가 구글 드라이브 경로를 여기에 적어 둠
+
+
+def video_root() -> Path:
+    """작업 폴더 위치: 환경변수 VIDEO_DIR > .영상폴더 파일 > 저장소 안의 영상편집/"""
+    env = os.environ.get("VIDEO_DIR")
+    if env:
+        return Path(env).expanduser()
+    if POINTER.exists():
+        p = Path(POINTER.read_text(encoding="utf-8").strip()).expanduser()
+        if p.is_dir():
+            return p
+        print(f"⚠️  .영상폴더에 적힌 경로를 찾을 수 없어요: {p}\n   구글 드라이브 앱이 켜져 있는지 확인해 주세요. 지금은 저장소 안 폴더를 씁니다.")
+    return REPO / "영상편집"
+
+
+ROOT = video_root()
 SRC, OUT, BGM_DIR = ROOT / "원본", ROOT / "완성본", ROOT / "배경음"
 CONFIG = ROOT / "설정.json"
 VIDEO_EXT = {".mp4", ".mov", ".mkv", ".m4v", ".webm", ".avi"}
@@ -272,7 +290,7 @@ def process(src: Path, cfg: dict, args) -> Path:
         dst = OUT / f"{stem}_완성.mp4"
         print("  🎬 내보내는 중...")
         finalize(cur, dst, info, ass, bgm, cfg["배경음"], cfg["내보내기"])
-        print(f"  ✅ {dst.relative_to(ROOT.parent)}  ({info['dur']:.1f}초)")
+        print(f"  ✅ {dst}  ({info['dur']:.1f}초)")
         return dst
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -306,7 +324,7 @@ def main():
     files = [f if f.exists() else SRC / f for f in args.files] or \
             sorted(f for f in SRC.iterdir() if f.suffix.lower() in VIDEO_EXT)
     if not files:
-        sys.exit(f"원본 폴더({SRC.relative_to(ROOT.parent)})에 영상이 없어요. 촬영본을 넣고 다시 실행해 주세요.")
+        sys.exit(f"원본 폴더({SRC})에 영상이 없어요. 촬영본을 넣고 다시 실행해 주세요.")
     for f in files:
         process(f, cfg, args)
 
