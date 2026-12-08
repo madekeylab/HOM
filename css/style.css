@@ -1,11 +1,11 @@
-/* VOICE   everyday craft shop, quiet and precise, built on Meta's Astryx design system (neutral theme)
-   IDEA    an order sheet from a keycap maker: white Astryx cards on a warm gray page, the made object lit beside them
+/* VOICE   everyday craft shop, quiet and precise, built on Meta's Astryx design system (matcha theme)
+   IDEA    an order sheet from a keycap maker: white Astryx cards on a cream page, the made object lit beside them
    PICTURE the live 3D keycap / keyboard on a soft studio sweep, sticky beside the form
-   COLOUR  Astryx neutral: body #f1f1f1, card white, black accent for actions, blue #0074e2 for selection and focus; coral only on the logo
-   TYPE    Figtree (Astryx) for Latin and numbers + Pretendard for Hangul; semibold headings
+   COLOUR  Astryx matcha: cream body #f0f0e0, white cards, olive #3e481d accent for actions, moss green for selection and focus; coral only on the logo
+   TYPE    DM Sans (Astryx matcha) for Latin and numbers + Pretendard for Hangul; Playwrite script only on the brand line
    LAYOUT  laptop: cards left, sticky stage + quote right; ≤1000px: stage on top, cards, slim sticky quote bar at the bottom */
 
-/* Astryx 토큰 → 메이드키 변수 (토큰 정의: vendor/astryx/theme-neutral.css) */
+/* Astryx 토큰 → 메이드키 변수 (토큰 정의: vendor/astryx/matcha/theme.css) */
 :root{color-scheme:light dark;
   --bg:var(--color-background-body);
   --ink:var(--color-text-primary);
@@ -18,15 +18,15 @@
   --field:var(--color-background-surface);
   --brand:var(--color-accent);
   --brand-ink:var(--color-on-accent);
-  --sel:light-dark(#0074e2,#4aa3ff);
+  --sel:light-dark(#5f7a22,#a8bf6a);
   --brand-soft:color-mix(in srgb,var(--sel) 7%,var(--color-background-card));
   --coral:#ff5b3a;
-  --stage:light-dark(#ececec,#202020);
+  --stage:light-dark(#e7e8d3,#191b13);
   --ok:var(--color-success);
   --bad:var(--color-error);
   --r:var(--radius-element);
   --shadow:var(--shadow-low);
-  --font:Figtree,"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --font:"DM Sans","Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
 }
 /* Astryx 리셋이 p·h·small에 주는 14px 본문 크기를 페이지 기준으로 되돌림 */
 :where(p,small,h1,h2,h3){font-family:inherit;color:inherit}
@@ -434,3 +434,6 @@ body.modal-open{overflow:hidden}
 .lede{font-size:15px}
 .tab b,.layouts b,.mat b,.opt b{font-weight:600}
 .quote .row strong,.total strong,.est-v,.spec dd{font-weight:600}
+
+/* matcha 테마: 브랜드 영문 한 줄에만 손글씨 서체 */
+.brand-t small{font-family:"Playwrite US Trad",var(--font);font-size:11px;letter-spacing:0}
