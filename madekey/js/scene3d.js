@@ -87,7 +87,7 @@ window.MK = window.MK || {};
       this.renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
       this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
       this.renderer.outputEncoding = T.sRGBEncoding;
-      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.enabled = opt.shadow !== false;
       this.renderer.shadowMap.type = T.PCFSoftShadowMap;
       host.appendChild(this.renderer.domElement);
       this.scene = new T.Scene();
@@ -103,7 +103,7 @@ window.MK = window.MK || {};
       this.scene.add(sun);
       const ground = new T.Mesh(new T.PlaneGeometry(opt.size * 6, opt.size * 6), new T.ShadowMaterial({ opacity: 0.16 }));
       ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
-      this.scene.add(ground);
+      if (opt.shadow !== false) this.scene.add(ground);
       this.root = new T.Group();
       this.scene.add(this.root);
       this.view = { pos: new T.Vector3(), up: new T.Vector3(0, 1, 0), target: new T.Vector3() };
@@ -167,12 +167,11 @@ window.MK = window.MK || {};
   /* ── 단일 키캡 (윗면에 이미지 프린트) ── */
   class KeycapViewer extends Viewer {
     constructor(host) {
-      super(host, { size: 30, fov: 26 });
+      super(host, { size: 30, fov: 26, shadow: false });
       const geo = capGeometry({ w: 18, h: 18, inset: 5, height: 8.2, dish: 0.55, rb: 1.1, rt: 2.2, grid: 32 });
       this.side = new T.MeshStandardMaterial({ color: 0xf6f5f1, roughness: 0.72, metalness: 0, envMapIntensity: 0.3 });
       this.top = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0, envMapIntensity: 0.3 });
       this.mesh = new T.Mesh(geo, [this.side, this.top]);
-      this.mesh.castShadow = true;
       this.root.add(this.mesh);
       this.mode = 'top';
       this.setMode('top', true);
