@@ -41,6 +41,8 @@ js/util.js          공용 유틸 (연락처 포맷, 저장소, 모달, 토스�
 js/imaging.js       정사각 크롭, 스타일 필터 5종, A4 시트 배치·인쇄·PNG
 js/scene3d.js       three.js 3D 키캡·키보드 뷰어
 js/app.js           화면 동작·라우팅·견적 계산·의뢰 등록
+js/mascot.js        마스코트 키캡 예시 이미지(data URL)
+assets/             마스코트 이미지·로고·파비콘
 vendor/three.min.js three.js r149 (MIT)
 vendor/astryx/      메타 Astryx 디자인 시스템 matcha(초록)·neutral 테마 CSS·서체 (MIT)
 docs/기획서.md       요구사항 분석·디자인·데이터 형식·다음 단계
