@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>메이드키 커스텀 키캡</title>
+<meta name="claude:search" content="메이드키 커스텀 키캡·키보드 제작 및 수리 의뢰 웹 서비스. 이미지를 18mm 정사각형 키캡 규격으로 잘라 A4에 인쇄하고, 키캡·키보드 제작과 키보드 수리 의뢰서를 탭으로 작성한다. 사진을 실사·애니메이션·스케치·귀여운 캐릭터 스타일로 바꿔 3D 키캡 윗면에 입혀 보고, 배열·재질·스위치·키캡을 고르면 3D 키보드와 견적이 바뀐다. 코발트 바탕에 키캡 모양 버튼을 쓴 주문 제작 사이트.">
+<meta name="description" content="이미지를 18mm 키캡 규격으로 변환하고 커스텀 키캡·키보드 제작, 키보드 수리를 의뢰하세요.">
+<meta name="theme-color" content="#1f3dff">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#/convert" aria-label="메이드키 홈">
+      <span class="logo" aria-hidden="true"><span>M</span></span>
+      <span class="brand-t"><b>메이드키</b><small>MADEKEY custom lab</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a class="cap" href="#/convert" data-route="convert">18mm 변환</a>
+      <a class="cap" href="#/request/keycap" data-route="request">의뢰서</a>
+      <a class="cap" href="#/history" data-route="history">접수 내역<span class="badge" id="histCount" hidden></span></a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<!-- ───────────── 1. 18mm 변환기 ───────────── -->
+<section class="view" id="view-convert" hidden>
+  <div class="band head">
+    <div>
+      <h1>이미지를 18mm 키캡 크기로</h1>
+      <p class="lede">여러 장을 한 번에 올리고, 드래그로 위치를 맞추면 A4 용지에 실제 크기로 배치됩니다.</p>
+    </div>
+    <dl class="spec">
+      <div><dt>인쇄 크기</dt><dd>18 × 18 mm</dd></div>
+      <div><dt>해상도</dt><dd>300 dpi</dd></div>
+      <div><dt>픽셀</dt><dd><span id="capPx">213</span> px</dd></div>
+    </dl>
+  </div>
+  <div class="band conv">
+    <div class="conv-list">
+      <label class="drop" id="convDrop" for="convFile">
+        <input type="file" id="convFile" accept="image/*" multiple>
+        <span class="drop-cap" aria-hidden="true">+</span>
+        <span><b>이미지 추가</b><br><small>여기로 끌어오거나 눌러서 선택 · 여러 장 가능 · JPG, PNG, WEBP</small></span>
+      </label>
+      <div class="items" id="convItems"></div>
+      <p class="empty" id="convEmpty" hidden>아직 이미지가 없습니다. 위에서 이미지를 추가하세요.</p>
+    </div>
+    <aside class="panel sheet-panel">
+      <div class="row between">
+        <h2>A4 인쇄 시트</h2>
+        <strong class="count" id="sheetCount">0개</strong>
+      </div>
+      <div class="opts">
+        <label class="field inline"><span>간격</span>
+          <select id="sheetGap"><option value="2">2 mm</option><option value="3" selected>3 mm</option><option value="5">5 mm</option></select>
+        </label>
+        <label class="check"><input type="checkbox" id="sheetMarks" checked><span>재단선</span></label>
+      </div>
+      <div class="a4wrap" id="sheetPreview"></div>
+      <div class="btns">
+        <button type="button" class="cap primary" id="sheetPrint">인쇄하기</button>
+        <button type="button" class="cap" id="sheetPng">A4 PNG 저장</button>
+      </div>
+      <p class="hint">인쇄할 때 <b>배율 100%</b>(실제 크기)를 선택하세요. ‘페이지에 맞춤’을 켜면 18mm보다 작게 나옵니다.</p>
+    </aside>
+  </div>
+</section>
+
+<!-- ───────────── 2. 의뢰서 ───────────── -->
+<section class="view" id="view-request" hidden>
+  <div class="band head">
+    <div>
+      <h1>제작·수리 의뢰서</h1>
+      <p class="lede">원하는 의뢰를 고르고 작성하면 상담원이 1영업일 안에 연락드립니다.</p>
+    </div>
+    <div class="tabs" role="tablist" aria-label="의뢰서 종류">
+      <a class="cap tab" role="tab" href="#/request/keycap" data-tab="keycap" id="tab-keycap" aria-controls="p-keycap"><b>커스텀 키캡</b><small>내 그림을 키캡에</small></a>
+      <a class="cap tab" role="tab" href="#/request/keyboard" data-tab="keyboard" id="tab-keyboard" aria-controls="p-keyboard"><b>커스텀 키보드</b><small>배열부터 스위치까지</small></a>
+      <a class="cap tab" role="tab" href="#/request/repair" data-tab="repair" id="tab-repair" aria-controls="p-repair"><b>키보드 수리</b><small>증상별 예상 금액</small></a>
+    </div>
+  </div>
+
+  <!-- 2-2 커스텀 키캡 -->
+  <form class="band req" id="p-keycap" role="tabpanel" aria-labelledby="tab-keycap" novalidate hidden>
+    <div class="req-form">
+      <fieldset>
+        <legend>의뢰인</legend>
+        <div class="grid2">
+          <label class="field"><span>이름 <em>*</em></span><input id="kcName" name="name" autocomplete="name" placeholder="홍길동" required></label>
+          <label class="field"><span>연락처 <em>*</em></span><input id="kcPhone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000" required></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>원본 이미지 <em>*</em></legend>
+        <div class="src">
+          <label class="drop small" for="kcFile" id="kcDrop">
+            <input type="file" id="kcFile" accept="image/*">
+            <span class="drop-cap" aria-hidden="true">+</span>
+            <span><b>이미지 올리기</b><br><small>끌어오거나 눌러서 선택</small></span>
+          </label>
+          <div class="crop">
+            <canvas id="kcCrop" width="480" height="480" aria-label="정사각 크롭 영역, 드래그로 위치 이동"></canvas>
+            <div class="crop-tools">
+              <label class="field inline grow"><span>확대</span><input type="range" id="kcZoom" min="1" max="4" step="0.01" value="1"></label>
+              <button type="button" class="cap sm" id="kcRot" aria-label="90도 회전">↻ 90°</button>
+            </div>
+            <p class="hint">드래그로 위치, 휠·슬라이더로 크기를 맞추세요.</p>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>이미지 스타일</legend>
+        <div class="seg" role="radiogroup" aria-label="이미지 스타일" id="kcStyles"></div>
+        <div class="compare">
+          <figure><canvas id="kcBefore" width="240" height="240"></canvas><figcaption>원본</figcaption></figure>
+          <span class="arrow" aria-hidden="true">→</span>
+          <figure><canvas id="kcAfter" width="240" height="240"></canvas><figcaption id="kcAfterCap">변환 결과</figcaption></figure>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>제작 사양</legend>
+        <div class="grid2">
+          <div class="field"><span>키캡 바탕</span><div class="swatches" id="kcBase" role="radiogroup" aria-label="키캡 바탕"></div></div>
+          <div class="field"><span>수량</span>
+            <div class="stepper"><button type="button" class="cap sm" data-step="-1" aria-label="수량 줄이기">−</button><input id="kcQty" type="number" min="1" max="500" value="4" inputmode="numeric" aria-label="수량"><button type="button" class="cap sm" data-step="1" aria-label="수량 늘리기">+</button></div>
+          </div>
+        </div>
+        <label class="field"><span>요청사항</span><textarea id="kcMemo" rows="3" placeholder="예: Esc 키에 넣어주세요. 배경은 흰색으로 정리해 주세요."></textarea></label>
+      </fieldset>
+    </div>
+
+    <aside class="stage-col">
+      <div class="stage">
+        <div class="fig" id="kcStage" aria-label="3D 키캡 미리보기"></div>
+        <div class="dim" aria-hidden="true"><span>18 mm</span></div>
+        <div class="viewbar" role="group" aria-label="보기 방향">
+          <button type="button" class="cap sm on" data-view="top">위에서</button>
+          <button type="button" class="cap sm" data-view="tilt">기울여서</button>
+          <button type="button" class="cap sm" data-view="spin">360°</button>
+        </div>
+      </div>
+      <div class="panel quote">
+        <div class="row between"><span>예상 금액</span><strong id="kcPrice">—</strong></div>
+        <p class="hint" id="kcPriceNote"></p>
+        <div class="btns">
+          <button type="button" class="cap" id="kcMake">커스텀 키캡으로 만들기</button>
+          <button type="submit" class="cap primary">의뢰 등록</button>
+        </div>
+      </div>
+    </aside>
+  </form>
+
+  <!-- 2-1 커스텀 키보드 -->
+  <form class="band req" id="p-keyboard" role="tabpanel" aria-labelledby="tab-keyboard" novalidate hidden>
+    <div class="req-form">
+      <fieldset>
+        <legend>의뢰인</legend>
+        <div class="grid2">
+          <label class="field"><span>이름 <em>*</em></span><input id="kbName" autocomplete="name" placeholder="홍길동" required></label>
+          <label class="field"><span>연락처 <em>*</em></span><input id="kbPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000" required></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>배열</legend>
+        <div class="layouts" role="radiogroup" aria-label="배열" id="kbLayout"></div>
+        <p class="hint" id="kbLayoutNote"></p>
+      </fieldset>
+      <fieldset>
+        <legend>하우징 재질</legend>
+        <div class="grid2" role="radiogroup" aria-label="재질" id="kbMaterial"></div>
+        <div class="field"><span>케이스 색상</span><div class="swatches" id="kbColor" role="radiogroup" aria-label="케이스 색상"></div></div>
+      </fieldset>
+      <fieldset>
+        <legend>스위치 <small id="kbSwitchName"></small></legend>
+        <div class="slider" data-slider>
+          <button type="button" class="cap sm nav-prev" aria-label="이전">‹</button>
+          <div class="track" id="kbSwitch" role="radiogroup" aria-label="스위치"></div>
+          <button type="button" class="cap sm nav-next" aria-label="다음">›</button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>키캡 <small id="kbCapName"></small></legend>
+        <div class="slider" data-slider>
+          <button type="button" class="cap sm nav-prev" aria-label="이전">‹</button>
+          <div class="track" id="kbCaps" role="radiogroup" aria-label="키캡"></div>
+          <button type="button" class="cap sm nav-next" aria-label="다음">›</button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>추가 작업</legend>
+        <div class="chips" id="kbExtras"></div>
+        <label class="field"><span>요청사항</span><textarea id="kbMemo" rows="3" placeholder="예: 각인 없는 키캡으로, 타건음은 조용하게 원해요."></textarea></label>
+      </fieldset>
+    </div>
+    <aside class="stage-col">
+      <div class="stage wide">
+        <div class="fig" id="kbStage" aria-label="3D 키보드 미리보기"></div>
+        <div class="viewbar" role="group" aria-label="보기 방향">
+          <button type="button" class="cap sm on" data-view="tilt">기울여서</button>
+          <button type="button" class="cap sm" data-view="top">위에서</button>
+          <button type="button" class="cap sm" data-view="spin">360°</button>
+        </div>
+      </div>
+      <div class="panel quote">
+        <ul class="lines" id="kbLines"></ul>
+        <div class="row between total"><span>예상 금액</span><strong id="kbTotal">—</strong></div>
+        <div class="btns"><button type="submit" class="cap primary">의뢰 등록</button></div>
+      </div>
+    </aside>
+  </form>
+
+  <!-- 2-3 키보드 수리 -->
+  <form class="band req" id="p-repair" role="tabpanel" aria-labelledby="tab-repair" novalidate hidden>
+    <div class="req-form">
+      <fieldset>
+        <legend>의뢰인</legend>
+        <div class="grid2">
+          <label class="field"><span>이름 <em>*</em></span><input id="rpName" autocomplete="name" placeholder="홍길동" required></label>
+          <label class="field"><span>연락처 <em>*</em></span><input id="rpPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000" required></label>
+        </div>
+        <div class="grid2">
+          <label class="field"><span>희망 날짜 <em>*</em></span><input id="rpDate" type="date" required></label>
+          <div class="field"><span>접수 방법</span>
+            <div class="seg two" role="radiogroup" aria-label="접수 방법" id="rpMethod">
+              <button type="button" class="cap sm on" role="radio" aria-checked="true" data-v="visit">매장 방문</button>
+              <button type="button" class="cap sm" role="radio" aria-checked="false" data-v="ship">택배 접수</button>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>키보드 정보</legend>
+        <div class="grid2">
+          <label class="field"><span>키보드 모델 <em>*</em></span><input id="rpModel" list="rpModels" placeholder="예: 레오폴드 FC900R" required>
+            <datalist id="rpModels"><option value="레오폴드 FC900R"><option value="레오폴드 FC750R"><option value="키크론 K8 Pro"><option value="키크론 Q1"><option value="리얼포스 R3"><option value="한성 GK893B"><option value="로지텍 MX Keys"><option value="앱코 K660"><option value="커스텀 키보드"></datalist>
+          </label>
+          <div class="field"><span>종류</span><div class="seg" role="radiogroup" aria-label="키보드 종류" id="rpType"></div></div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>고장 증상 <em>*</em> <small>해당하는 것을 모두 고르세요</small></legend>
+        <div class="chips sym" id="rpSymptoms"></div>
+        <div class="field keys-n" id="rpKeysWrap" hidden><span>문제 있는 키 개수</span>
+          <div class="stepper"><button type="button" class="cap sm" data-step="-1" aria-label="줄이기">−</button><input id="rpKeys" type="number" min="1" max="120" value="2" inputmode="numeric" aria-label="문제 있는 키 개수"><button type="button" class="cap sm" data-step="1" aria-label="늘리기">+</button></div>
+        </div>
+        <label class="field"><span>상세 증상</span><textarea id="rpDesc" rows="3" placeholder="예: 커피를 쏟은 뒤 F, J 키가 가끔 안 눌려요."></textarea></label>
+        <div class="field"><span>사진 첨부 <small>선택 · 최대 4장</small></span>
+          <div class="photos" id="rpPhotos"><label class="drop tiny" for="rpFile"><input type="file" id="rpFile" accept="image/*" multiple><span class="drop-cap" aria-hidden="true">+</span></label></div>
+        </div>
+        <label class="check"><input type="checkbox" id="rpRush"><span>당일 수리 희망 (+30%)</span></label>
+      </fieldset>
+    </div>
+    <aside class="stage-col">
+      <div class="panel estimate">
+        <span class="est-k">예상 수리 금액</span>
+        <strong class="est-v" id="rpRange">—</strong>
+        <div class="est-bar" aria-hidden="true"><i id="rpBar"></i></div>
+        <ul class="lines" id="rpLines"></ul>
+        <p class="hint">진단비 10,000원은 수리를 진행하면 받지 않습니다. 최종 금액은 입고 후 진단 결과로 확정됩니다.</p>
+        <div class="btns"><button type="submit" class="cap primary">의뢰 등록</button></div>
+      </div>
+    </aside>
+  </form>
+</section>
+
+<!-- ───────────── 3. 접수 내역 ───────────── -->
+<section class="view" id="view-history" hidden>
+  <div class="band head">
+    <div>
+      <h1>접수 내역</h1>
+      <p class="lede">이 브라우저에서 등록한 의뢰서입니다. 접수번호로 상담 시 빠르게 확인할 수 있어요.</p>
+    </div>
+    <div class="btns"><button type="button" class="cap" id="histCsv">CSV 내보내기</button></div>
+  </div>
+  <div class="band"><div class="hist" id="histList"></div></div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="band foot-in">
+    <div><b>메이드키</b> 커스텀 키캡·키보드 랩</div>
+    <div>상담 <span id="shopPhone"></span> · <span id="shopHours"></span></div>
+    <div class="muted">표시된 금액은 예시 기준가이며 상담 후 확정됩니다.</div>
+  </div>
+</footer>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-bg" data-close></div>
+  <div class="modal-card" role="dialog" aria-modal="true">
+    <button type="button" class="x" data-close aria-label="닫기">×</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="printArea" aria-hidden="true"></div>
+
+<script src="js/data.js"></script>
+<script src="js/util.js"></script>
+<script src="js/imaging.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="js/scene3d.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
