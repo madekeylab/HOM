@@ -50,7 +50,7 @@
     updateBadge();
     const rows = summary(rec).map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join('');
     MK.openModal(
-      '<span class="done-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17l9-10"/></svg></span>' +
+      '<div class="done-art"><img src="assets/mascot-sm.webp" alt=""><span class="done-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17l9-10"/></svg></span></div>' +
       '<h2>의뢰가 등록되었습니다</h2>' +
       '<p class="hint">접수번호</p><p class="done-no">' + esc(rec.id) + '</p>' +
       '<dl class="kv">' + rows + '</dl>' +
@@ -98,9 +98,9 @@
       const t = convTiles(); if (!t.length) return MK.toast('저장할 이미지가 없습니다', 'bad');
       MK.sheetPNGs(t, convOpt()).forEach((c, i) => MK.download('madekey-18mm-A4-' + (i + 1) + '.png', c.toDataURL('image/png')));
     });
-    Promise.all([MK.sample('cat'), MK.sample('wave'), MK.sample('night')]).then(([a, b, c]) => {
+    Promise.all([MK.sample('mascot'), MK.sample('cat'), MK.sample('wave'), MK.sample('night')]).then(([m, a, b, c]) => {
       if (S.conv.items.length) return;
-      convAdd(a, '예시 · 고양이.png', 6); convAdd(b, '예시 · 파도.png', 4); convAdd(c, '예시 · 밤하늘.png', 4);
+      convAdd(m, '예시 · 메이드키 공룡.png', 6); convAdd(a, '예시 · 고양이.png', 4); convAdd(b, '예시 · 파도.png', 4); convAdd(c, '예시 · 밤하늘.png', 4);
     });
   }
   const convOpt = () => ({ gap: +$('#sheetGap').value, marks: $('#sheetMarks').checked, margin: 10 });
@@ -178,7 +178,7 @@
     $('#kcMake').addEventListener('click', kcMake);
     $('#p-keycap').addEventListener('submit', kcSubmit);
     $('#p-keycap').addEventListener('input', () => todo('kc'));
-    MK.sample('cat').then(img => { if (!S.kc.img) { S.kc.img = img; S.kc.name = '예시 이미지'; S.kc.sample = true; kcCrop(true); } });
+    MK.sample('mascot').then(img => { if (!S.kc.img) { S.kc.img = img; S.kc.name = '예시 이미지'; S.kc.sample = true; kcCrop(true); } });
     kcPrice(); todo('kc');
   }
 
@@ -484,7 +484,7 @@
       return '<article class="rec"><div class="th">' + (r.thumb ? '<img alt="" src="' + esc(r.thumb) + '">' : esc(r.type === 'repair' ? '수리' : r.type === 'keyboard' ? 'KB' : 'KC')) + '</div>' +
         '<div><span class="status">' + esc(r.status || '접수됨') + '</span><h3>' + esc(TYPE_NAME[r.type]) + '</h3><p class="no">' + esc(r.id) + '</p><p>' + esc(r.createdAt) + ' · ' + esc(r.customer.name) + ' · ' + esc(price) + '</p></div>' +
         '<div class="acts"><button type="button" class="cap sm" data-view="' + esc(r.id) + '">상세 보기</button><button type="button" class="cap sm" data-del="' + esc(r.id) + '">삭제</button></div></article>';
-    }).join('') : '<div class="hist-empty"><p>아직 등록한 의뢰가 없습니다.</p><p style="margin-top:14px"><a class="cap primary" href="#/request/keycap">의뢰서 작성하기</a></p></div>';
+    }).join('') : '<div class="hist-empty"><img class="empty-m" src="assets/mascot-sm.webp" alt=""><p>아직 등록한 의뢰가 없어요.</p><p style="margin-top:14px"><a class="cap primary" href="#/request/keycap">의뢰서 작성하기</a></p></div>';
     updateBadge();
   }
   function histInit() {

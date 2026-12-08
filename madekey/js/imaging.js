@@ -233,6 +233,7 @@ window.MK = window.MK || {};
 
   /* ── 샘플 이미지 (첫 화면을 작동 중인 상태로) ──────────── */
   function sample(kind) {
+    if (kind === 'mascot' && MK.MASCOT_SAMPLE) return new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = MK.MASCOT_SAMPLE; });
     const S = 640, c = document.createElement('canvas'); c.width = c.height = S;
     const g = c.getContext('2d');
     if (kind === 'cat') {
