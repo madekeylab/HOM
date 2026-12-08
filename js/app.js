@@ -442,7 +442,10 @@
         MK.openModal('<h2>' + esc(TYPE_NAME[r.type]) + '</h2><p class="done-no">' + esc(r.id) + '</p>' + (r.thumb ? '<img alt="" src="' + esc(r.thumb) + '" style="width:120px;border-radius:12px">' : '') +
           '<dl class="kv">' + summary(r).map(([k, x]) => '<dt>' + esc(k) + '</dt><dd>' + esc(x) + '</dd>').join('') + '</dl><div class="btns"><button type="button" class="cap primary" data-close>닫기</button></div>');
       }
-      if (d && confirm('이 의뢰를 내역에서 삭제할까요?')) { MK.store.remove(d.dataset.del); histRender(); MK.toast('삭제했습니다'); }
+      if (d) {
+        const body = MK.openModal('<h2>의뢰를 삭제할까요?</h2><p class="hint">' + esc(d.dataset.del) + ' 내역이 이 브라우저에서 지워집니다.</p><div class="btns" style="margin-top:16px"><button type="button" class="cap" data-close>취소</button><button type="button" class="cap accent" data-yes>삭제</button></div>');
+        $('[data-yes]', body).addEventListener('click', () => { MK.store.remove(d.dataset.del); MK.closeModal(); histRender(); MK.toast('삭제했습니다'); });
+      }
     });
     $('#histCsv').addEventListener('click', () => {
       const list = MK.store.all(); if (!list.length) return MK.toast('내보낼 내역이 없습니다', 'bad');
