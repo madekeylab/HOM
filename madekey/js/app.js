@@ -9,7 +9,7 @@
     host.addEventListener('click', e => {
       const b = e.target.closest('[data-v]');
       if (!b || !host.contains(b)) return;
-      $$('[data-v]', host).forEach(x => { const on = x === b; x.setAttribute('aria-checked', on); x.classList.toggle('on', on && x.classList.contains('cap')); });
+      $$('[data-v]', host).forEach(x => { const on = x === b; x.setAttribute('aria-checked', on); x.classList.toggle('on', on); });
       onPick(b.dataset.v);
     });
   }
@@ -50,12 +50,37 @@
     updateBadge();
     const rows = summary(rec).map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join('');
     MK.openModal(
+      '<span class="done-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17l9-10"/></svg></span>' +
       '<h2>의뢰가 등록되었습니다</h2>' +
       '<p class="hint">접수번호</p><p class="done-no">' + esc(rec.id) + '</p>' +
       '<dl class="kv">' + rows + '</dl>' +
       '<p class="hint">' + (r.remote ? '담당자에게 전달되었습니다. ' : '이 브라우저의 접수 내역에 저장되었습니다. ') + '1영업일 안에 ' + esc(rec.customer.phone) + '로 연락드립니다.</p>' +
       '<div class="btns" style="margin-top:16px"><a class="cap" href="#/history" data-close>접수 내역 보기</a><button type="button" class="cap primary" data-close autofocus>확인</button></div>'
     );
+  }
+  function bindViewbar(scope, viewer) {
+    $$(scope + ' .viewbar [data-view]').forEach(b => b.addEventListener('click', () => {
+      $$(scope + ' .viewbar button').forEach(x => x.classList.toggle('on', x === b));
+      if (viewer()) viewer().setMode(b.dataset.view);
+    }));
+  }
+  /* 등록 전 남은 필수 항목 안내 */
+  const FORM_OF = { kc: 'keycap', kb: 'keyboard', rp: 'repair' };
+  function todo(prefix) {
+    const miss = [];
+    if (prefix === 'kc' && (!S.kc.img || S.kc.sample)) miss.push('내 이미지');
+    if (prefix === 'rp') {
+      if (!$('#rpModel').value.trim()) miss.push('키보드 모델');
+      if (!S.rp.sym.size) miss.push('고장 증상');
+    }
+    if ($('#' + prefix + 'Name').value.trim().length < 2) miss.push('이름');
+    if (!MK.validPhone($('#' + prefix + 'Phone').value)) miss.push('연락처');
+    const el = $('#p-' + FORM_OF[prefix] + ' [data-todo]');
+    el.classList.toggle('ready', !miss.length);
+    const last = miss.length ? miss[miss.length - 1] : '', code = last.charCodeAt(last.length - 1) - 0xAC00;
+    const josa = code >= 0 && code < 11172 && code % 28 ? '을' : '를';
+    el.textContent = miss.length ? miss.join(', ') + josa + ' 입력하면 등록할 수 있어요' : '등록할 준비가 됐어요';
+    return miss;
   }
   function customer(prefix) { return { name: $('#' + prefix + 'Name').value.trim(), phone: $('#' + prefix + 'Phone').value.trim() }; }
 
@@ -88,11 +113,15 @@
     el.className = 'item'; el.dataset.id = it.id;
     el.innerHTML =
       '<canvas width="400" height="400" aria-label="' + esc(name) + ' 크롭, 드래그로 위치 이동"></canvas>' +
+      '<div class="item-body">' +
       '<div class="item-name" title="' + esc(name) + '">' + esc(name) + '</div>' +
-      '<label class="field inline"><span>확대</span><input type="range" min="1" max="4" step="0.01" value="1" data-zoom></label>' +
-      '<div class="item-row"><div class="stepper"><button type="button" class="cap sm" data-step="-1" aria-label="수량 줄이기">−</button><input type="number" min="0" max="117" value="' + it.copies + '" aria-label="인쇄 수량"><button type="button" class="cap sm" data-step="1" aria-label="수량 늘리기">+</button></div>' +
-      '<button type="button" class="cap sm" data-rot aria-label="90도 회전">↻</button></div>' +
-      '<div class="item-row"><button type="button" class="cap sm" data-png>PNG</button><button type="button" class="cap sm" data-del>삭제</button></div>';
+      '<label class="zoom"><span>확대</span><input type="range" min="1" max="4" step="0.01" value="1" data-zoom aria-label="확대"></label>' +
+      '<div class="item-row"><div class="stepper"><button type="button" data-step="-1" aria-label="수량 줄이기">−</button><input type="number" min="0" max="117" value="' + it.copies + '" aria-label="인쇄 수량"><button type="button" data-step="1" aria-label="수량 늘리기">+</button></div>' +
+      '<div class="icons">' +
+      '<button type="button" class="icon-btn" data-rot aria-label="90도 회전" title="90° 회전"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4.5h-4.5"/></svg></button>' +
+      '<button type="button" class="icon-btn" data-png aria-label="PNG 저장" title="PNG 저장"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M4 17v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1"/></svg></button>' +
+      '<button type="button" class="icon-btn danger" data-del aria-label="삭제" title="삭제"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2m-7 0 1 12h8l1-12"/></svg></button>' +
+      '</div></div></div>';
     $('#convItems').appendChild(el);
     it.view = $('canvas', el);
     const draw = final => {
@@ -124,6 +153,7 @@
     $('#sheetPreview').innerHTML = html;
     $('#sheetCount').textContent = L.count + '개 · ' + L.pages.length + '장';
     $('#convEmpty').hidden = S.conv.items.length > 0;
+    $('#convN').textContent = S.conv.items.length;
   }
 
   /* ═════════ 2-2. 커스텀 키캡 ═════════ */
@@ -131,27 +161,35 @@
 
   function kcInit() {
     radioGroup($('#kcStyles'), MK.STYLES, S.kc.style,
-      (s, on) => '<button type="button" class="cap sm' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-v="' + s.id + '">' + esc(s.name) + '</button>',
+      (s, on) => '<button type="button" role="radio" aria-checked="' + on + '" data-v="' + s.id + '"><canvas width="128" height="128" data-thumb="' + s.id + '"></canvas>' + esc(s.name) + '</button>',
       v => { S.kc.style = v; kcStyle(); });
     radioGroup($('#kcBase'), MK.CAP_BASES, S.kc.base,
-      (b, on) => '<button type="button" class="sw labeled" role="radio" aria-checked="' + on + '" data-v="' + b.id + '" style="background:' + b.hex + ';color:' + (b.id === 'black' ? '#fff' : '#14151a') + '">' + esc(b.name) + '</button>',
+      (b, on) => '<button type="button" class="sw labeled" role="radio" aria-checked="' + on + '" data-v="' + b.id + '"><i style="background:' + b.hex + '"></i>' + esc(b.name) + '</button>',
       v => { S.kc.base = v; kcBase(); kcPrice(); });
     bindStepper($('#kcQty').parentElement, $('#kcQty'), v => { S.kc.qty = v; kcPrice(); });
-    bindDrop($('#kcDrop'), files => MK.loadFile(files[0]).then(img => { S.kc.img = img; S.kc.name = files[0].name; S.kc.crop = MK.defaultCrop(); $('#kcZoom').value = 1; kcCrop(true); }).catch(e => MK.toast(e.message, 'bad')));
+    bindDrop($('#kcDrop'), files => MK.loadFile(files[0]).then(img => { S.kc.img = img; S.kc.name = files[0].name; S.kc.sample = false; S.kc.crop = MK.defaultCrop(); $('#kcZoom').value = 1; kcCrop(true); }).catch(e => MK.toast(e.message, 'bad')));
     const cv = $('#kcCrop');
     MK.attachCropper(cv, () => S.kc, final => { $('#kcZoom').value = S.kc.crop.zoom; kcCrop(final); });
     $('#kcZoom').addEventListener('input', e => { S.kc.crop.zoom = +e.target.value; kcCrop(false); });
     $('#kcZoom').addEventListener('change', () => kcCrop(true));
     $('#kcRot').addEventListener('click', () => { S.kc.crop.rot = (S.kc.crop.rot + 90) % 360; kcCrop(true); });
     MK.bindPhone($('#kcPhone'));
-    $$('#p-keycap .viewbar [data-view]').forEach(b => b.addEventListener('click', () => {
-      $$('#p-keycap .viewbar .cap').forEach(x => x.classList.toggle('on', x === b));
-      if (S.kcV) S.kcV.setMode(b.dataset.view);
-    }));
+    bindViewbar('#p-keycap', () => S.kcV);
     $('#kcMake').addEventListener('click', kcMake);
     $('#p-keycap').addEventListener('submit', kcSubmit);
-    MK.sample('cat').then(img => { if (!S.kc.img) { S.kc.img = img; S.kc.name = '예시 이미지'; kcCrop(true); } });
-    kcPrice();
+    $('#p-keycap').addEventListener('input', () => todo('kc'));
+    MK.sample('cat').then(img => { if (!S.kc.img) { S.kc.img = img; S.kc.name = '예시 이미지'; S.kc.sample = true; kcCrop(true); } });
+    kcPrice(); todo('kc');
+  }
+
+  /* 미리 보기 썸네일: 각 스타일을 작은 크기로 미리 적용 */
+  function kcThumbs() {
+    const small = document.createElement('canvas'); small.width = small.height = 128;
+    small.getContext('2d').drawImage(S.kc.square, 0, 0, 128, 128);
+    MK.STYLES.forEach((s, i) => setTimeout(() => {
+      const c = MK.applyStyle(small, s.id, 128), t = $('[data-thumb="' + s.id + '"]');
+      if (t) t.getContext('2d').drawImage(c, 0, 0);
+    }, 60 + i * 20));
   }
 
   function kcCrop(final) {
@@ -160,7 +198,8 @@
     if (!final) return;
     S.kc.square = MK.renderSquare(S.kc.img, S.kc.crop, 512);
     $('#kcBefore').getContext('2d').drawImage(S.kc.square, 0, 0, 240, 240);
-    kcStyle();
+    $('#kcSample').hidden = !S.kc.sample;
+    kcStyle(); kcThumbs(); todo('kc');
   }
   function kcStyle() {
     if (!S.kc.square) return;
@@ -217,7 +256,7 @@
   function kcSubmit(e) {
     e.preventDefault();
     let ok = checkCustomer('kc');
-    if (!S.kc.img) { MK.toast('원본 이미지를 올려주세요', 'bad'); ok = false; }
+    if (!S.kc.img || S.kc.sample) { MK.toast('키캡에 넣을 내 이미지를 올려주세요', 'bad'); $('#kcDrop').classList.add('over'); setTimeout(() => $('#kcDrop').classList.remove('over'), 1600); $('#kcDrop').scrollIntoView({ block: 'center' }); return; }
     if (!ok) return MK.toast('필수 항목을 확인해 주세요', 'bad');
     const p = MK.keycapPrice(S.kc.qty, S.kc.base);
     finishSubmit({
@@ -239,10 +278,10 @@
 
   function kbInit() {
     radioGroup($('#kbLayout'), Object.keys(MK.LAYOUTS).map(id => Object.assign({ id }, MK.LAYOUTS[id])), S.kb.layout,
-      (L, on) => '<button type="button" class="cap' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-v="' + L.id + '"><b>' + esc(L.id === '87' ? 'TKL' : L.id === '104' || L.id === '108' ? L.id + '키' : L.id + '%') + '</b><small>' + L.keys + '키</small></button>',
+      (L, on) => '<button type="button" role="radio" aria-checked="' + on + '" data-v="' + L.id + '">' + miniKb(L.id) + '<span><b>' + esc(L.id === '87' ? 'TKL' : L.id === '104' || L.id === '108' ? L.id + '키' : L.id + '%') + '</b> <small>' + L.keys + '키</small></span></button>',
       v => { S.kb.layout = v; if (S.kbV) S.kbV.build(v); kbRender(); });
     radioGroup($('#kbMaterial'), MK.MATERIALS, S.kb.material,
-      (m, on) => '<button type="button" class="cap mat' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-v="' + m.id + '"><b>' + esc(m.name) + '</b><small>' + esc(m.desc) + ' · ' + (m.price ? '+' + won(m.price) : '기본') + '</small></button>',
+      (m, on) => '<button type="button" class="mat" role="radio" aria-checked="' + on + '" data-v="' + m.id + '"><b>' + esc(m.name) + '</b><small>' + esc(m.desc) + ' · ' + (m.price ? '+' + won(m.price) : '기본') + '</small></button>',
       v => { S.kb.material = v; kbApply(); kbRender(); });
     radioGroup($('#kbColor'), MK.CASE_COLORS, S.kb.color,
       (c, on) => '<button type="button" class="sw" role="radio" aria-checked="' + on + '" data-v="' + c.id + '" style="background:' + c.hex + '" title="' + esc(c.name) + '" aria-label="' + esc(c.name) + '"></button>',
@@ -255,18 +294,21 @@
       v => { S.kb.caps = v; kbApply(); kbRender(); });
     $('#kbExtras').innerHTML = MK.KB_EXTRAS.map(x => '<label class="chip"><input type="checkbox" value="' + x.id + '"' + (S.kb.extras.has(x.id) ? ' checked' : '') + '>' + esc(x.name) + ' <small>+' + won(x.price) + '</small></label>').join('');
     $('#kbExtras').addEventListener('change', e => { e.target.checked ? S.kb.extras.add(e.target.value) : S.kb.extras.delete(e.target.value); kbRender(); });
-    $$('#p-keyboard [data-slider]').forEach(sl => {
-      const tr = $('.track', sl);
-      $('.nav-prev', sl).addEventListener('click', () => tr.scrollBy({ left: -180 }));
-      $('.nav-next', sl).addEventListener('click', () => tr.scrollBy({ left: 180 }));
+    $$('#p-keyboard .slide-nav').forEach(nav => {
+      const tr = $('#' + nav.dataset.for);
+      $('.nav-prev', nav).addEventListener('click', () => tr.scrollBy({ left: -182 }));
+      $('.nav-next', nav).addEventListener('click', () => tr.scrollBy({ left: 182 }));
     });
-    $$('#p-keyboard .viewbar [data-view]').forEach(b => b.addEventListener('click', () => {
-      $$('#p-keyboard .viewbar .cap').forEach(x => x.classList.toggle('on', x === b));
-      if (S.kbV) S.kbV.setMode(b.dataset.view);
-    }));
+    bindViewbar('#p-keyboard', () => S.kbV);
     MK.bindPhone($('#kbPhone'));
     $('#p-keyboard').addEventListener('submit', kbSubmit);
-    kbRender();
+    $('#p-keyboard').addEventListener('input', () => todo('kb'));
+    kbRender(); todo('kb');
+  }
+  function miniKb(id) {
+    const L = MK.parseLayout(id);
+    return '<svg class="mini-kb" viewBox="0 0 ' + L.width + ' ' + L.height + '" preserveAspectRatio="xMinYMid meet" aria-hidden="true" style="stroke:none">' +
+      L.keys.map(k => '<rect x="' + (k.x + 0.08) + '" y="' + (k.y + 0.08) + '" width="' + (k.w - 0.16) + '" height="' + (k.h - 0.16) + '" rx="0.18" fill="currentColor"/>').join('') + '</svg>';
   }
   function kbApply() {
     if (!S.kbV) return;
@@ -288,8 +330,9 @@
   function kbRender() {
     const q = kbQuote();
     $('#kbLayoutNote').textContent = q.L.name + ' · ' + q.L.note;
-    $('#kbSwitchName').textContent = q.W.name;
-    $('#kbCapName').textContent = q.C.name;
+    const col = MK.CASE_COLORS.find(c => c.id === S.kb.color);
+    $('#kbColorName').textContent = col.name;
+    $('#kbSummary').innerHTML = [q.L.name, q.M.name + ' · ' + col.name, q.W.name, q.C.name].map(t => '<span>' + esc(t) + '</span>').join('');
     $('#kbLines').innerHTML = q.lines.map(l => '<li><span>' + esc(l[0]) + '</span><span>' + (l[1] ? won(l[1]) : '포함') + '</span></li>').join('');
     $('#kbTotal').textContent = won(q.total);
   }
@@ -317,16 +360,24 @@
   S.rp = { method: 'visit', type: 'mech', sym: new Set(['chatter']), keys: 2, rush: false, photos: [] };
 
   function rpInit() {
-    const d = new Date(); d.setDate(d.getDate() + 1);
     const p2 = n => String(n).padStart(2, '0');
+    const ymd = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+    const plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
+    const sat = (() => { const d = new Date(); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); return d; })();
+    const quick = [['오늘', plus(0)], ['내일', plus(1)], ['모레', plus(2)], ['이번 토요일', sat]];
     $('#rpDate').min = MK.today();
-    $('#rpDate').value = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+    $('#rpDate').value = ymd(plus(1));
+    $('#rpQuick').innerHTML = quick.map(([k, d]) => '<button type="button" data-d="' + ymd(d) + '">' + k + ' ' + (d.getMonth() + 1) + '/' + d.getDate() + '</button>').join('');
+    const markQuick = () => $$('#rpQuick button').forEach(b => b.classList.toggle('on', b.dataset.d === $('#rpDate').value));
+    $('#rpQuick').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; $('#rpDate').value = b.dataset.d; MK.fieldError($('#rpDate'), ''); markQuick(); });
+    $('#rpDate').addEventListener('change', markQuick);
+    markQuick();
     radioGroup($('#rpType'), MK.REPAIR_TYPES, S.rp.type,
-      (t, on) => '<button type="button" class="cap sm' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-v="' + t.id + '">' + esc(t.name) + '</button>',
+      (t, on) => '<button type="button" class="' + (on ? 'on' : '') + '" role="radio" aria-checked="' + on + '" data-v="' + t.id + '">' + esc(t.name) + '</button>',
       v => { S.rp.type = v; rpRender(); });
     $('#rpMethod').addEventListener('click', e => {
       const b = e.target.closest('[data-v]'); if (!b) return;
-      $$('#rpMethod .cap').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
+      $$('#rpMethod button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
       S.rp.method = b.dataset.v; rpRender();
     });
     $('#rpSymptoms').innerHTML = MK.SYMPTOMS.map(s => '<label class="chip"><input type="checkbox" value="' + s.id + '"' + (S.rp.sym.has(s.id) ? ' checked' : '') + '>' + esc(s.name) + '</label>').join('');
@@ -343,7 +394,9 @@
     $('#rpPhotos').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { S.rp.photos.splice(+b.dataset.rm, 1); rpPhotos(); } });
     MK.bindPhone($('#rpPhone'));
     $('#p-repair').addEventListener('submit', rpSubmit);
-    rpRender();
+    $('#p-repair').addEventListener('input', () => todo('rp'));
+    $('#p-repair').addEventListener('change', () => todo('rp'));
+    rpRender(); todo('rp');
   }
   function rpPhotos() {
     $$('#rpPhotos figure').forEach(f => f.remove());
@@ -464,6 +517,7 @@
     const h = location.hash.replace(/^#\/?/, '') || 'convert';
     const [view, sub] = h.split('/');
     const v = ['convert', 'request', 'history'].includes(view) ? view : 'convert';
+    if (!$('#modal').hidden) MK.closeModal();
     $$('.view').forEach(s => { s.hidden = s.id !== 'view-' + v; });
     $$('.nav [data-route]').forEach(a => { if (a.dataset.route === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (v === 'request') {
