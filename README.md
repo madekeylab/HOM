@@ -42,6 +42,7 @@ js/imaging.js       정사각 크롭, 스타일 필터 5종, A4 시트 배치·�
 js/scene3d.js       three.js 3D 키캡·키보드 뷰어
 js/app.js           화면 동작·라우팅·견적 계산·의뢰 등록
 vendor/three.min.js three.js r149 (MIT)
+vendor/astryx/      메타 Astryx 디자인 시스템 neutral 테마 CSS·서체 (MIT)
 docs/기획서.md       요구사항 분석·디자인·데이터 형식·다음 단계
 ```
 
