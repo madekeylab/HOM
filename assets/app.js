@@ -289,7 +289,7 @@ async function viewMaker(slug, sculptId) {
     if (s) {
       info.push(`<span>조각 <b>${esc(s.n)}</b></span>`);
       if (s.d) info.push(`<span>출시 <b>${esc(s.d)}</b></span>`);
-      if (s.p) info.push(`<span>형태 <b>${s.p === 'blank' ? '블랭크' : s.p === 'sculpt' ? '조형' : esc(s.p)}</b></span>`);
+      if (s.p) info.push(`<span>형태 <b>${s.p === 'blank' ? '블랭크' : /^sculpt/.test(s.p) ? '조형' : esc(s.p)}</b></span>`);
       if (s.ds) info.push(`<span>디자인 <b>${({physical:'수작업 원형',digital:'디지털 모델링',hybrid:'하이브리드'})[s.ds] || esc(s.ds)}</b></span>`);
       if (s.ca) info.push(`<span>캐스팅 <b>${({resin:'레진',mixed:'혼합 소재'})[s.ca] || esc(s.ca)}</b></span>`);
     }
