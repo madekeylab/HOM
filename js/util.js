@@ -114,5 +114,22 @@ window.MK = window.MK || {};
     return false;
   }
 
-  Object.assign(MK, { $, $$, esc, won, today, stamp, formatPhone, validPhone, bindPhone, toast, openModal, closeModal, store, newId, submit, download, fieldError });
+  /* IndexedDB 키-값 저장 (이미지 Blob 포함). 막힌 환경에서는 실패를 그대로 알린다 */
+  const idb = (() => {
+    let dbp;
+    const open = () => dbp || (dbp = new Promise((ok, no) => {
+      try {
+        const r = indexedDB.open('madekey', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('kv');
+        r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+      } catch (e) { no(e); }
+    }));
+    const tx = (mode, fn) => open().then(db => new Promise((ok, no) => {
+      const t = db.transaction('kv', mode), req = fn(t.objectStore('kv'));
+      t.oncomplete = () => ok(req && req.result); t.onerror = () => no(t.error); t.onabort = () => no(t.error);
+    }));
+    return { get: k => tx('readonly', s => s.get(k)), set: (k, v) => tx('readwrite', s => s.put(v, k)) };
+  })();
+
+  Object.assign(MK, { idb, $, $$, esc, won, today, stamp, formatPhone, validPhone, bindPhone, toast, openModal, closeModal, store, newId, submit, download, fieldError });
 })();

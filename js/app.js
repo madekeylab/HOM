@@ -90,24 +90,68 @@
 
   function convInit() {
     $('#capPx').textContent = MK.CAP_PX;
-    bindDrop($('#convDrop'), files => files.forEach(f => MK.loadFile(f).then(img => convAdd(img, f.name)).catch(err => MK.toast(f.name + ': ' + err.message, 'bad'))));
+    bindDrop($('#convDrop'), files => files.forEach(f => MK.loadFile(f).then(img => convAdd(img, f.name, 1, { blob: f })).catch(err => MK.toast(f.name + ': ' + err.message, 'bad'))));
     $('#sheetGap').addEventListener('change', convSheet);
     $('#sheetMarks').addEventListener('change', convSheet);
+    $('#convClear').addEventListener('click', () => {
+      if (!S.conv.items.length) return;
+      MK.openModal('<h2>이미지를 모두 지울까요?</h2><p class="hint">인쇄 시트에 담긴 ' + S.conv.items.length + '장의 이미지와 저장된 작업이 지워집니다.</p><div class="btns" style="margin-top:16px"><button type="button" class="cap" data-close>취소</button><button type="button" class="cap primary" id="convClearOk">모두 지우기</button></div>');
+      $('#convClearOk').addEventListener('click', () => { S.conv.items = []; S.conv.urls.clear(); $('#convItems').innerHTML = ''; convSheet(); MK.closeModal(); });
+    });
     $('#sheetPrint').addEventListener('click', () => { if (!convTiles().length) return MK.toast('인쇄할 이미지가 없습니다', 'bad'); MK.printSheets(convTiles(), convOpt()); });
     $('#sheetPng').addEventListener('click', () => {
       const t = convTiles(); if (!t.length) return MK.toast('저장할 이미지가 없습니다', 'bad');
       MK.sheetPNGs(t, convOpt()).forEach((c, i) => MK.download('madekey-18mm-A4-' + (i + 1) + '.png', c.toDataURL('image/png')));
     });
-    Promise.all([MK.sample('mascot'), MK.sample('cat'), MK.sample('wave'), MK.sample('night')]).then(([m, a, b, c]) => {
-      if (S.conv.items.length) return;
-      convAdd(m, '예시 · 메이드키 공룡.png', 6); convAdd(a, '예시 · 고양이.png', 4); convAdd(b, '예시 · 파도.png', 4); convAdd(c, '예시 · 밤하늘.png', 4);
-    });
+    convRestore().then(ok => {
+      if (ok) return;
+      return Promise.all([MK.sample('mascot'), MK.sample('cat'), MK.sample('wave'), MK.sample('night')]).then(([m, a, b, c]) => {
+        if (S.conv.items.length) return;
+        convAdd(m, '예시 · 메이드키 공룡.png', 6); convAdd(a, '예시 · 고양이.png', 4); convAdd(b, '예시 · 파도.png', 4); convAdd(c, '예시 · 밤하늘.png', 4);
+      });
+    }).finally(() => { S.conv.ready = true; });
+  }
+
+  /* ── 작업 자동 저장: 이미지 원본(Blob)·위치·수량·배경·시트 설정을 IndexedDB에 ── */
+  const imgBlob = img => new Promise(ok => {
+    const c = document.createElement('canvas'); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height;
+    c.getContext('2d').drawImage(img, 0, 0); c.toBlob(ok, 'image/png');
+  });
+  let saveT = 0;
+  function convSave() {
+    if (!S.conv.ready) return;
+    clearTimeout(saveT);
+    saveT = setTimeout(async () => {
+      try {
+        const items = [];
+        for (const it of S.conv.items) {
+          if (!it.blob) it.blob = await imgBlob(it.img);
+          items.push({ name: it.name, blob: it.blob, crop: it.crop, copies: it.copies, bg: it.bg, tol: it.tol });
+        }
+        await MK.idb.set('conv', { v: 1, gap: $('#sheetGap').value, marks: $('#sheetMarks').checked, items, at: Date.now() });
+        convSavedMark('자동 저장됨');
+      } catch (e) { convSavedMark('이 환경에서는 저장되지 않아요', true); }
+    }, 500);
+  }
+  function convSavedMark(t, bad) { const el = $('#convSaved'); el.hidden = false; el.textContent = t; el.classList.toggle('bad', !!bad); }
+  async function convRestore() {
+    let st;
+    try { st = await MK.idb.get('conv'); } catch (e) { return false; }
+    if (!st || !st.items) return false;
+    $('#sheetGap').value = st.gap; $('#sheetMarks').checked = st.marks;
+    const imgs = await Promise.all(st.items.map(r => MK.loadFile(r.blob).catch(() => null)));
+    imgs.forEach((img, i) => { if (img) { const r = st.items[i]; convAdd(img, r.name, r.copies, r); } });
+    convSheet();
+    if (st.items.length) convSavedMark('저장된 작업을 불러왔어요');
+    return true;
   }
   const convOpt = () => ({ gap: +$('#sheetGap').value, marks: $('#sheetMarks').checked, margin: 10 });
   const convTiles = () => S.conv.items.map(it => ({ canvas: it.tile, copies: it.copies, item: it }));
 
-  function convAdd(img, name, copies) {
-    const it = { id: ++S.conv.seq, img, name, crop: MK.defaultCrop(), copies: copies || 1, tile: document.createElement('canvas') };
+  const BG_OPTS = [['orig', '원본'], ['white', '흰색'], ['clear', '투명']];
+  function convAdd(img, name, copies, saved) {
+    saved = saved || {};
+    const it = { id: ++S.conv.seq, img, name, crop: Object.assign(MK.defaultCrop(), saved.crop), copies: copies == null ? 1 : copies, bg: saved.bg || 'orig', tol: saved.tol || 24, blob: saved.blob || null, tile: document.createElement('canvas') };
     S.conv.items.push(it);
     const el = document.createElement('article');
     el.className = 'item'; el.dataset.id = it.id;
@@ -115,7 +159,9 @@
       '<canvas width="400" height="400" aria-label="' + esc(name) + ' 크롭, 드래그로 위치 이동"></canvas>' +
       '<div class="item-body">' +
       '<div class="item-name" title="' + esc(name) + '">' + esc(name) + '</div>' +
-      '<label class="zoom"><span>확대</span><input type="range" min="1" max="4" step="0.01" value="1" data-zoom aria-label="확대"></label>' +
+      '<label class="zoom"><span>확대</span><input type="range" min="1" max="4" step="0.01" value="' + it.crop.zoom + '" data-zoom aria-label="확대"></label>' +
+      '<div class="bgrow"><span>배경</span><div class="seg mini" role="radiogroup" aria-label="배경">' + BG_OPTS.map(([v, t]) => '<button type="button" role="radio" data-bg="' + v + '" aria-checked="' + (it.bg === v) + '">' + t + '</button>').join('') + '</div></div>' +
+      '<label class="zoom tol"' + (it.bg === 'orig' ? ' hidden' : '') + '><span>민감도</span><input type="range" min="6" max="80" step="1" value="' + it.tol + '" data-tol aria-label="배경 지우기 민감도"></label>' +
       '<div class="item-row"><div class="stepper"><button type="button" data-step="-1" aria-label="수량 줄이기">−</button><input type="number" min="0" max="117" value="' + it.copies + '" aria-label="인쇄 수량"><button type="button" data-step="1" aria-label="수량 늘리기">+</button></div>' +
       '<div class="icons">' +
       '<button type="button" class="icon-btn" data-rot aria-label="90도 회전" title="90° 회전"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4.5h-4.5"/></svg></button>' +
@@ -124,10 +170,22 @@
       '</div></div></div>';
     $('#convItems').appendChild(el);
     it.view = $('canvas', el);
+    const src = () => MK.bgSource(it.img, it.bg, it.tol), clear = () => it.bg === 'clear';
     const draw = final => {
-      MK.renderSquare(it.img, it.crop, 400, it.view);
-      if (final) { MK.renderSquare(it.img, it.crop, TILE_PX, it.tile); S.conv.urls.set(it, it.tile.toDataURL('image/jpeg', 0.9)); convSheet(); }
+      el.classList.toggle('clear', clear());
+      MK.renderSquare(src(), it.crop, 400, it.view, clear());
+      if (final) { MK.renderSquare(src(), it.crop, TILE_PX, it.tile, clear()); S.conv.urls.set(it, clear() ? it.tile.toDataURL('image/png') : it.tile.toDataURL('image/jpeg', 0.9)); convSheet(); }
     };
+    const redraw = () => { el.classList.add('busy'); setTimeout(() => { draw(true); el.classList.remove('busy'); }, 20); };
+    $('.bgrow', el).addEventListener('click', e => {
+      const b = e.target.closest('[data-bg]'); if (!b) return;
+      it.bg = b.dataset.bg;
+      $$('[data-bg]', el).forEach(x => x.setAttribute('aria-checked', x === b));
+      $('.tol', el).hidden = it.bg === 'orig';
+      redraw();
+    });
+    const tolIn = $('[data-tol]', el);
+    tolIn.addEventListener('change', () => { it.tol = +tolIn.value; redraw(); });
     MK.attachCropper(it.view, () => it, draw);
     const zoom = $('[data-zoom]', el);
     zoom.addEventListener('input', () => { it.crop.zoom = +zoom.value; draw(false); });
@@ -136,7 +194,7 @@
     $('[data-rot]', el).addEventListener('click', () => { it.crop.rot = (it.crop.rot + 90) % 360; draw(true); });
     bindStepper($('.stepper', el), $('.stepper input', el), v => { it.copies = v; convSheet(); });
     $('[data-png]', el).addEventListener('click', () => {
-      const c = MK.renderSquare(it.img, it.crop, MK.CAP_PX);
+      const c = MK.renderSquare(src(), it.crop, MK.CAP_PX, null, clear());
       MK.download(it.name.replace(/\.[^.]+$/, '') + '-18mm-300dpi.png', c.toDataURL('image/png'));
     });
     $('[data-del]', el).addEventListener('click', () => {
@@ -154,10 +212,13 @@
     $('#sheetCount').textContent = L.count + '개 · ' + L.pages.length + '장';
     $('#convEmpty').hidden = S.conv.items.length > 0;
     $('#convN').textContent = S.conv.items.length;
+    $('#convClear').hidden = !S.conv.items.length;
+    convSave();
   }
 
   /* ═════════ 2-2. 커스텀 키캡 ═════════ */
-  S.kc = { img: null, crop: MK.defaultCrop(), style: 'anime', base: 'white', qty: 4, styled: null, name: '' };
+  S.kc = { img: null, crop: MK.defaultCrop(), style: 'anime', base: 'white', qty: 4, styled: null, name: '', bg: 'orig', tol: 24 };
+  const kcSrc = () => MK.bgSource(S.kc.img, S.kc.bg, S.kc.tol), kcClear = () => S.kc.bg === 'clear';
 
   function kcInit() {
     radioGroup($('#kcStyles'), MK.STYLES, S.kc.style,
@@ -165,7 +226,7 @@
       v => { S.kc.style = v; kcStyle(); });
     radioGroup($('#kcBase'), MK.CAP_BASES, S.kc.base,
       (b, on) => '<button type="button" class="sw labeled" role="radio" aria-checked="' + on + '" data-v="' + b.id + '"><i style="background:' + b.hex + '"></i>' + esc(b.name) + '</button>',
-      v => { S.kc.base = v; kcBase(); kcPrice(); });
+      v => { S.kc.base = v; kcBase(); kcTex(); kcPrice(); });
     bindStepper($('#kcQty').parentElement, $('#kcQty'), v => { S.kc.qty = v; kcPrice(); });
     bindDrop($('#kcDrop'), files => MK.loadFile(files[0]).then(img => { S.kc.img = img; S.kc.name = files[0].name; S.kc.sample = false; S.kc.crop = MK.defaultCrop(); $('#kcZoom').value = 1; kcCrop(true); }).catch(e => MK.toast(e.message, 'bad')));
     const cv = $('#kcCrop');
@@ -173,6 +234,14 @@
     $('#kcZoom').addEventListener('input', e => { S.kc.crop.zoom = +e.target.value; kcCrop(false); });
     $('#kcZoom').addEventListener('change', () => kcCrop(true));
     $('#kcRot').addEventListener('click', () => { S.kc.crop.rot = (S.kc.crop.rot + 90) % 360; kcCrop(true); });
+    $('#kcBg').addEventListener('click', e => {
+      const b = e.target.closest('[data-bg]'); if (!b) return;
+      S.kc.bg = b.dataset.bg;
+      $$('[data-bg]', $('#kcBg')).forEach(x => x.setAttribute('aria-checked', x === b));
+      $('#kcTolWrap').hidden = S.kc.bg === 'orig';
+      setTimeout(() => kcCrop(true), 20);
+    });
+    $('#kcTol').addEventListener('change', e => { S.kc.tol = +e.target.value; kcCrop(true); });
     MK.bindPhone($('#kcPhone'));
     bindViewbar('#p-keycap', () => S.kcV);
     $('#kcMake').addEventListener('click', kcMake);
@@ -194,10 +263,15 @@
 
   function kcCrop(final) {
     if (!S.kc.img) return;
-    MK.renderSquare(S.kc.img, S.kc.crop, 480, $('#kcCrop'));
+    const src = kcSrc(), clear = kcClear();
+    $('#kcCrop').classList.toggle('checker', clear);
+    MK.renderSquare(src, S.kc.crop, 480, $('#kcCrop'), clear);
     if (!final) return;
-    S.kc.square = MK.renderSquare(S.kc.img, S.kc.crop, 512);
-    $('#kcBefore').getContext('2d').drawImage(S.kc.square, 0, 0, 240, 240);
+    S.kc.square = MK.renderSquare(src, S.kc.crop, 512);                       // 흰 바탕 (스타일 변환용)
+    S.kc.alpha = clear ? MK.renderSquare(src, S.kc.crop, 512, null, true) : null; // 투명 영역
+    const bc = $('#kcBefore').getContext('2d'); bc.clearRect(0, 0, 240, 240);
+    bc.drawImage(S.kc.alpha || S.kc.square, 0, 0, 240, 240);
+    $('#kcBefore').classList.toggle('checker', clear); $('#kcAfter').classList.toggle('checker', clear);
     $('#kcSample').hidden = !S.kc.sample;
     kcStyle(); kcThumbs(); todo('kc');
   }
@@ -207,10 +281,22 @@
     $('#kcAfterCap').textContent = (MK.STYLES.find(s => s.id === S.kc.style).name) + ' 스타일';
     setTimeout(() => {                         // 버튼 반응을 먼저 그린 뒤 변환
       S.kc.styled = MK.applyStyle(S.kc.square, S.kc.style, 512);
-      $('#kcAfter').getContext('2d').drawImage(S.kc.styled, 0, 0, 240, 240);
+      if (S.kc.alpha) MK.keepAlpha(S.kc.styled, S.kc.alpha);
+      const ac = $('#kcAfter').getContext('2d'); ac.clearRect(0, 0, 240, 240);
+      ac.drawImage(S.kc.styled, 0, 0, 240, 240);
       cmp.classList.remove('busy');
-      if (S.kcV) S.kcV.setImage(S.kc.styled); else kcFallback();
+      if (S.kcV) kcTex(); else kcFallback();
     }, 30);
+  }
+  /* 3D 키캡 윗면: 투명 부분은 키캡 바탕색이 보이도록 바탕색 위에 합성 */
+  function kcTex() {
+    if (!S.kcV || !S.kc.styled) return;
+    if (!S.kc.alpha) return S.kcV.setImage(S.kc.styled);
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d');
+    g.fillStyle = MK.CAP_BASES.find(x => x.id === S.kc.base).hex; g.fillRect(0, 0, 512, 512);
+    g.drawImage(S.kc.styled, 0, 0);
+    S.kcV.setImage(c);
   }
   function kcBase() { const b = MK.CAP_BASES.find(x => x.id === S.kc.base); if (S.kcV) S.kcV.setBase(b.hex, b.clear); }
   function kcFallback() {
@@ -223,7 +309,10 @@
     $('#kcPrice').textContent = won(p.total);
     $('#kcPriceNote').textContent = '개당 ' + won(p.unit) + ' × ' + S.kc.qty + '개' + (p.rate < 1 ? ' · 수량 할인 ' + Math.round((1 - p.rate) * 100) + '%' : ' · 10개부터 할인');
   }
-  function kcPrintCanvas() { return MK.applyStyle(MK.renderSquare(S.kc.img, S.kc.crop, TILE_PX), S.kc.style, TILE_PX); }
+  function kcPrintCanvas() {
+    const src = kcSrc(), c = MK.applyStyle(MK.renderSquare(src, S.kc.crop, TILE_PX), S.kc.style, TILE_PX);
+    return kcClear() ? MK.keepAlpha(c, MK.renderSquare(src, S.kc.crop, TILE_PX, null, true)) : c;
+  }
 
   function kcMake() {
     if (!S.kc.styled) return MK.toast('먼저 이미지를 올려주세요', 'bad');
@@ -243,11 +332,11 @@
     body.addEventListener('click', e => {
       const a = e.target.closest('[data-act]'); if (!a) return;
       if (a.dataset.act === 'print') MK.printSheets(tiles, opt);
-      if (a.dataset.act === 'png') MK.download('madekey-keycap-18mm.png', MK.renderSquare(tile, MK.defaultCrop(), MK.CAP_PX).toDataURL('image/png'));
+      if (a.dataset.act === 'png') MK.download('madekey-keycap-18mm.png', MK.renderSquare(tile, MK.defaultCrop(), MK.CAP_PX, null, kcClear()).toDataURL('image/png'));
       if (a.dataset.act === 'a4') MK.sheetPNGs(tiles, opt).forEach((c, i) => MK.download('madekey-keycap-A4-' + (i + 1) + '.png', c.toDataURL('image/png')));
       if (a.dataset.act === 'conv') {
         const img = new Image();
-        img.onload = () => { convAdd(img, (S.kc.name || '키캡') + ' · ' + MK.STYLES.find(s => s.id === S.kc.style).name, S.kc.qty); MK.closeModal(); location.hash = '#/convert'; MK.toast('18mm 변환기에 담았습니다'); };
+        img.onload = () => { convAdd(img, (S.kc.name || '키캡') + ' · ' + MK.STYLES.find(s => s.id === S.kc.style).name, S.kc.qty, kcClear() ? { bg: 'clear' } : null); MK.closeModal(); location.hash = '#/convert'; MK.toast('18mm 변환기에 담았습니다'); };
         img.src = url;
       }
     });
@@ -262,7 +351,7 @@
     finishSubmit({
       id: MK.newId('KC'), type: 'keycap', createdAt: MK.stamp(), status: '접수됨',
       customer: customer('kc'),
-      spec: { style: S.kc.style, base: S.kc.base, qty: S.kc.qty, sizeMM: 18, memo: $('#kcMemo').value.trim(), imageName: S.kc.name },
+      spec: { style: S.kc.style, background: S.kc.bg, base: S.kc.base, qty: S.kc.qty, sizeMM: 18, memo: $('#kcMemo').value.trim(), imageName: S.kc.name },
       estimate: p.total,
       thumb: thumbOf(S.kc.styled, 160)
     }, $('#p-keycap'));
@@ -459,7 +548,7 @@
   function summary(r) {
     const s = r.spec, out = [['종류', TYPE_NAME[r.type]], ['접수일시', r.createdAt], ['이름', r.customer.name], ['연락처', r.customer.phone]];
     if (r.type === 'keycap') {
-      out.push(['스타일', (MK.STYLES.find(x => x.id === s.style) || {}).name], ['바탕', (MK.CAP_BASES.find(x => x.id === s.base) || {}).name], ['수량', s.qty + '개 (18×18mm)']);
+      out.push(['스타일', (MK.STYLES.find(x => x.id === s.style) || {}).name], ['이미지 배경', { white: '흰색', clear: '투명' }[s.background] || '원본'], ['바탕', (MK.CAP_BASES.find(x => x.id === s.base) || {}).name], ['수량', s.qty + '개 (18×18mm)']);
       if (s.memo) out.push(['요청사항', s.memo]);
       out.push(['예상 금액', won(r.estimate)]);
     } else if (r.type === 'keyboard') {
@@ -534,7 +623,7 @@
   function ensure3D(t) {
     if (!MK.has3D) { if (t === 'keycap') kcFallback(); if (t === 'keyboard') $('#kbStage').innerHTML = '<div class="no3d"><p>이 기기에서는 3D 미리보기를 사용할 수 없습니다. 선택한 사양은 그대로 접수됩니다.</p></div>'; return; }
     try {
-      if (t === 'keycap' && !S.kcV) { S.kcV = new MK.KeycapViewer($('#kcStage')); kcBase(); if (S.kc.styled) S.kcV.setImage(S.kc.styled); }
+      if (t === 'keycap' && !S.kcV) { S.kcV = new MK.KeycapViewer($('#kcStage')); kcBase(); kcTex(); }
       if (t === 'keyboard' && !S.kbV) { S.kbV = new MK.KeyboardViewer($('#kbStage')); S.kbV.mode = 'tilt'; S.kbV.build(S.kb.layout); kbApply(); }
       if (S.kcV) S.kcV.resize(); if (S.kbV) S.kbV.resize();
     } catch (err) { console.error(err); MK.has3D = false; ensure3D(t); }

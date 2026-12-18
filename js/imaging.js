@@ -18,11 +18,11 @@ window.MK = window.MK || {};
   /* 정사각 크롭 상태: zoom(1=꽉 채움), ox/oy(-1..1 이동), rot(0,90,180,270) */
   const defaultCrop = () => ({ zoom: 1, ox: 0, oy: 0, rot: 0 });
 
-  function renderSquare(img, crop, size, canvas) {
+  function renderSquare(img, crop, size, canvas, clear) {
     const c = canvas || document.createElement('canvas');
     c.width = c.height = size;
     const g = c.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, size, size);
+    if (!clear) { g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); }
     const rot = (crop.rot || 0) % 360;
     const sw = rot % 180 ? img.height : img.width;
     const sh = rot % 180 ? img.width : img.height;
@@ -73,6 +73,76 @@ window.MK = window.MK || {};
   }
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  /* ── 배경 지우기 ──────────────────────────────────
+     가장자리에 많이 보이는 색을 배경으로 보고, 가장자리와 이어진 비슷한 색 영역만 투명하게 만든다.
+     (그림 안쪽에 갇힌 흰 부분은 남김) tol: 0~255 색 차이 허용값 */
+  const cutCache = new WeakMap();
+  function cutout(img, tol) {
+    let per = cutCache.get(img);
+    if (!per) { per = new Map(); cutCache.set(img, per); }
+    if (per.has(tol)) return per.get(tol);
+    const MAX = 1600, k = Math.min(1, MAX / Math.max(img.width, img.height));
+    const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0, w, h);
+    const id = g.getImageData(0, 0, w, h), d = id.data, N = w * h;
+
+    // 1) 가장자리 색 분포 → 자주 나오는 색(5% 이상)만 배경 후보
+    const border = [];
+    for (let x = 0; x < w; x++) border.push(x, (h - 1) * w + x);
+    for (let y = 1; y < h - 1; y++) border.push(y * w, y * w + w - 1);
+    const bin = i => d[i * 4 + 3] < 16 ? -1 : ((d[i * 4] >> 4) << 8) | ((d[i * 4 + 1] >> 4) << 4) | (d[i * 4 + 2] >> 4);
+    const hist = new Map();
+    border.forEach(i => { const b = bin(i); hist.set(b, (hist.get(b) || 0) + 1); });
+    const nb = border.length, near = (a, b) => Math.abs((a >> 8) - (b >> 8)) <= 1 && Math.abs(((a >> 4) & 15) - ((b >> 4) & 15)) <= 1 && Math.abs((a & 15) - (b & 15)) <= 1;
+    const common = [...hist].filter(([, n]) => n >= nb * 0.05).map(([b]) => b);
+    const isBgSeed = i => { const b = bin(i); return b === -1 || common.some(cb => cb === -1 ? b === -1 : near(b, cb)); };
+
+    // 2) 가장자리에서 시작하는 영역 채우기 — 시작점 색과의 차이, 이웃 색과의 차이로 판단
+    const mark = new Uint8Array(N), ref = new Int32Array(N), q = new Int32Array(N);
+    let qh = 0, qt = 0;
+    const T = tol * tol * 3, Tn = (tol * 0.25) ** 2 * 3, T2 = (tol * 1.6) ** 2 * 3;
+    const dist = (a, b) => { const x = d[a * 4] - d[b * 4], y = d[a * 4 + 1] - d[b * 4 + 1], z = d[a * 4 + 2] - d[b * 4 + 2]; return x * x + y * y + z * z; };
+    border.forEach(i => { if (!mark[i] && isBgSeed(i)) { mark[i] = 1; ref[i] = i; q[qt++] = i; } });
+    while (qh < qt) {
+      const p = q[qh++], r = ref[p], x = p % w;
+      const nbrs = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w];
+      for (let j = 0; j < 4; j++) {
+        const n = nbrs[j];
+        if (n < 0 || n >= N || mark[n]) continue;
+        const dr = dist(n, r);
+        if (d[n * 4 + 3] < 16 || dr < T || (dr < T2 && dist(n, p) < Tn)) { mark[n] = 1; ref[n] = r; q[qt++] = n; }
+      }
+    }
+    // 3) 경계를 1px 부드럽게
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (mark[i]) { d[i * 4 + 3] = 0; continue; }
+      let bg = 0, n = 0;
+      for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) {
+        const X = x + xx, Y = y + yy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+        n++; bg += mark[Y * w + X];
+      }
+      if (bg) d[i * 4 + 3] = Math.min(d[i * 4 + 3], Math.round(255 * (1 - 0.6 * bg / n)));
+    }
+    g.putImageData(id, 0, 0);
+    per.set(tol, c);
+    return c;
+  }
+  /* 배경 설정(bg: orig|white|clear)에 맞는 원본 — 원본이면 그대로 */
+  const bgSource = (img, bg, tol) => bg && bg !== 'orig' ? cutout(img, tol == null ? 24 : tol) : img;
+  /* src의 알파를 dst에 덮어쓴다 (스타일 변환 후 투명 배경 복원) */
+  function keepAlpha(dst, alphaSrc) {
+    const g = dst.getContext('2d'), w = dst.width, h = dst.height;
+    const a = document.createElement('canvas'); a.width = w; a.height = h;
+    a.getContext('2d').drawImage(alphaSrc, 0, 0, w, h);
+    const ad = a.getContext('2d').getImageData(0, 0, w, h).data, id = g.getImageData(0, 0, w, h);
+    for (let i = 3; i < id.data.length; i += 4) id.data[i] = ad[i];
+    g.putImageData(id, 0, 0);
+    return dst;
+  }
 
   /* ── 필터 ─────────────────────────────────────────── */
   function boxBlur(src, w, h, r, ch) {
@@ -349,5 +419,5 @@ window.MK = window.MK || {};
     return { html: pages, L };
   }
 
-  Object.assign(MK, { MM_PX, CAP_PX, loadFile, defaultCrop, renderSquare, attachCropper, applyStyle, sample, layoutSheet, sheetPNGs, printSheets, previewHTML, clamp });
+  Object.assign(MK, { MM_PX, CAP_PX, cutout, bgSource, keepAlpha, loadFile, defaultCrop, renderSquare, attachCropper, applyStyle, sample, layoutSheet, sheetPNGs, printSheets, previewHTML, clamp });
 })();
