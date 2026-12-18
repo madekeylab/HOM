@@ -35,13 +35,24 @@ a{color:inherit}
 .ghost{background:none;border:0;color:var(--muted);padding:10px 4px;min-height:44px}
 
 /* intro */
-.hero{display:block;width:100%;height:min(64vh,62vw);object-fit:cover;object-position:center 45%}
-.intro-band{padding:28px 0 40px;min-height:calc(100vh - min(64vh,62vw))}
+.hero{display:block;width:100%;height:auto;max-height:74vh;object-fit:cover;object-position:center 62%}
+.intro-band{padding:30px 0 48px}
+.intro-band .wrap{display:grid;justify-items:center;text-align:center}.intro-band .form{width:100%;text-align:left}.intro-band .hist,.intro-band .acct,.intro-band .login{width:100%;max-width:560px;text-align:left}
 .intro-band .giant{font-family:Anton,sans-serif;font-size:clamp(110px,24vw,250px);position:absolute;right:-.02em;bottom:-.16em;z-index:-1;letter-spacing:0}
 .intro-band h1{font-family:"Nanum Pen Script",cursive;font-size:clamp(40px,7vw,58px);line-height:1}
-.intro-band p{max-width:580px;margin:10px 0 18px}
-.form{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 18px;align-items:center;max-width:620px}
-.photo{width:112px;height:140px;border-radius:18px;border:2px dashed var(--hair);display:grid;place-items:center;text-align:center;font-size:14px;color:var(--hair);background:rgba(255,255,255,.45) center/cover no-repeat;cursor:pointer;grid-row:span 2}
+.intro-band p{max-width:560px;margin:12px auto 22px}
+.hero-wrap{position:relative;overflow:hidden;background:var(--blush)}
+.hero{transition:opacity .35s ease}.hero.fade{opacity:0}
+.hero-tag{position:absolute;left:16px;bottom:14px;background:rgba(255,255,255,.9);color:#2f3047;border-radius:999px;padding:5px 14px;font-weight:700;font-size:14px;box-shadow:0 3px 10px rgba(47,48,71,.18)}
+.form{display:grid;gap:16px;max-width:560px;background:color-mix(in srgb,var(--card) 78%,transparent);backdrop-filter:blur(6px);border:1.5px solid color-mix(in srgb,var(--card) 90%,transparent);border-radius:28px;padding:20px;box-shadow:0 14px 40px rgba(47,48,71,.14)}
+.frow{display:grid;grid-template-columns:112px minmax(0,1fr);gap:16px;align-items:center}
+.sexsel{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--paper);border:1.5px solid var(--line);border-radius:999px;padding:4px}
+.sexsel button{border:0;background:none;border-radius:999px;min-height:44px;font-size:16px;font-weight:700;color:var(--muted);transition:background .2s,color .2s}
+.sexsel button[aria-checked=true]{background:var(--navy);color:#fff;box-shadow:0 4px 12px rgba(47,48,71,.25)}
+.form .go{width:100%;min-height:58px;font-size:19px;letter-spacing:.02em;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 8px 22px rgba(47,48,71,.28);transition:transform .15s}
+.form .go:hover{transform:translateY(-2px)}.form .go span{transition:transform .2s}.form .go:hover span{transform:translateX(4px)}
+.form .hint{font-size:13px;color:var(--muted);text-align:center;margin-top:-6px}
+.photo{position:relative;width:112px;height:140px;border-radius:18px;border:2px dashed var(--hair);display:grid;place-items:center;text-align:center;font-size:14px;color:var(--hair);background:rgba(255,255,255,.45) center/cover no-repeat;cursor:pointer}
 .photo input{position:absolute;width:1px;height:1px;opacity:0}
 .photo.has{border-style:solid;color:transparent}
 .fields{display:grid;gap:8px}
@@ -142,7 +153,7 @@ a{color:inherit}
 .note{font-size:13px;color:var(--muted);margin-top:14px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--hair);color:var(--paper);padding:10px 18px;border-radius:999px;z-index:30;opacity:0;transition:opacity .3s;pointer-events:none}
 .toast.on{opacity:1}
-@media(max-width:600px){.stats{grid-template-columns:1fr 1fr}.feed li{grid-template-columns:48px 1fr}.feed .d{grid-column:2;text-align:left}.form{grid-template-columns:1fr}.photo{grid-row:auto}}
+@media(max-width:600px){.stats{grid-template-columns:1fr 1fr}.feed li{grid-template-columns:48px 1fr}.feed .d{grid-column:2;text-align:left}.frow{grid-template-columns:92px minmax(0,1fr);gap:12px}.photo{width:92px;height:116px}.form{padding:16px}}
 .login{display:grid;gap:10px;max-width:380px}
 .login input{font-size:16px;padding:11px 16px;border-radius:999px;border:1.5px solid var(--hair);background:var(--card);color:var(--ink)}
 .login .or{text-align:center;color:var(--muted);font-size:14px}

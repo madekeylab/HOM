@@ -71,7 +71,11 @@ function strands(n = 46, w = 1000, h = 320) {
 }
 
 // ── 상태 ─────────────────────────────────────────────
-let S = { screen: 'intro', name: '', en: '', enTouched: false, photo: '' };
+let S = { screen: 'intro', name: '', en: '', enTouched: false, photo: '', sex: Math.random() < .5 ? 'f' : 'm' };
+// 성별별 유형 일러스트: 여자 assets/types/{키}.webp, 남자 assets/types/m/{키}.webp
+const typeImg = (k, sex = S.sex) => `assets/types/${sex === 'm' ? 'm/' : ''}${k}.webp`;
+const randKey = (not) => { const ks = Object.keys(TYPES).filter(k => k !== not); return ks[rnd(ks.length)]; };
+let heroKey = null;
 let timer = null;
 const save = () => window.claude?.hot?.snapshot(() => S);
 
@@ -134,7 +138,7 @@ async function loadHistory() {
 function intro() {
   stop();
   app.innerHTML = `
-    <img class="hero" src="assets/key.webp" alt="긴 머리에 하늘색 셔츠와 넥타이를 한 소녀가 LIFE TYPE 글자와 커다란 얼굴 그림 앞에 서 있는 일러스트">
+    <div class="hero-wrap"><img class="hero" id="hero" src="${typeImg(heroKey || (heroKey = randKey()))}" alt="${heroAlt()}"><span class="hero-tag" id="herotag">${heroTag()}</span></div>
     <section class="band intro-band">${strands(40)}
       <div class="giant" aria-hidden="true">LIFE TYPE</div>
       <div class="wrap">
@@ -144,15 +148,20 @@ function intro() {
         ${CFG.firebase && !user ? (authReady ? loginPanel() : '<p class="muted">로그인 확인 중…</p>') : `
         ${user ? `<div class="acct"><span>${esc(user.displayName || user.email || '')}</span><button class="ghost" id="logout">로그아웃</button></div>` : ''}
         <div class="form">
-          <label class="photo ${S.photo ? 'has' : ''}" id="ph" style="${S.photo ? `background-image:url(${S.photo})` : ''}">
-            <input type="file" id="file" accept="image/*" aria-label="내 사진">${S.photo ? '' : '＋<br>내 사진'}
-          </label>
-          <div class="fields">
-            <input id="nm" maxlength="12" placeholder="이름 (예: 김민지)" value="${esc(S.name)}" aria-label="이름">
-            <input id="en" maxlength="14" placeholder="포스터에 들어갈 영문 이름" value="${esc(S.en)}" aria-label="영문 이름" autocapitalize="characters">
-            <small>성은 빼고 이름만 영문으로 들어가요. 사진은 이 기기 안에서만 쓰여요.</small>
+          <div class="sexsel" role="radiogroup" aria-label="성별">
+            ${[['f', '여자'], ['m', '남자']].map(([v, t]) => `<button role="radio" data-s="${v}" aria-checked="${S.sex === v}">${t}</button>`).join('')}
           </div>
-          <span></span><div><button class="btn" id="go">태어나기</button></div>
+          <div class="frow">
+            <label class="photo ${S.photo ? 'has' : ''}" id="ph" style="${S.photo ? `background-image:url(${S.photo})` : ''}">
+              <input type="file" id="file" accept="image/*" aria-label="내 사진">${S.photo ? '' : '＋<br>내 사진'}
+            </label>
+            <div class="fields">
+              <input id="nm" maxlength="12" placeholder="이름 (예: 김민지)" value="${esc(S.name)}" aria-label="이름">
+              <input id="en" maxlength="14" placeholder="포스터에 들어갈 영문 이름" value="${esc(S.en)}" aria-label="영문 이름" autocapitalize="characters">
+            </div>
+          </div>
+          <button class="btn blue go" id="go">태어나기 <span aria-hidden="true">→</span></button>
+          <small class="hint">성은 빼고 이름만 영문으로 들어가요 · 사진은 이 기기 안에서만 쓰여요</small>
         </div>
         <div id="hist" class="hist"></div>`}
       </div>
@@ -167,7 +176,20 @@ function intro() {
   $('en').oninput = e => { S.en = e.target.value.replace(/[^A-Za-z ]/g, ''); S.enTouched = !!S.en; e.target.value = S.en; save(); };
   $('file').onchange = e => { const f = e.target.files[0]; if (f) loadPhoto(f); };
   $('go').onclick = born;
+  document.querySelectorAll('.sexsel [data-s]').forEach(b => b.onclick = () => {
+    if (S.sex === b.dataset.s) return;
+    S.sex = b.dataset.s; save();
+    document.querySelectorAll('.sexsel [data-s]').forEach(x => x.setAttribute('aria-checked', x === b));
+    heroKey = randKey(heroKey);
+    const h = $('hero'), next = typeImg(heroKey);
+    h.classList.add('fade');
+    const im = new Image();
+    im.onload = im.onerror = () => { h.src = next; h.alt = heroAlt(); $('herotag').textContent = heroTag(); h.classList.remove('fade'); };
+    im.src = next;
+  });
 }
+function heroTag() { const a = TYPE_ART[heroKey]; return `${a[1]} ${TYPES[heroKey][0]}`; }
+function heroAlt() { const a = TYPE_ART[heroKey]; return `${a[2]}${josa(a[2], '을', '를')} 든 ${S.sex === 'm' ? '남자' : '여자'} 캐릭터가 LIFE TYPE 글자 앞에 서 있는 일러스트 · ${TYPES[heroKey][0]}`; }
 
 function loadPhoto(file) {
   const url = URL.createObjectURL(file);
@@ -220,7 +242,7 @@ function born() {
   const ci = weighted(COUNTRIES.map(c => c[1]));
   const c = COUNTRIES[ci];
   const fi = weighted(FAMILY_ODDS[c[3]]);
-  const gender = Math.random() < .512 ? '남자아이' : '여자아이';
+  const gender = S.sex === 'm' ? '남자아이' : '여자아이';
   const childRisk = c[2] < 60 ? .05 : c[2] < 70 ? .025 : c[2] < 76 ? .01 : .003;
   const deathAge = Math.random() < childRisk ? 1 + rnd(4) : Math.round(Math.max(12, Math.min(106, c[2] + 3 + gauss() * 11)));
   const st = { h: 70 + rnd(20), j: 60, m: FAMILY[fi][1], r: 55 };
@@ -753,7 +775,7 @@ function reportHTML(R, T, X) {
       <div class="poster">
         <canvas id="pc" width="1080" height="1350" aria-label="${enName()} LIFE TYPE 포스터"></canvas>
         <div>
-          <p style="margin-top:0">${S.photo ? '보내준 사진을' : '사진이 없어서 기본 일러스트를'} 연필 스케치 느낌의 포스터로 만들었어요. 이름은 성을 빼고 영문으로 넣었어요: <b>${esc(enName())}</b></p>
+          <p style="margin-top:0">${S.photo ? '보내준 사진을' : '사진이 없어서 내 유형 일러스트를'} 연필 스케치 느낌의 포스터로 만들었어요. 이름은 성을 빼고 영문으로 넣었어요: <b>${esc(enName())}</b></p>
           <div class="share" id="share"></div>
         </div>
       </div>
@@ -899,7 +921,7 @@ function typeCards(mine) {
     const axes = ['a', 'b', 'c', 'd'].map((x, i) => AX[x][k[i] === '1' ? 0 : 1]);
     return `<article class="tcard${me ? ' mine' : ''}" style="--tc:${TYPE_COLORS[k]}">
       ${me ? '<span class="ribbon">★ 나의 유형</span>' : ''}
-      <div class="art"><img src="assets/types/${k}.webp" alt="${obj}${josa(obj, "을", "를")} 든 ${name} 일러스트" loading="lazy"><span class="obj">${icon} ${obj}</span></div>
+      <div class="art"><img src="${typeImg(k)}" alt="${obj}${josa(obj, "을", "를")} 든 ${name} 일러스트" loading="lazy"><span class="obj">${icon} ${obj}</span></div>
       <div class="tbody">
         <h3>${name}</h3>
         <p class="line">${line}</p>
@@ -1010,12 +1032,12 @@ async function makePoster(T) {
   const cv = $('pc');
   if (!cv) return;
   await Promise.all(['200px Anton', '60px "Black Han Sans"'].map(f => document.fonts.load(f).catch(() => 0)));
-  const img = await loadImg(S.photo || 'assets/key.webp');
+  const PK = analyze().key;
+  const img = await loadImg(S.photo || typeImg(PK));
   const W = cv.width, H = cv.height, ctx = cv.getContext('2d');
-  const fy = S.photo ? .38 : .3;
   // 1. 얼굴 클로즈업 배경
   const bg = document.createElement('canvas'); bg.width = 540; bg.height = 675;
-  cover(bg.getContext('2d'), img, 0, 0, bg.width, bg.height, .5, fy, S.photo ? 2.2 : 2.6);
+  cover(bg.getContext('2d'), img, 0, 0, bg.width, bg.height, S.photo ? .5 : .22, S.photo ? .38 : .2, S.photo ? 2.2 : 2.6);
   sketch(bg, { mix: .22, r: 4 });
   ctx.drawImage(bg, 0, 0, W, H);
   ctx.fillStyle = 'rgba(218,200,200,.28)'; ctx.fillRect(0, 0, W, H);
@@ -1045,7 +1067,7 @@ async function makePoster(T) {
   ctx.save(); ctx.fillStyle = 'rgba(47,48,71,.6)'; ctx.transform(1, 0, -.06, 1, 0, 0);
   rr(cx + cw * .3, cy - H * .015, cw, ch, 26); ctx.fill(); ctx.restore();
   const fg = document.createElement('canvas'); fg.width = Math.round(cw); fg.height = Math.round(ch);
-  cover(fg.getContext('2d'), img, 0, 0, fg.width, fg.height, S.photo ? .5 : .52, S.photo ? .45 : .52, S.photo ? 1 : 1.25);
+  cover(fg.getContext('2d'), img, 0, 0, fg.width, fg.height, S.photo ? .5 : .5, S.photo ? .45 : .5, S.photo ? 1 : 1.02);
   sketch(fg, { mix: .55, light: [246, 240, 240], r: 3 });
   ctx.save(); rr(cx, cy, cw, ch, 26); ctx.clip(); ctx.drawImage(fg, cx, cy); ctx.restore();
   // 5. 손글씨와 유형 이름
@@ -1118,13 +1140,15 @@ function kakaoShare(T, text) {
 }
 
 function restart() {
-  S = { screen: 'intro', name: S.name, en: S.en, enTouched: S.enTouched, photo: S.photo };
+  S = { screen: 'intro', name: S.name, en: S.en, enTouched: S.enTouched, photo: S.photo, sex: S.sex };
+  heroKey = null;
   avatarCv = null;
   save(); intro(); window.scrollTo({ top: 0 });
 }
 
 function start(d) {
-  if (d && d.screen) S = d.screen === 'intro' || d.plan ? d : { screen: 'intro', name: d.name || '', en: d.en || '', enTouched: d.enTouched, photo: d.photo || '' };
+  if (d && d.screen && !d.sex) d.sex = d.gender === '남자아이' ? 'm' : S.sex;
+  if (d && d.screen) S = d.screen === 'intro' || d.plan ? d : { screen: 'intro', name: d.name || '', en: d.en || '', enTouched: d.enTouched, photo: d.photo || '', sex: d.sex || S.sex };
   if (S.screen === 'birth') birthScreen(false);
   else if (S.screen === 'life') { S.paused = true; life(); }
   else if (S.screen === 'result') result();
