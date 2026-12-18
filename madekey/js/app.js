@@ -2,6 +2,7 @@
 (function () {
   const { $, $$, esc, won } = MK;
   const S = {};                 // 화면 상태
+  const MM = MK.CONFIG.keycapMM;  // 키캡 인쇄 한 변 (mm)
 
   /* ═════════ 공용 ═════════ */
   function radioGroup(host, items, current, render, onPick) {
@@ -84,7 +85,7 @@
   }
   function customer(prefix) { return { name: $('#' + prefix + 'Name').value.trim(), phone: $('#' + prefix + 'Phone').value.trim() }; }
 
-  /* ═════════ 1. 18mm 변환기 ═════════ */
+  /* ═════════ 1. 키캡 크기 변환기 ═════════ */
   S.conv = { items: [], urls: new Map(), seq: 0 };
   const TILE_PX = MK.CAP_PX * 2;            // 600dpi 상당으로 여유 있게 렌더
 
@@ -101,7 +102,7 @@
     $('#sheetPrint').addEventListener('click', () => { if (!convTiles().length) return MK.toast('인쇄할 이미지가 없습니다', 'bad'); MK.printSheets(convTiles(), convOpt()); });
     $('#sheetPng').addEventListener('click', () => {
       const t = convTiles(); if (!t.length) return MK.toast('저장할 이미지가 없습니다', 'bad');
-      MK.sheetPNGs(t, convOpt()).forEach((c, i) => MK.download('madekey-18mm-A4-' + (i + 1) + '.png', c.toDataURL('image/png')));
+      MK.sheetPNGs(t, convOpt()).forEach((c, i) => MK.download('madekey-' + MM + 'mm-A4-' + (i + 1) + '.png', c.toDataURL('image/png')));
     });
     convRestore().then(ok => {
       if (ok) return;
@@ -195,7 +196,7 @@
     bindStepper($('.stepper', el), $('.stepper input', el), v => { it.copies = v; convSheet(); });
     $('[data-png]', el).addEventListener('click', () => {
       const c = MK.renderSquare(src(), it.crop, MK.CAP_PX, null, clear());
-      MK.download(it.name.replace(/\.[^.]+$/, '') + '-18mm-300dpi.png', c.toDataURL('image/png'));
+      MK.download(it.name.replace(/\.[^.]+$/, '') + '-' + MM + 'mm-300dpi.png', c.toDataURL('image/png'));
     });
     $('[data-del]', el).addEventListener('click', () => {
       S.conv.items = S.conv.items.filter(x => x !== it); S.conv.urls.delete(it); el.remove(); convSheet();
@@ -322,21 +323,21 @@
     const url = tile.toDataURL('image/png');
     const { html, L } = MK.previewHTML(tiles, opt, new Map([[tiles[0], url]]));
     const body = MK.openModal(
-      '<h2>18mm 키캡 인쇄 파일</h2>' +
+      '<h2>' + MM + 'mm 키캡 인쇄 파일</h2>' +
       '<div class="make"><div>' +
-      '<div class="real"><img alt="18mm 실제 크기 미리보기" src="' + url + '"><p class="hint">화면에서 약 18mm<br>(모니터에 따라 다름)</p></div>' +
-      '<dl class="kv"><dt>크기</dt><dd>18 × 18 mm</dd><dt>해상도</dt><dd>' + MK.CAP_PX + ' px @300dpi</dd><dt>스타일</dt><dd>' + esc(MK.STYLES.find(s => s.id === S.kc.style).name) + '</dd><dt>수량</dt><dd>' + S.kc.qty + '개 · A4 ' + L.pages.length + '장</dd></dl>' +
+      '<div class="real"><img alt="' + MM + 'mm 실제 크기 미리보기" src="' + url + '"><p class="hint">화면에서 약 ' + MM + 'mm<br>(모니터에 따라 다름)</p></div>' +
+      '<dl class="kv"><dt>크기</dt><dd>' + MM + ' × ' + MM + ' mm</dd><dt>해상도</dt><dd>' + MK.CAP_PX + ' px @300dpi</dd><dt>스타일</dt><dd>' + esc(MK.STYLES.find(s => s.id === S.kc.style).name) + '</dd><dt>수량</dt><dd>' + S.kc.qty + '개 · A4 ' + L.pages.length + '장</dd></dl>' +
       '<div class="btns"><button type="button" class="cap primary" data-act="print">인쇄하기</button><button type="button" class="cap" data-act="png">PNG 1개</button><button type="button" class="cap" data-act="a4">A4 PNG</button><button type="button" class="cap" data-act="conv">변환기에 담기</button></div>' +
       '<p class="hint" style="margin-top:10px">인쇄 시 배율 100%(실제 크기)를 선택하세요.</p>' +
       '</div><div class="a4wrap">' + html + '</div></div>', { wide: true });
     body.addEventListener('click', e => {
       const a = e.target.closest('[data-act]'); if (!a) return;
       if (a.dataset.act === 'print') MK.printSheets(tiles, opt);
-      if (a.dataset.act === 'png') MK.download('madekey-keycap-18mm.png', MK.renderSquare(tile, MK.defaultCrop(), MK.CAP_PX, null, kcClear()).toDataURL('image/png'));
+      if (a.dataset.act === 'png') MK.download('madekey-keycap-' + MM + 'mm.png', MK.renderSquare(tile, MK.defaultCrop(), MK.CAP_PX, null, kcClear()).toDataURL('image/png'));
       if (a.dataset.act === 'a4') MK.sheetPNGs(tiles, opt).forEach((c, i) => MK.download('madekey-keycap-A4-' + (i + 1) + '.png', c.toDataURL('image/png')));
       if (a.dataset.act === 'conv') {
         const img = new Image();
-        img.onload = () => { convAdd(img, (S.kc.name || '키캡') + ' · ' + MK.STYLES.find(s => s.id === S.kc.style).name, S.kc.qty, kcClear() ? { bg: 'clear' } : null); MK.closeModal(); location.hash = '#/convert'; MK.toast('18mm 변환기에 담았습니다'); };
+        img.onload = () => { convAdd(img, (S.kc.name || '키캡') + ' · ' + MK.STYLES.find(s => s.id === S.kc.style).name, S.kc.qty, kcClear() ? { bg: 'clear' } : null); MK.closeModal(); location.hash = '#/convert'; MK.toast(MM + 'mm 변환기에 담았습니다'); };
         img.src = url;
       }
     });
@@ -351,7 +352,7 @@
     finishSubmit({
       id: MK.newId('KC'), type: 'keycap', createdAt: MK.stamp(), status: '접수됨',
       customer: customer('kc'),
-      spec: { style: S.kc.style, background: S.kc.bg, base: S.kc.base, qty: S.kc.qty, sizeMM: 18, memo: $('#kcMemo').value.trim(), imageName: S.kc.name },
+      spec: { style: S.kc.style, background: S.kc.bg, base: S.kc.base, qty: S.kc.qty, sizeMM: MM, memo: $('#kcMemo').value.trim(), imageName: S.kc.name },
       estimate: p.total,
       thumb: thumbOf(S.kc.styled, 160)
     }, $('#p-keycap'));
@@ -548,7 +549,7 @@
   function summary(r) {
     const s = r.spec, out = [['종류', TYPE_NAME[r.type]], ['접수일시', r.createdAt], ['이름', r.customer.name], ['연락처', r.customer.phone]];
     if (r.type === 'keycap') {
-      out.push(['스타일', (MK.STYLES.find(x => x.id === s.style) || {}).name], ['이미지 배경', { white: '흰색', clear: '투명' }[s.background] || '원본'], ['바탕', (MK.CAP_BASES.find(x => x.id === s.base) || {}).name], ['수량', s.qty + '개 (18×18mm)']);
+      out.push(['스타일', (MK.STYLES.find(x => x.id === s.style) || {}).name], ['이미지 배경', { white: '흰색', clear: '투명' }[s.background] || '원본'], ['바탕', (MK.CAP_BASES.find(x => x.id === s.base) || {}).name], ['수량', s.qty + '개 (' + (s.sizeMM || 18) + '×' + (s.sizeMM || 18) + 'mm)']);
       if (s.memo) out.push(['요청사항', s.memo]);
       out.push(['예상 금액', won(r.estimate)]);
     } else if (r.type === 'keyboard') {

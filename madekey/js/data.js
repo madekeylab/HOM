@@ -6,7 +6,7 @@ MK.CONFIG = {
   // 의뢰 접수를 받을 서버 주소. 비워두면 브라우저(localStorage)에만 저장됩니다.
   // 예: 'https://api.madekey.kr/requests'  (POST JSON)
   submitEndpoint: '',
-  keycapMM: 18,          // 키캡 인쇄 한 변 (mm)
+  keycapMM: 16,          // 키캡 인쇄 한 변 (mm)
   printDPI: 300,
   shop: { name: '메이드키', phone: '02-555-0142', hours: '평일 10:00–19:00' }
 };
