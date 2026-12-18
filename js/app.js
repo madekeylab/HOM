@@ -441,7 +441,6 @@ function reportHTML(R, T, X) {
         <div>
           <p style="margin-top:0">${S.photo ? '보내준 사진을' : '사진이 없어서 기본 일러스트를'} 연필 스케치 느낌의 포스터로 만들었어요. 이름은 성을 빼고 영문으로 넣었어요: <b>${esc(enName())}</b></p>
           <div class="share" id="share"></div>
-          <p class="note">인스타그램은 포스터를 저장한 뒤 스토리나 피드에 올려 주세요.</p>
         </div>
       </div>
     </section>
@@ -631,7 +630,7 @@ async function makePoster(T) {
   ctx.save(); ctx.fillStyle = 'rgba(47,48,71,.6)'; ctx.transform(1, 0, -.06, 1, 0, 0);
   rr(cx + cw * .3, cy - H * .015, cw, ch, 26); ctx.fill(); ctx.restore();
   const fg = document.createElement('canvas'); fg.width = Math.round(cw); fg.height = Math.round(ch);
-  cover(fg.getContext('2d'), img, 0, 0, fg.width, fg.height, .5, S.photo ? .45 : .62, S.photo ? 1 : 2.4);
+  cover(fg.getContext('2d'), img, 0, 0, fg.width, fg.height, S.photo ? .5 : .52, S.photo ? .45 : .52, S.photo ? 1 : 1.25);
   sketch(fg, { mix: .55, light: [246, 240, 240], r: 3 });
   ctx.save(); rr(cx, cy, cw, ch, 26); ctx.clip(); ctx.drawImage(fg, cx, cy); ctx.restore();
   // 5. 손글씨와 유형 이름
@@ -645,14 +644,21 @@ function posterBlob() { return new Promise(ok => $('pc').toBlob(ok, 'image/png')
 function renderShare(T) {
   const text = `내 LIFE TYPE은 「${T[0]}」 — ${T[1]}. 너는 어떤 인생을 살게 될까?`;
   const u = encodeURIComponent(SHARE_URL), t = encodeURIComponent(text);
-  $('share').innerHTML = `
-    <button class="main" id="sv">포스터 저장</button>
-    ${navigator.share ? '<button id="ns">공유하기</button>' : ''}
-    ${KAKAO_JS_KEY ? '<button id="kk">카카오톡</button>' : ''}
-    <a href="https://twitter.com/intent/tweet?text=${t}&url=${u}" target="_blank" rel="noopener">X</a>
-    <a href="https://www.facebook.com/sharer/sharer.php?u=${u}" target="_blank" rel="noopener">페이스북</a>
-    <a href="https://social-plugins.line.me/lineit/share?url=${u}" target="_blank" rel="noopener">라인</a>
-    <button id="cp">링크 복사</button>`;
+  const ic = (bg, fg, path, fill) => `<span class="ico" style="background:${bg};color:${fg}"><svg viewBox="0 0 24 24" aria-hidden="true" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}><path d="${path}"/></svg></span>`;
+  const BUBBLE = 'M12 4C7 4 3 7.2 3 11.2c0 2.6 1.7 4.9 4.3 6.2l-.8 3c-.1.4.3.6.6.4l3.6-2.4c.4 0 .9.1 1.3.1 5 0 9-3.2 9-7.3S17 4 12 4z';
+  const rows = [
+    ['sv', null, ic('var(--navy)', '#fff', 'M12 4v11M7 10l5 5 5-5M5 20h14'), '포스터 저장', '이미지로 저장 · 인스타그램 스토리용'],
+    navigator.share && ['ns', null, ic('var(--blue)', '#fff', 'M12 15V4M8 8l4-4 4 4M6 12v8h12v-8'), '공유하기', '휴대폰 공유 창 열기'],
+    KAKAO_JS_KEY && ['kk', null, ic('#FEE500', '#3A1D1D', BUBBLE, true), '카카오톡으로 공유하기', '친구·단톡방에 보내기'],
+    ['x', `https://twitter.com/intent/tweet?text=${t}&url=${u}`, ic('#000', '#fff', 'M5 4l14 16M19 4L5 20'), 'X에 공유하기', '게시물로 올리기'],
+    ['fb', `https://www.facebook.com/sharer/sharer.php?u=${u}`, ic('#1877F2', '#fff', 'M13.5 21v-7h2.4l.4-2.8h-2.8V9.4c0-.8.2-1.4 1.4-1.4h1.5V5.5c-.3 0-1.2-.1-2.2-.1-2.2 0-3.6 1.3-3.6 3.7v2.1H8.2V14h2.4v7z', true), '페이스북에 공유하기', '타임라인에 올리기'],
+    ['ln', `https://social-plugins.line.me/lineit/share?url=${u}`, ic('#06C755', '#fff', BUBBLE, true), '라인으로 공유하기', '친구에게 보내기'],
+    ['cp', null, ic('var(--line)', 'var(--ink)', 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'), '링크 복사', '어디든 붙여 넣어 공유하기'],
+  ].filter(Boolean);
+  $('share').innerHTML = rows.map(([id, href, icon, title, sub]) => {
+    const inner = `${icon}<span class="lbl"><b>${title}</b><small>${sub}</small></span><span class="chev" aria-hidden="true">›</span>`;
+    return href ? `<a id="${id}" href="${href}" target="_blank" rel="noopener">${inner}</a>` : `<button id="${id}">${inner}</button>`;
+  }).join('');
   $('sv').onclick = async () => {
     const blob = await posterBlob(), filename = `lifetype-${enName().toLowerCase()}.png`;
     const dl = await window.claude?.use?.('downloads');
