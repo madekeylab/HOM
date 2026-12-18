@@ -1,10 +1,12 @@
 // 인생게임 LIFE TYPE — 게임 진행, 결과 리포트, 포스터, 결제(테스트), 공유
 {
 // ── 설정 ─────────────────────────────────────────────
-const PRICE = 2900;                 // 결과 열람 가격(원)
-const PAYMENT_TEST_MODE = true;     // 실제 결제 연동 전까지 true: 돈이 나가지 않는 테스트 결제
-const SHARE_URL = 'https://claude.ai/artifact/SFQgsnXb85cADu2Djgg5Kw'; // 공유 링크: 실제 서비스 주소로 바꾸세요
-const KAKAO_JS_KEY = '';            // 카카오톡 공유: 카카오 개발자 JavaScript 키를 넣으면 버튼이 켜져요
+const CFG = window.LIFETYPE_CONFIG || {};
+const PRICE = CFG.price || 2900;
+const PAYMENT_TEST_MODE = CFG.paymentTestMode !== false;
+const IN_ARTIFACT = !!window.claude;
+const SHARE_URL = CFG.shareUrl || (IN_ARTIFACT ? 'https://claude.ai/artifact/SFQgsnXb85cADu2Djgg5Kw' : location.origin + location.pathname);
+const KAKAO_JS_KEY = CFG.kakaoKey || '';
 
 // ── 도구 ─────────────────────────────────────────────
 const $ = id => document.getElementById(id);
@@ -65,6 +67,61 @@ let S = { screen: 'intro', name: '', en: '', enTouched: false, photo: '' };
 let timer = null;
 const save = () => window.claude?.hot?.snapshot(() => S);
 
+// ── 회원가입 · 로그인 (Firebase) ─────────────────────────
+const FB_VER = '10.12.2';
+let fb = null, user = null, authReady = !CFG.firebase;
+const loadScript = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+async function initAuth() {
+  if (!CFG.firebase) return;
+  try {
+    for (const m of ['app', 'auth', 'firestore']) await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-${m}-compat.js`);
+    window.firebase.initializeApp(CFG.firebase);
+    fb = { auth: window.firebase.auth(), db: window.firebase.firestore() };
+    fb.auth.onAuthStateChanged(u => { user = u; authReady = true; if (S.screen === 'intro') intro(); });
+  } catch { authReady = true; toast('로그인 서비스를 불러오지 못했어요'); if (S.screen === 'intro') intro(); }
+}
+const authMsg = e => ({ 'auth/invalid-email': '이메일 주소를 확인해 주세요', 'auth/email-already-in-use': '이미 가입된 이메일이에요. 로그인해 주세요',
+  'auth/weak-password': '비밀번호는 6자 이상으로 해 주세요', 'auth/invalid-credential': '이메일 또는 비밀번호가 맞지 않아요',
+  'auth/popup-closed-by-user': '로그인 창이 닫혔어요' }[e?.code] || '로그인하지 못했어요');
+function loginPanel() {
+  return `<div class="login" id="login">
+      <button class="btn" id="g">Google로 시작하기</button>
+      <div class="or">또는 이메일로</div>
+      <input id="em" type="email" autocomplete="email" placeholder="이메일" aria-label="이메일">
+      <input id="pw" type="password" autocomplete="current-password" placeholder="비밀번호 (6자 이상)" aria-label="비밀번호">
+      <div class="lrow"><button class="btn blue" id="signin">로그인</button><button class="btn ghostb" id="signup">회원가입</button></div>
+      <small class="muted">가입하면 내 결과 기록이 계정에 저장돼요.</small>
+    </div>`;
+}
+function bindLogin() {
+  const run = async f => { try { await f(); } catch (e) { toast(authMsg(e)); } };
+  $('g').onclick = () => run(() => fb.auth.signInWithPopup(new window.firebase.auth.GoogleAuthProvider()));
+  $('signin').onclick = () => run(() => fb.auth.signInWithEmailAndPassword($('em').value.trim(), $('pw').value));
+  $('signup').onclick = () => run(async () => {
+    const r = await fb.auth.createUserWithEmailAndPassword($('em').value.trim(), $('pw').value);
+    await fb.db.collection('users').doc(r.user.uid).set({ email: r.user.email, createdAt: window.firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+  });
+}
+async function saveResult(R) {
+  if (!fb || !user) return;
+  const T = TYPES[R.key], c = COUNTRIES[S.ci];
+  try {
+    await fb.db.collection('users').doc(user.uid).collection('results').add({
+      type: T[0], key: R.key, country: c[0], age: S.age, paid: !!S.paid,
+      createdAt: window.firebase.firestore.FieldValue.serverTimestamp(),
+    });
+  } catch { /* 기록 저장 실패는 게임 진행을 막지 않아요 */ }
+}
+async function loadHistory() {
+  if (!fb || !user || !$('hist')) return;
+  try {
+    const q = await fb.db.collection('users').doc(user.uid).collection('results').orderBy('createdAt', 'desc').limit(5).get();
+    if (q.empty) return;
+    $('hist').innerHTML = '<h2 class="hand" style="font-size:30px">지난 인생들</h2>' + q.docs.map(d => { const v = d.data();
+      return `<div class="hrow"><b>${esc(v.type)}</b><span class="muted">${esc(v.country)} · ${Number(v.age) || 0}년</span></div>`; }).join('');
+  } catch { /* 기록이 없어도 괜찮아요 */ }
+}
+
 // ── 처음 화면 ─────────────────────────────────────────
 function intro() {
   stop();
@@ -76,6 +133,8 @@ function intro() {
         <h1>오늘 태어나는 ${BIRTHS_PER_DAY.toLocaleString('ko-KR')}명 중 한 명, 그게 나야</h1>
         <p>어느 나라, 어떤 집에서 태어날지는 아무도 몰라요. 인생의 고비마다 고른 선택이 쌓여 <b>내가 어떤 사람인지</b> 알려주고,
           내 사진으로 <b>나만의 LIFE TYPE 포스터</b>를 만들어 줘요.</p>
+        ${CFG.firebase && !user ? (authReady ? loginPanel() : '<p class="muted">로그인 확인 중…</p>') : `
+        ${user ? `<div class="acct"><span>${esc(user.displayName || user.email || '')}</span><button class="ghost" id="logout">로그아웃</button></div>` : ''}
         <div class="form">
           <label class="photo ${S.photo ? 'has' : ''}" id="ph" style="${S.photo ? `background-image:url(${S.photo})` : ''}">
             <input type="file" id="file" accept="image/*" aria-label="내 사진">${S.photo ? '' : '＋<br>내 사진'}
@@ -87,8 +146,11 @@ function intro() {
           </div>
           <span></span><div><button class="btn" id="go">태어나기</button></div>
         </div>
+        <div id="hist" class="hist"></div>`}
       </div>
     </section>`;
+  if (CFG.firebase && !user) { if (authReady && fb) bindLogin(); return; }
+  if (user) { $('logout').onclick = () => fb.auth.signOut(); loadHistory(); }
   $('nm').oninput = e => {
     S.name = e.target.value;
     if (!S.enTouched) { S.en = autoEn(S.name); $('en').value = S.en; }
@@ -435,7 +497,7 @@ function paySheet(R) {
     const ok = await requestPayment();
     $('sheet').classList.remove('show');
     if (!ok) { toast('결제가 완료되지 않았어요'); return; }
-    S.paid = true; save();
+    S.paid = true; save(); saveResult(R);
     toast('결과가 열렸어요');
     result();
   };
@@ -612,4 +674,5 @@ function start(d) {
   else intro();
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+initAuth();
 }

@@ -135,6 +135,13 @@ a{color:inherit}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--hair);color:var(--paper);padding:10px 18px;border-radius:999px;z-index:30;opacity:0;transition:opacity .3s;pointer-events:none}
 .toast.on{opacity:1}
 @media(max-width:600px){.stats{grid-template-columns:1fr 1fr}.feed li{grid-template-columns:48px 1fr}.feed .d{grid-column:2;text-align:left}.form{grid-template-columns:1fr}.photo{grid-row:auto}}
+.login{display:grid;gap:10px;max-width:380px}
+.login input{font-size:16px;padding:11px 16px;border-radius:999px;border:1.5px solid var(--hair);background:var(--card);color:var(--ink)}
+.login .or{text-align:center;color:var(--muted);font-size:14px}
+.lrow{display:flex;gap:8px}.lrow .btn{flex:1}
+.ghostb{background:none;color:var(--ink);border:1.5px solid var(--hair)}
+.acct{display:flex;gap:10px;align-items:center;margin-bottom:12px;font-size:15px}
+.hist{margin-top:22px;max-width:420px}.hrow{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding:6px 0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -142,6 +149,7 @@ a{color:inherit}
 <div id="app"></div>
 <div class="sheet" id="sheet"><div class="card" id="card"></div></div>
 <div class="toast" id="toast" role="status"></div>
+<script src="js/config.js"></script>
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 </body>
