@@ -1,8 +1,8 @@
-/* 메이드키 — 이미지 처리: 정사각 크롭, 스타일 변환, 18mm 인쇄 */
+/* 메이드키 — 이미지 처리: 정사각 크롭, 스타일 변환, 16mm 인쇄 */
 window.MK = window.MK || {};
 (function () {
   const MM_PX = MK.CONFIG.printDPI / 25.4;                    // 1mm = 11.81px @300dpi
-  const CAP_PX = Math.round(MK.CONFIG.keycapMM * MM_PX);      // 213px
+  const CAP_PX = Math.round(MK.CONFIG.keycapMM * MM_PX);      // 16mm → 189px
 
   function loadFile(file) {
     return new Promise((res, rej) => {
@@ -345,7 +345,7 @@ window.MK = window.MK || {};
     return new Promise(res => { const img = new Image(); img.onload = () => res(img); img.src = c.toDataURL('image/png'); });
   }
 
-  /* ── 18mm 인쇄 시트 ──────────────────────────────────
+  /* ── 키캡 인쇄 시트 ──────────────────────────────────
      tiles: [{canvas, copies, name}], opt: {gap(mm), marks(bool), margin(mm)} */
   function layoutSheet(tiles, opt) {
     const A4 = { w: 210, h: 297 }, m = opt.margin == null ? 10 : opt.margin, cap = MK.CONFIG.keycapMM, gap = opt.gap;
@@ -393,7 +393,7 @@ window.MK = window.MK || {};
         }
       });
       g.fillStyle = '#9aa0ad'; g.font = (3 * MM_PX) + 'px sans-serif';
-      g.fillText('MADEKEY · 18×18mm · 300dpi · 배율 100%로 인쇄', L.ox * MM_PX, (L.A4.h - 5) * MM_PX);
+      g.fillText('MADEKEY · ' + L.cap + '×' + L.cap + 'mm · 300dpi · 배율 100%로 인쇄', L.ox * MM_PX, (L.A4.h - 5) * MM_PX);
       return c;
     });
   }
