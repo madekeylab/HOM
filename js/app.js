@@ -485,7 +485,7 @@ function paySheet(R) {
     ${PAYMENT_TEST_MODE ? '<span class="testbadge">테스트 모드 · 실제로 돈이 나가지 않아요</span>' : ''}
     <h2>전체 결과 열기</h2>
     <div class="price">${won(PRICE)}</div>
-    <ul class="incl"><li>내 사진으로 만든 LIFE TYPE 포스터 (저장·공유)</li><li>네 가지 성향 상세 분석</li><li>인생 그래프와 하이라이트</li><li>일·사랑·스트레스 유형과 궁합</li></ul>
+    <ul class="incl"><li>내 사진으로 만든 LIFE TYPE 포스터 (저장·공유)</li><li>시뮬레이션을 통한 내 성향 상세 분석</li><li>인생 그래프와 하이라이트</li><li>일·사랑·스트레스 유형과 궁합</li></ul>
     <div class="opts">
       <button class="btn blue" id="paynow">${PAYMENT_TEST_MODE ? '테스트 결제 완료하기' : '결제하기'}</button>
       <button class="ghost" id="paycancel">다음에 할게요</button>
