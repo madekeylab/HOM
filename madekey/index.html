@@ -53,8 +53,8 @@
         <span class="btn-like">파일 선택</span>
       </label>
       <div class="items-head" id="convHead">
-        <span><b id="convN">0</b>장의 이미지</span>
-        <span class="hint">이미지를 드래그해 위치를, 휠이나 슬라이더로 크기를 맞추세요.</span>
+        <span><b id="convN">0</b>장의 이미지 <span class="saved" id="convSaved" hidden></span></span>
+        <span class="head-r"><span class="hint">드래그로 위치, 휠·슬라이더로 크기를 맞추세요.</span><button type="button" class="link-btn" id="convClear">모두 지우기</button></span>
       </div>
       <div class="items" id="convItems"></div>
       <div class="empty" id="convEmpty" hidden><img class="empty-m" src="assets/mascot-sm.webp" alt=""><p>아직 이미지가 없어요.<br>위에서 키캡에 넣을 이미지를 추가하세요.</p></div>
@@ -122,6 +122,12 @@
             </label>
             <label class="field"><span>확대</span><input type="range" id="kcZoom" min="1" max="4" step="0.01" value="1"></label>
             <button type="button" class="cap sm" id="kcRot" aria-label="90도 회전">90° 회전</button>
+            <div class="field"><span>배경</span>
+              <div class="seg mini" id="kcBg" role="radiogroup" aria-label="배경">
+                <button type="button" role="radio" data-bg="orig" aria-checked="true">원본</button><button type="button" role="radio" data-bg="white" aria-checked="false">흰색</button><button type="button" role="radio" data-bg="clear" aria-checked="false">투명</button>
+              </div>
+            </div>
+            <label class="field" id="kcTolWrap" hidden><span>민감도 <small class="hint">높을수록 배경을 더 넓게 지워요</small></span><input type="range" id="kcTol" min="6" max="80" step="1" value="24"></label>
             <p class="hint">이미지를 드래그해 위치를 맞추세요.</p>
           </div>
         </div>
