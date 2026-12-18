@@ -1,0 +1,12 @@
+{
+  "name": "hom",
+  "version": "0.2.0",
+  "private": true,
+  "description": "HOM — AI를 탑재한 인간을 빌려드립니다",
+  "main": "server.js",
+  "engines": { "node": ">=22.9" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env --no-warnings=ExperimentalWarning server.js",
+    "test": "node --test --no-warnings=ExperimentalWarning test/*.test.js"
+  }
+}

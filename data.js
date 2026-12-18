@@ -1,4 +1,4 @@
-// HOM 샘플 데이터 — 실제 서비스에서는 API/DB로 교체
+// HOM 샘플 데이터 — 브라우저와 서버(server.js)가 같은 파일을 읽어 금액을 똑같이 계산합니다.
 window.HOM_DATA = {
   fields: {
     corp: "기업 AI 도입",
@@ -92,3 +92,30 @@ window.HOM_DATA = {
     { humanId: "h12", author: "피부과 의원", clientType: "사업가", rating: 5, tags: ["예약 관리", "CS 자동화"], text: "예약 변경 전화가 절반으로 줄었어요." },
   ],
 };
+
+// ---------- 점수·티어·금액 계산 (서버와 공유) ----------
+(function (D) {
+  // HOM 점수 = 리뷰 평점(60) + 완료 프로젝트(25) + 교육 레벨(16), 최대 100
+  D.scoreOf = (h) => Math.min(100, Math.round((h.rating * 12 + (Math.min(h.projects, 60) / 60) * 25 + h.level * 4) * 10) / 10);
+  D.tierOf = (score) => Object.keys(D.tiers).find((t) => score >= D.tiers[t].min);
+  D.MAX_QTY = 99;
+
+  // 렌탈 주문 금액. 잘못된 값이면 null
+  D.rentalQuote = (humanId, plan, qty) => {
+    const h = D.humans.find((x) => x.id === humanId);
+    const p = D.plans[plan];
+    qty = Number(qty);
+    if (!h || !p || !Number.isInteger(qty) || qty < 1 || qty > D.MAX_QTY) return null;
+    const tier = D.tierOf(D.scoreOf(h));
+    return {
+      amount: Math.round(D.tiers[tier].hourly * p.factor * qty),
+      orderName: `${h.name} 렌탈 ${qty}${p.unit}`,
+    };
+  };
+
+  // 교육 수강 금액
+  D.courseQuote = (level) => {
+    const c = D.courses.find((x) => x.level === Number(level));
+    return c ? { amount: c.price, orderName: `HOM 교육 Lv.${c.level} ${c.title}` } : null;
+  };
+})(window.HOM_DATA);

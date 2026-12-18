@@ -16,9 +16,10 @@
   };
 
   // ---------- 계산 ----------
-  // HOM 점수 = 리뷰 평점(60) + 완료 프로젝트(25) + 교육 레벨(16), 최대 100
-  const score = (h) => Math.min(100, Math.round((h.rating * 12 + (Math.min(h.projects, 60) / 60) * 25 + h.level * 4) * 10) / 10);
-  const tierOf = (s) => Object.keys(D.tiers).find((t) => s >= D.tiers[t].min);
+  const API = window.HOM_API;
+  const score = D.scoreOf;
+  const tierOf = D.tierOf;
+  let me = null; // 로그인한 회원
   const humans = D.humans
     .map((h) => ({ ...h, score: score(h) }))
     .map((h) => ({ ...h, tier: tierOf(h.score) }))
@@ -42,20 +43,35 @@
     toast._t = setTimeout(() => t.classList.remove("show"), 2600);
   }
 
+  // onSubmit이 false를 돌려주면 창을 닫지 않고, 함수를 돌려주면 창을 닫은 뒤 실행합니다.
+  // 에러를 던지면 폼 안에 메시지를 보여줍니다.
   function openDialog(html, onSubmit) {
     dialog.innerHTML = `<button class="dialog-close" aria-label="닫기">닫기</button>${html}`;
     $(".dialog-close", dialog).onclick = () => dialog.close();
     const form = $("form", dialog);
     if (form) {
-      form.addEventListener("submit", (e) => {
+      form.addEventListener("submit", async (e) => {
         e.preventDefault();
-        const data = Object.fromEntries(new FormData(form));
-        data.tags = new FormData(form).getAll("tags");
-        if (onSubmit(data, form) !== false) dialog.close();
+        const fd = new FormData(form);
+        const data = Object.fromEntries(fd);
+        data.tags = fd.getAll("tags");
+        const btn = $("button:not([type=button])", form);
+        btn.disabled = true;
+        try {
+          const r = await onSubmit(data, form);
+          if (r !== false) { dialog.close(); if (typeof r === "function") r(); }
+        } catch (err) {
+          formError(form, err.message);
+        } finally { btn.disabled = false; }
       });
       form.addEventListener("input", () => form.dispatchEvent(new Event("recalc")));
     }
     dialog.showModal();
+  }
+  function formError(form, msg) {
+    let el = $(".form-error", form);
+    if (!el) { el = document.createElement("p"); el.className = "form-error"; el.setAttribute("role", "alert"); form.prepend(el); }
+    el.textContent = msg;
   }
   dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
 
@@ -82,17 +98,87 @@
     </article>`;
   }
 
+  // ---------- 로그인 확인 ----------
+  function requireLogin(what) {
+    if (me) return true;
+    const next = encodeURIComponent(location.hash || "#/");
+    openDialog(`
+      <h2>로그인이 필요합니다</h2>
+      <p class="muted">${what}하려면 HOM 회원이어야 합니다. 신청 내역과 결제 내역은 마이페이지에서 확인할 수 있습니다.</p>
+      <div class="actions">
+        <a class="btn btn-ink" href="#/login?next=${next}">로그인</a>
+        <a class="btn btn-line" href="#/signup?next=${next}">회원가입</a>
+      </div>`);
+    $$(".actions a", dialog).forEach((a) => a.addEventListener("click", () => dialog.close()));
+    return false;
+  }
+
+  // ---------- 결제 ----------
+  const PAY_METHODS = { CARD: "신용·체크카드", TRANSFER: "계좌이체", MOBILE_PHONE: "휴대폰" };
+  const loadScript = (src) => new Promise((ok, no) => {
+    if (window.TossPayments) return ok();
+    const s = document.createElement("script");
+    s.src = src; s.onload = ok; s.onerror = () => no(new Error("결제 모듈을 불러오지 못했습니다. 네트워크를 확인하세요."));
+    document.head.append(s);
+  });
+
+  function checkout(order) {
+    const toss = API.config.payment === "toss";
+    openDialog(`
+      <h2>결제하기</h2>
+      <dl class="receipt">
+        <div><dt>주문</dt><dd>${esc(order.orderName)}</dd></div>
+        <div><dt>주문번호</dt><dd>${esc(order.id)}</dd></div>
+        <div class="receipt-total"><dt>결제 금액</dt><dd>${won(order.amount)}</dd></div>
+      </dl>
+      <form class="form">
+        <fieldset>
+          <legend>결제 수단</legend>
+          <div class="chips">${Object.entries(PAY_METHODS).map(([k, v], i) => `<label class="chip"><input type="radio" name="method" value="${k}" ${i ? "" : "checked"}>${v}</label>`).join("")}</div>
+        </fieldset>
+        ${toss ? `<p class="muted small">토스페이먼츠 결제창으로 이동합니다. 결제가 끝나면 마이페이지로 돌아옵니다.</p>`
+          : `<p class="notice">테스트 결제입니다. 실제로 돈이 나가지 않고 바로 결제 완료로 처리됩니다.${API.mode === "demo" ? " 서버 없이 열려 있어 결제 내역은 이 브라우저에만 저장됩니다." : ""}</p>`}
+        <label class="check"><input type="checkbox" name="agree" required> 주문 내용과 환불 규정을 확인했고 결제에 동의합니다</label>
+        <button class="btn btn-ink">${won(order.amount)} 결제하기</button>
+      </form>`, async (data) => {
+        if (!toss) {
+          await API.mockPay(order.id);
+          return () => { toast(`${order.orderName} 결제를 완료했습니다.`); location.hash = "#/mypage"; };
+        }
+        await loadScript("https://js.tosspayments.com/v2/standard");
+        const payment = window.TossPayments(API.config.tossClientKey).payment({ customerKey: me.customerKey });
+        try {
+          await payment.requestPayment({
+            method: data.method,
+            amount: { currency: "KRW", value: order.amount },
+            orderId: order.id,
+            orderName: order.orderName.slice(0, 100),
+            successUrl: location.origin + "/pay/success",
+            failUrl: location.origin + "/pay/fail",
+            customerEmail: me.email,
+            customerName: me.name,
+          });
+        } catch (err) {
+          if (err && err.code === "USER_CANCEL") return () => toast("결제를 취소했습니다. 마이페이지에서 다시 결제할 수 있습니다.");
+          throw err;
+        }
+        return false; // 결제창으로 이동 중
+      });
+  }
+
   // ---------- 렌탈 신청 ----------
   function rentDialog(id) {
+    if (!requireLogin("휴먼을 렌탈")) return;
     const h = byId[id];
     const rate = D.tiers[h.tier].hourly;
+    const defaultType = ["기업", "인플루언서", "사업가"].includes(me.userType) ? me.userType : "기업";
     openDialog(`
       <h2>${esc(h.name)} 렌탈 신청</h2>
-      <p class="muted">${h.tier}티어 / 시간당 ${won(rate)}. 신청 후 24시간 안에 휴먼이 직접 연락드립니다.</p>
+      <p class="muted">${h.tier}티어 / 시간당 ${won(rate)}. 결제 후 24시간 안에 휴먼이 직접 연락드립니다.</p>
       <form class="form">
         <label>의뢰자 유형
           <select name="clientType" required>
-            <option>기업</option><option>인플루언서</option><option>사업가</option>
+            ${["기업", "인플루언서", "사업가"].map((t) => `<option ${t === defaultType ? "selected" : ""}>${t}</option>`).join("")}
           </select>
         </label>
         <div class="row">
@@ -100,25 +186,26 @@
             <select name="plan">${Object.entries(D.plans).map(([k, p]) => `<option value="${k}">${p.label}</option>`).join("")}</select>
           </label>
           <label>기간
-            <input type="number" name="qty" min="1" max="99" value="1" required>
+            <input type="number" name="qty" min="1" max="${D.MAX_QTY}" step="1" value="1" required>
           </label>
         </div>
         <label>맡기고 싶은 일
-          <textarea name="goal" rows="3" required placeholder="예: 매주 고객 문의 300건을 정리하고 답변 초안을 만들어야 합니다."></textarea>
+          <textarea name="goal" rows="3" required maxlength="1000" placeholder="예: 매주 고객 문의 300건을 정리하고 답변 초안을 만들어야 합니다."></textarea>
         </label>
         <label>연락처
-          <input name="contact" required placeholder="이메일 또는 전화번호">
+          <input name="contact" required maxlength="120" value="${esc(me.email)}">
         </label>
-        <p class="quote">예상 금액 <b id="quote"></b></p>
-        <button class="btn btn-ink">렌탈 신청하기</button>
-      </form>`, (data) => {
-        store.push("rentals", { ...data, humanId: id, at: Date.now() });
-        toast(`${h.name} 렌탈을 신청했습니다. 24시간 안에 연락드립니다.`);
+        <p class="quote">결제 금액 <b id="quote"></b></p>
+        <button class="btn btn-ink">신청하고 결제하기</button>
+      </form>`, async (data) => {
+        const order = await API.createOrder({ kind: "rental", itemId: id, ...data, qty: Number(data.qty) });
+        return () => checkout(order);
       });
     const form = $("form", dialog);
     const recalc = () => {
       const p = D.plans[form.plan.value];
-      $("#quote", dialog).textContent = `${won(rate * p.factor * (+form.qty.value || 0))} (${form.qty.value || 0}${p.unit})`;
+      const qt = D.rentalQuote(id, form.plan.value, Number(form.qty.value));
+      $("#quote", dialog).textContent = qt ? `${won(qt.amount)} (${form.qty.value}${p.unit})` : `기간은 1~${D.MAX_QTY} 사이 정수로 입력하세요`;
     };
     form.addEventListener("recalc", recalc);
     recalc();
@@ -265,19 +352,19 @@
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-course]");
     if (!b) return;
+    if (!requireLogin("수강 신청")) return;
     const c = D.courses.find((x) => x.level === +b.dataset.course);
     openDialog(`
       <h2>Lv.${c.level} ${c.title} 수강 신청</h2>
       <p class="muted">${fmtDate(c.next)} 개강 / ${c.weeks}주 / ${won(c.price)}</p>
       <form class="form">
-        <label>이름<input name="name" required></label>
-        <label>연락처<input name="contact" required placeholder="이메일 또는 전화번호"></label>
-        <label>지금 하는 일<input name="job" placeholder="예: 쇼핑몰 운영, 마케터, 회사원"></label>
+        <label>연락처<input name="contact" required maxlength="120" value="${esc(me.email)}"></label>
+        <label>지금 하는 일<input name="job" maxlength="120" placeholder="예: 쇼핑몰 운영, 마케터, 회사원"></label>
         <label class="check"><input type="checkbox" name="rental" checked> 수료 후 휴먼으로 렌탈 활동을 하고 싶습니다</label>
-        <button class="btn btn-ink">수강 신청하기</button>
-      </form>`, (data) => {
-        store.push("enrollments", { ...data, level: c.level, at: Date.now() });
-        toast(`Lv.${c.level} ${c.title} 수강을 신청했습니다.`);
+        <button class="btn btn-ink">신청하고 결제하기</button>
+      </form>`, async (data) => {
+        const order = await API.createOrder({ kind: "course", itemId: c.level, contact: data.contact, job: data.job, rental: !!data.rental });
+        return () => checkout(order);
       });
   });
 
@@ -524,18 +611,155 @@
       });
   });
 
+  // ---------- 페이지: 로그인·회원가입 ----------
+  const safeNext = (params) => { const n = params.get("next") || ""; return /^#\/[\w\-?=&%.,/]*$/.test(n) && !/^#\/(login|signup)/.test(n) ? n : "#/mypage"; };
+  const demoNote = () => API.mode === "demo"
+    ? `<p class="notice">지금은 서버 없이 열린 체험 모드입니다. 가입 정보와 결제 내역은 이 브라우저에만 저장되고, 결제는 테스트로만 진행됩니다.</p>` : "";
+
+  function login(params) {
+    if (me) return `<section class="page-head"><h1 class="h1">이미 로그인했습니다</h1><p class="lead">${esc(me.name)}님으로 로그인되어 있습니다.</p><div class="actions"><a class="btn btn-ink" href="#/mypage">마이페이지로 가기</a></div></section>`;
+    return `
+    <section class="auth-page">
+      <h1 class="h1">로그인</h1>
+      ${demoNote()}
+      <form class="form" data-auth="login" data-next="${esc(safeNext(params))}">
+        <label>이메일<input type="email" name="email" id="login-email" autocomplete="email" required></label>
+        <label>비밀번호<input type="password" name="password" id="login-password" autocomplete="current-password" required></label>
+        <button class="btn btn-ink">로그인</button>
+      </form>
+      <p class="auth-switch">아직 회원이 아니라면 <a href="#/signup?next=${encodeURIComponent(safeNext(params))}">회원가입</a></p>
+    </section>`;
+  }
+
+  function signup(params) {
+    if (me) return login(params);
+    return `
+    <section class="auth-page">
+      <h1 class="h1">회원가입</h1>
+      <p class="lead">가입하면 휴먼 렌탈, 교육 수강, 결제 내역 확인을 한곳에서 할 수 있습니다.</p>
+      ${demoNote()}
+      <form class="form" data-auth="signup" data-next="${esc(safeNext(params))}">
+        <fieldset>
+          <legend>어떤 회원인가요</legend>
+          <div class="chips">${[["기업", "기업 담당자"], ["인플루언서", "인플루언서"], ["사업가", "사업가"], ["휴먼", "휴먼 (교육·렌탈 활동)"]]
+            .map(([v, l], i) => `<label class="chip"><input type="radio" name="userType" value="${v}" ${i ? "" : "checked"}>${l}</label>`).join("")}</div>
+        </fieldset>
+        <label>이름 또는 회사 이름<input name="name" id="signup-name" autocomplete="name" maxlength="40" required></label>
+        <label>이메일<input type="email" name="email" id="signup-email" autocomplete="email" maxlength="120" required></label>
+        <label>비밀번호 (8자 이상)<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+        <label>비밀번호 확인<input type="password" name="password2" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+        <div class="agree">
+          <label class="check"><input type="checkbox" name="agreeTerms" required> (필수) 이용약관에 동의합니다</label>
+          <label class="check"><input type="checkbox" name="agreePrivacy" required> (필수) 개인정보 수집·이용에 동의합니다</label>
+          <label class="check"><input type="checkbox" name="marketing"> (선택) 교육·모임 소식을 이메일로 받겠습니다</label>
+        </div>
+        <button class="btn btn-ink">가입하기</button>
+      </form>
+      <p class="auth-switch">이미 회원이라면 <a href="#/login?next=${encodeURIComponent(safeNext(params))}">로그인</a></p>
+    </section>`;
+  }
+
+  document.addEventListener("submit", async (e) => {
+    const form = e.target.closest("[data-auth]");
+    if (!form) return;
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(form));
+    const btn = $("button", form);
+    btn.disabled = true;
+    try {
+      if (form.dataset.auth === "signup") {
+        if (fd.password !== fd.password2) throw new Error("비밀번호 확인이 일치하지 않습니다.");
+        me = await API.signup({ ...fd, agreeTerms: !!fd.agreeTerms, agreePrivacy: !!fd.agreePrivacy, marketing: !!fd.marketing });
+        toast(`${me.name}님, 가입을 환영합니다.`);
+      } else {
+        me = await API.login(fd);
+        toast(`${me.name}님, 다시 오셨네요.`);
+      }
+      renderAuth();
+      location.hash = form.dataset.next;
+    } catch (err) {
+      formError(form, err.message);
+      btn.disabled = false;
+    }
+  });
+
+  // ---------- 페이지: 마이페이지 ----------
+  const STATUS = { pending: "결제 대기", paid: "결제 완료", canceled: "취소" };
+  function mypage() {
+    if (!me) return `
+      <section class="page-head"><h1 class="h1">마이페이지</h1><p class="lead">로그인하면 신청 내역과 결제 내역을 볼 수 있습니다.</p>
+      <div class="actions"><a class="btn btn-ink" href="#/login?next=%23%2Fmypage">로그인</a><a class="btn btn-line" href="#/signup?next=%23%2Fmypage">회원가입</a></div></section>`;
+    return `
+    <section class="page-head">
+      <h1 class="h1">마이페이지</h1>
+      <p class="lead">${esc(me.name)}님 / ${esc(me.userType)} 회원 / ${esc(me.email)}</p>
+      <div class="actions"><button class="btn btn-line btn-small" data-logout>로그아웃</button></div>
+    </section>
+    ${demoNote()}
+    <section class="section-tight">
+      <h2 class="h2">신청·결제 내역</h2>
+      <div id="orders"><p class="muted">불러오는 중입니다.</p></div>
+    </section>`;
+  }
+
+  async function loadOrders() {
+    const box = $("#orders");
+    if (!box) return;
+    let list;
+    try { list = await API.orders(); } catch (err) { box.innerHTML = `<p class="empty">${esc(err.message)}</p>`; return; }
+    box.innerHTML = !list.length
+      ? `<p class="empty">아직 신청 내역이 없습니다. <a href="#/ranking">랭킹에서 휴먼을 골라</a> 렌탈을 신청하거나 <a href="#/education">교육을 신청</a>해 보세요.</p>`
+      : `<ul class="orders">${list.map((o) => `
+        <li class="order">
+          <div>
+            <b>${esc(o.orderName)}</b>
+            <small class="muted">${o.kind === "rental" ? "렌탈" : "교육"} / 주문번호 ${esc(o.id)} / ${esc((o.paidAt || o.createdAt || "").slice(0, 16))}${o.method ? " / " + esc(o.method) : ""}</small>
+            ${o.status === "pending" && o.failReason ? `<small class="fail">최근 결제 시도: ${esc(o.failReason)}</small>` : ""}
+          </div>
+          <span class="num">${won(o.amount)}</span>
+          <span class="status status-${esc(o.status)}">${STATUS[o.status] || esc(o.status)}</span>
+          <span class="order-actions">${o.status === "pending" ? `<button class="btn btn-ink btn-small" data-pay="${esc(o.id)}">결제하기</button><button class="btn btn-line btn-small" data-cancel="${esc(o.id)}">취소</button>` : ""}</span>
+        </li>`).join("")}</ul>`;
+    box._orders = list;
+  }
+
+  document.addEventListener("click", async (e) => {
+    const pay = e.target.closest("[data-pay]");
+    const cancel = e.target.closest("[data-cancel]");
+    const logout = e.target.closest("[data-logout]");
+    try {
+      if (pay) checkout($("#orders")._orders.find((o) => o.id === pay.dataset.pay));
+      if (cancel) { await API.cancelOrder(cancel.dataset.cancel); toast("주문을 취소했습니다."); loadOrders(); }
+      if (logout) { await API.logout(); me = null; renderAuth(); toast("로그아웃했습니다."); location.hash = "#/"; }
+    } catch (err) { toast(err.message); }
+  });
+
+  function renderAuth() {
+    $(".auth-link").innerHTML = me
+      ? `<a href="#/mypage">마이페이지</a>`
+      : `<a href="#/login">로그인</a>`;
+  }
+
   // ---------- 라우터 ----------
-  const routes = { "": home, ranking, education, meetup, hire, reviews, about };
-  const titles = { "": "", ranking: "랭킹·렌탈", education: "교육", meetup: "모임", hire: "고용", reviews: "리뷰·추천", about: "소개" };
+  const routes = { "": home, ranking, education, meetup, hire, reviews, about, login, signup, mypage };
+  const titles = { "": "", ranking: "랭킹·렌탈", education: "교육", meetup: "모임", hire: "고용", reviews: "리뷰·추천", about: "소개", login: "로그인", signup: "회원가입", mypage: "마이페이지" };
 
   function render() {
     const [path, qs] = location.hash.replace(/^#\/?/, "").split("?");
     const page = routes[path] ? path : "";
-    main.innerHTML = routes[page](new URLSearchParams(qs || ""));
+    const params = new URLSearchParams(qs || "");
+    main.innerHTML = routes[page](params);
     document.title = (titles[page] ? titles[page] + " | " : "") + "HOM — AI를 탑재한 인간을 빌려드립니다";
-    $$(".nav a").forEach((a) => a.setAttribute("aria-current", a.getAttribute("href") === "#/" + page ? "page" : "false"));
+    $$(".nav a, .auth-link a").forEach((a) => a.setAttribute("aria-current", a.getAttribute("href") === "#/" + page ? "page" : "false"));
     $(".nav").classList.remove("open");
     $(".menu-toggle").setAttribute("aria-expanded", "false");
+    if (page === "mypage" && me) {
+      loadOrders();
+      // 결제창에서 돌아온 결과 알림
+      if (params.get("paid")) toast("결제를 완료했습니다. 24시간 안에 담당자가 연락드립니다.");
+      if (params.get("fail")) toast("결제하지 못했습니다: " + params.get("fail"));
+      if (params.has("paid") || params.has("fail")) history.replaceState(null, "", "#/mypage");
+    }
   }
 
   let lastPath = null;
@@ -550,5 +774,9 @@
     e.currentTarget.setAttribute("aria-expanded", open);
   });
   lastPath = location.hash.split("?")[0];
-  render();
+
+  API.ready
+    .then(() => API.me())
+    .catch(() => null)
+    .then((u) => { me = u || null; renderAuth(); render(); });
 })();
