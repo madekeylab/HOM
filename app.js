@@ -404,21 +404,10 @@
     if (!h) return "";
     return `
     <article class="case">
-      <div class="case-match">
-        <div class="case-human tier-${h.tier}">
-          <span class="case-label">참여 휴먼</span>
-          <b class="case-name">${esc(h.name)}</b>
-          <span><span class="tier-badge">${h.tier}티어</span> ${h.rank}위 / 점수 ${h.score}</span>
-          <small>${esc(h.role)}</small>
-          <small>${h.stack.slice(0, 3).map(esc).join(", ")}</small>
-        </div>
-        <div class="case-company">
-          <span class="case-label">도입 기업</span>
-          <b class="case-name">${esc(r.company.name)}</b>
-          <small>${esc(r.company.industry)}${r.company.size ? " / " + esc(r.company.size) : ""}</small>
-          ${r.period ? `<small>기간 ${esc(r.period)}</small>` : ""}
-          <small>${D.fields[h.field]}</small>
-        </div>
+      <div class="case-company">
+        <span class="case-label">도입 기업</span>
+        <b class="case-name">${esc(r.company.name)}</b>
+        <small>${[esc(r.company.industry), r.company.size && esc(r.company.size), r.period && "기간 " + esc(r.period), D.fields[h.field]].filter(Boolean).join(" / ")}</small>
       </div>
       <h3 class="case-title">${esc(r.project)}</h3>
       <div class="case-flow">
@@ -429,13 +418,21 @@
         <h4>결과</h4>
         <ul>${r.outcomes.map((o) => `<li><span>${esc(o.label)}</span>${o.before ? `<s>${esc(o.before)}</s>` : ""}<b>${esc(o.after)}</b></li>`).join("")}</ul>
       </section>
-      <footer class="case-tags">${Object.entries(TAG_TYPES).map(([type, name]) => `
+      <div class="case-tags">${Object.entries(TAG_TYPES).map(([type, name]) => `
         <div><span class="tag-type">${name}</span>${((r.tags && r.tags[type]) || []).map((t) => `<a class="ctag ctag-${type}" href="${resultsLink(h.field, type, t)}">${esc(tagLabel(t))}</a>`).join("")}</div>`).join("")}
-      </footer>
-      <div class="case-foot">
-        <small class="muted">${r.source === "user" ? "의뢰자가 등록한 결과" : "예시 사례"} / ${esc(r.createdAt)}</small>
-        <button class="btn btn-small btn-ink" data-rent="${h.id}">${esc(h.name)} 렌탈</button>
       </div>
+      <footer class="case-end">
+        <small class="case-meta muted">${r.source === "user" ? "의뢰자가 등록한 결과" : "예시 사례"} / ${esc(r.createdAt)}</small>
+        <div class="case-human tier-${h.tier}">
+          <div>
+            <span class="case-label">참여 휴먼 <span class="match">매칭</span></span>
+            <b class="case-name">${esc(h.name)}</b>
+            <span><span class="tier-badge">${h.tier}티어</span> ${h.rank}위 / 점수 ${h.score}</span>
+            <small>${esc(h.role)} / ${h.stack.slice(0, 3).map(esc).join(", ")}</small>
+          </div>
+          <button class="btn btn-small btn-ink" data-rent="${h.id}">${esc(h.name)} 렌탈</button>
+        </div>
+      </footer>
     </article>`;
   }
 
