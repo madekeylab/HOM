@@ -20,6 +20,14 @@ const weighted = ws => { let r = Math.random() * ws.reduce((a, b) => a + b, 0); 
 const pct = c => (c[1] / TOTAL * 100);
 const fmtPct = p => p >= 1 ? p.toFixed(1) + '%' : p.toFixed(2) + '%';
 const won = n => n.toLocaleString('ko-KR') + '원';
+// 만원 단위 금액 → '1억 2,300만원'
+const man = v => {
+  const sg = v < 0 ? '-' : ''; v = Math.abs(Math.round(v));
+  if (v >= 10000) { v = Math.round(v / 100) * 100; const e = Math.floor(v / 10000), r = v % 10000; return `${sg}${e.toLocaleString('ko-KR')}억${r ? ' ' + r.toLocaleString('ko-KR') + '만' : ''}원`; }
+  return sg + v.toLocaleString('ko-KR') + '만원';
+};
+const nice = v => { const k = v >= 10000 ? 1000 : v >= 1000 ? 100 : 10; return Math.max(k, Math.round(v / k) * k); };
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const nameOf = () => S.name.trim() ? esc(S.name.trim()) : '나';
 const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? a : b; };
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1800); }
@@ -169,7 +177,7 @@ function loadPhoto(file) {
     const c = document.createElement('canvas');
     c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    S.photo = c.toDataURL('image/jpeg', .85);
+    S.photo = c.toDataURL('image/jpeg', .85); avatarCv = null;
     URL.revokeObjectURL(url);
     const ph = $('ph');
     ph.classList.add('has'); ph.style.backgroundImage = `url(${S.photo})`;
@@ -178,6 +186,33 @@ function loadPhoto(file) {
   };
   img.onerror = () => toast('사진을 읽을 수 없어요');
   img.src = url;
+}
+
+// ── 이번 판 질문 고르기 ────────────────────────────────
+// 단계마다 질문을 무작위로 뽑고, 성향 축 8개(도전·함께·계획·성취 + E/I·S/N·T/F·J/P)가
+// 모두 MIN_COVER개 이상 질문에서 갈리도록 다시 뽑아요
+function coverage(plan) {
+  const n = {};
+  plan.forEach(({ q }) => {
+    const o = Q[q][2];
+    for (const x of 'abcd') { const v = o.map(p => p[1][x] || 0); if (Math.max(...v) !== Math.min(...v)) n[x] = (n[x] || 0) + 1; }
+    MBTI_AXES.forEach(([A, B]) => { const v = o.map(p => (p[2].includes(A) ? 1 : 0) - (p[2].includes(B) ? 1 : 0)); if (Math.max(...v) !== Math.min(...v)) n[A] = (n[A] || 0) + 1; });
+  });
+  return Math.min(...['a', 'b', 'c', 'd', 'E', 'S', 'T', 'J'].map(k => n[k] || 0));
+}
+function makePlan() {
+  let best = null, bs = -1;
+  for (let t = 0; t < 400 && bs < MIN_COVER; t++) {
+    const plan = [];
+    PLAN_COUNT.forEach((cnt, st) => {
+      const ids = shuffle(Q.map((q, i) => q[0] === st ? i : -1).filter(i => i >= 0)).slice(0, cnt);
+      const [lo, hi] = STAGE_AGES[st], ages = shuffle(Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)).slice(0, ids.length).sort((x, y) => x - y);
+      ids.forEach((q, i) => plan.push({ q, age: ages[i] }));
+    });
+    const sc = coverage(plan);
+    if (sc > bs) { bs = sc; best = plan; }
+  }
+  return best;
 }
 
 // ── 탄생 ─────────────────────────────────────────────
@@ -189,7 +224,11 @@ function born() {
   const childRisk = c[2] < 60 ? .05 : c[2] < 70 ? .025 : c[2] < 76 ? .01 : .003;
   const deathAge = Math.random() < childRisk ? 1 + rnd(4) : Math.round(Math.max(12, Math.min(106, c[2] + 3 + gauss() * 11)));
   const st = { h: 70 + rnd(20), j: 60, m: FAMILY[fi][1], r: 55 };
-  S = { ...S, screen: 'birth', ci, fi, gender, deathAge, age: 0, speed: 1, paused: false, st, ans: [], log: [], hist: [[0, st.h, st.j, st.m, st.r]], paid: false };
+  const sib = weighted([3, 4, 2, 1]);
+  S = { ...S, screen: 'birth', ci, fi, gender, deathAge, age: 0, speed: 1, paused: false, st, ans: [], log: [], hist: [[0, st.h, st.j, st.m, st.r]], paid: false,
+    plan: makePlan(), album: [],
+    won: 0, wh: [[0, 0]], job: null, jobAge: 19 + rnd(6) + (fi === 2 ? 1 : 0), retire: 58 + rnd(8), earned: 0, trades: [], biz: null, bizLog: [], career: [],
+    sk: {}, net: { fr: 1 + rnd(3), fam: 2 + sib, partner: '', kids: 0, single: false } };
   save();
   birthScreen(true);
 }
@@ -237,11 +276,22 @@ function lifeTop() {
       <div class="who">${c[0]}에서 태어난 ${nameOf()}, ${S.age}살</div>
       <span class="stage">${stageName(S.age)}</span>
       <div class="stats">${bars}</div>
+      ${lifeChips()}
     </div>`;
 }
-function feedItem([age, text, delta, isPick]) {
+function lifeChips() {
+  const job = S.biz ? `🏪 ${S.biz.n} 사장` : S.job ? `${JOBS[S.job.i][1]} ${JOBS[S.job.i][0]}${S.age >= S.retire ? ' (은퇴)' : ' · ' + RANKS[S.job.rank]}` : S.age < 8 ? '🧸 꼬마' : '🎒 학생';
+  const sk = Object.keys(S.sk).length, top = Object.entries(S.sk).sort((a, b) => b[1] - a[1])[0];
+  return `<div class="chips">
+    <span><small>자산</small><b>💰 ${man(S.won)}</b></span>
+    <span><small>진로</small><b>${job}</b></span>
+    <span><small>기술</small><b>🛠 ${sk ? `${top[0]} Lv${top[1]}${sk > 1 ? ` 외 ${sk - 1}개` : ''}` : '아직 없음'}</b></span>
+    <span><small>인맥</small><b>👥 친구 ${S.net.fr} · 가족 ${S.net.fam}</b></span>
+  </div>`;
+}
+function feedItem([age, text, delta, isPick, note, kind]) {
   const d = delta ? Object.entries(delta).filter(([, v]) => v).map(([k, v]) => `${STAT_NAMES[k]} ${v > 0 ? '+' : ''}${v}`).join(' · ') : '';
-  return `<li class="${isPick ? 'pick' : ''}"><span class="y">${age}세</span><span class="t">${esc(text)}</span><span class="d">${d}</span></li>`;
+  return `<li class="${isPick ? 'pick' : ''} ${kind || ''}"><span class="y">${age}세</span><span class="t">${esc(text)}${note ? `<small>${esc(note)}</small>` : ''}</span><span class="d">${d}</span></li>`;
 }
 function life() {
   stop();
@@ -249,17 +299,18 @@ function life() {
     <section class="band top" id="top">${lifeTop()}</section>
     <div class="wrap">
       <div class="ctrl" id="ctrl"></div>
+      <div class="album" id="album"></div>
       <ul class="feed" id="feed">${S.log.slice().reverse().map(feedItem).join('')}</ul>
     </div>`;
-  renderCtrl();
-  const qi = Q.findIndex((q, i) => q[0] === S.age && !S.ans.some(a => a.q === i));
-  if (qi >= 0) ask(qi); else run();
+  renderCtrl(); renderAlbum();
+  const p = S.plan.find(p => p.age === S.age && !S.ans.some(a => a.q === p.q));
+  if (p) ask(p.q, p.age); else run();
 }
 function renderCtrl() {
   $('ctrl').innerHTML = `
     <button id="pz">${S.paused ? '▶ 계속' : 'Ⅱ 멈춤'}</button>
     ${[1, 2, 4].map(v => `<button data-v="${v}" class="${S.speed === v ? 'on' : ''}">${v}배속</button>`).join('')}
-    <span class="muted" style="margin-left:auto">${S.ans.length} / ${Q.length} 선택</span>`;
+    <span class="muted" style="margin-left:auto">${S.ans.length} / ${S.plan.length} 선택</span>`;
   $('pz').onclick = () => { S.paused = !S.paused; save(); renderCtrl(); S.paused ? stop() : run(); };
   $('ctrl').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { S.speed = +b.dataset.v; save(); renderCtrl(); if (!S.paused) run(); });
 }
@@ -279,7 +330,7 @@ function tick() {
   if (S.st.h < 25) S.deathAge -= .6; else if (S.st.h > 75) S.deathAge += .15;
   if (S.age >= S.deathAge || S.age >= 110) return die();
 
-  const qi = Q.findIndex(q => q[0] === S.age);
+  const p = S.plan.find(p => p.age === S.age);
   const pool = S.age < 13 ? EV.child : S.age < 20 ? EV.teen : S.age < 40 ? EV.young : S.age < 60 ? EV.mid : EV.old;
   let text, dl = null;
   if (S.age === 1) text = '첫걸음을 뗐다';
@@ -287,22 +338,24 @@ function tick() {
     if (S.fi === 0 && COUNTRIES[S.ci][3] === 0 && Math.random() < .35) { text = '집안일을 돕느라 학교에 가지 못했다'; dl = { j: -3, m: 2 }; }
     else { text = '학교에 들어갔다'; dl = { r: 3, j: 2 }; }
   } else if (Math.random() < .3) text = pick(QUIET);
-  else { const e = pick(pool); text = e[0]; dl = { ...e[1] }; if (dl.m && S.fi === 2 && dl.m < 0) dl.m = Math.round(dl.m / 2); }
+  else { const e = pick(pool); text = e[0]; dl = { ...e[1] }; if (dl.m && S.fi === 2 && dl.m < 0) dl.m = Math.round(dl.m / 2); if (e[2]) applyExtra(e[2]); }
   if (dl) applyDelta(dl);
   addLog([S.age, text, dl, false]);
+  econ().forEach(addLog);
   S.hist.push([S.age, S.st.h, S.st.j, S.st.m, S.st.r]);
+  S.wh.push([S.age, Math.round(S.won)]);
   $('top').innerHTML = lifeTop();
   save();
-  if (qi >= 0) ask(qi); else run();
+  if (p) ask(p.q, p.age); else run();
 }
 
-function ask(qi) {
+function ask(qi, age) {
   stop();
-  const [age, text, opts] = Q[qi];
+  const [, text, opts, emo] = Q[qi];
   $('card').innerHTML = `
     ${strands(30, 600, 300)}
     <div class="giant" aria-hidden="true">${age}</div>
-    <span class="stage">${age}세 · ${stageName(age)}</span>
+    <span class="stage">${emo} ${age}세 · ${stageName(age)}</span>
     <h2>${text}</h2>
     <div class="opts">${opts.map((o, k) => `<button class="opt" data-k="${k}">${o[0]}</button>`).join('')}</div>`;
   $('sheet').classList.add('show');
@@ -311,13 +364,271 @@ function ask(qi) {
     S.ans = S.ans.filter(a => a.q !== qi).concat({ q: qi, k });
     const dl = { r: (eff.b || 0) * 2, j: 1 - (eff.d || 0), m: (eff.d || 0) * 3 + (eff.a > 0 ? rnd(15) - 6 : 1), h: (eff.d > 0 ? -2 : 1) + (eff.c > 0 ? 1 : 0) };
     applyDelta(dl);
-    addLog([age, opts[k][0], dl, true]);
+    const note = choiceEffects(qi, k);
+    addLog([age, opts[k][0], dl, true, note.text]);
+    note.logs.forEach(addLog);
+    S.album.push({ age, q: qi, k });
     $('sheet').classList.remove('show');
     $('top').innerHTML = lifeTop();
-    renderCtrl();
+    renderCtrl(); renderAlbum();
+    toast('📸 이 장면을 인생 앨범에 담았어요');
     save();
     run();
   });
+}
+
+// ── 돈 · 진로 · 기술 · 인맥 ──────────────────────────────
+// 금액은 모두 만원 단위. 나라 소득 수준과 집안 형편에 따라 벌이가 달라요
+const incomeMult = () => INCOME_MULT[COUNTRIES[S.ci][3]] * (1 + (S.fi - 1) * .15);
+function curAxes() {
+  const sc = { a: 0, b: 0, c: 0, d: 0 };
+  S.ans.forEach(({ q, k }) => { const e = Q[q][2][k][1]; for (const x in e) sc[x] += e[x]; });
+  return sc;
+}
+function addSkill(name, n = 1) { const was = S.sk[name] || 0; S.sk[name] = Math.min(5, was + n); return S.sk[name] > was; }
+function applyExtra(x) {
+  if (x.sk) addSkill(x.sk);
+  if (x.fr) S.net.fr = Math.max(0, S.net.fr + x.fr);
+  if (x.fam) S.net.fam = Math.max(0, S.net.fam + x.fam);
+}
+const finLog = (text, kind = 'fin') => [S.age, text, null, false, '', kind];
+function setMoney(v) { S.won = v; }
+
+// 선택이 남기는 것: 기술, 친구, 그리고 돈·결혼·사업 같은 큰 사건
+function choiceEffects(qi, k) {
+  const [, , , tag] = Q[qi][2][k], eff = Q[qi][2][k][1], parts = [], logs = [];
+  const main = Object.entries(eff).sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]))[0];
+  if (main && Math.random() < .4) {
+    const sk = pick(SKILL_BY_AXIS[main[0]][main[1] > 0 ? 0 : 1]);
+    if (addSkill(sk)) parts.push(`🛠 ${sk} Lv${S.sk[sk]}`);
+  }
+  if (eff.b > 0) { S.net.fr += eff.b; parts.push(`👥 친구 +${eff.b}`); }
+  if (tag) {
+    const m = incomeMult();
+    if (tag.save && S.won > 0) { const amt = nice(S.won * .3 + 100 * m), back = Math.round(amt * (1.08 + Math.random() * .06)); setMoney(S.won - amt + back); logs.push(finLog(`🐷 ${man(amt)}을 적금에 넣었다 → 만기에 ${man(back)}을 받았다`)); addSkill('재무 관리'); }
+    if (tag.inv) logs.push(invest('stock', true));
+    if (tag.biz) { const l = startBiz(true); if (l) logs.push(l); }
+    if (tag.home) logs.push(invest('home', true));
+    if (tag.marry && !S.net.partner) S.marryBoost = .25;
+    if (tag.single) S.net.single = true;
+    if (tag.jump && S.job) { const up = 1.15 + Math.random() * .2; S.job.sal *= up; S.career.push([S.age, '이직']); logs.push(finLog(`💼 더 좋은 조건으로 옮겼다 · 연봉 ${man(S.job.sal * m)} (+${Math.round((up - 1) * 100)}%)`, 'job')); }
+    if (tag.lend) { const amt = nice(Math.max(50, S.won * .1)); if (Math.random() < .6) { logs.push(finLog(`🤝 친구에게 ${man(amt)}을 빌려줬고, 1년 뒤 고맙다며 돌려받았다`)); S.net.fr += 1; } else { setMoney(S.won - amt); logs.push(finLog(`💸 친구에게 빌려준 ${man(amt)}을 끝내 돌려받지 못했다`)); S.net.fr = Math.max(0, S.net.fr - 1); } }
+    if (tag.spend) { const amt = nice(Math.max(30 * m, S.won * .08)); setMoney(S.won - amt); logs.push(finLog(`🧳 ${man(amt)}을 여행과 경험에 썼다. 돈보다 추억이 남았다`)); }
+  }
+  return { text: parts.join(' · '), logs };
+}
+
+// 투자: 성향이 도전 쪽일수록 변동이 커요
+function invest(kind, chosen) {
+  const m = incomeMult(), ax = curAxes(), bold = ax.a > 0;
+  const base = Math.max(100 * m, S.won * (chosen ? .35 : .15 + Math.random() * .2));
+  const amt = nice(kind === 'home' ? Math.max(base, S.won * .6) : base);
+  const outcomes = {
+    stock: [[.08 + (bold ? .04 : 0), 2.2, 4], [.37, 1.15, 1.8], [.2, .92, 1.1], [.25, .5, .85], [.1, .2, .5]],
+    coin: [[.12, 3, 8], [.2, 1.3, 2.5], [.18, .7, 1.2], [.5, .05, .5]],
+    home: [[.15, 1.6, 2.4], [.55, 1.1, 1.6], [.2, .9, 1.1], [.1, .65, .9]],
+  }[kind];
+  const o = outcomes[weighted(outcomes.map(x => x[0]))], k = o[1] + Math.random() * (o[2] - o[1]);
+  const res = Math.round(amt * k), diff = res - amt;
+  const loan = S.won < amt;   // 모자란 돈은 대출로 (손해를 보면 빚이 남아요)
+  setMoney(S.won + diff);
+  S.trades.push([S.age, kind, amt, res]);
+  addSkill('투자');
+  const pctTxt = `${diff >= 0 ? '+' : ''}${Math.round((k - 1) * 100)}%`;
+  const label = { stock: '주식', coin: '코인', home: '집' }[kind];
+  const icon = diff >= 0 ? '📈' : '📉';
+  const story = kind === 'home'
+    ? `🏠 ${man(amt)}${loan ? '(대출 포함)' : ''}으로 집을 샀다 → 몇 년 뒤 시세 ${man(res)} (${pctTxt})`
+    : `${icon} ${man(amt)}으로 ${label}에 투자했다 → ${k >= 2 ? '대박! ' : k < .6 ? '폭락… ' : ''}${man(res)}이 되었다 (${pctTxt})`;
+  S.st.j = clamp(S.st.j + (diff > 0 ? 3 : -4));
+  return finLog(story);
+}
+function startBiz(chosen) {
+  if (S.biz || S.age < 20) return null;
+  const m = incomeMult(), cap = nice(Math.max(500 * m, S.won * .5));
+  S.biz = { n: pick(BIZ), cap, rev: cap * (1.2 + Math.random()), y: 0, shops: 1, peak: 0 };
+  setMoney(S.won - cap);
+  S.bizLog.push([S.age, `${S.biz.n} 창업`]);
+  S.career.push([S.age, `${S.biz.n} 사장`]);
+  addSkill('창업'); addSkill('리더십');
+  return finLog(`🏪 ${man(cap)}${chosen ? '을 모아' : '으로'} ${S.biz.n}${josa(S.biz.n, '을', '를')} 차렸다`, 'biz');
+}
+function bizYear() {
+  const b = S.biz, ax = curAxes();
+  b.y++;
+  const r = Math.random() + (ax.c > 0 ? .05 : 0) + (S.sk['기획'] || 0) * .01 + (b.y > 3 ? .04 : 0);
+  if (r < .1 + (b.y < 3 ? .06 : 0)) {
+    S.bizLog.push([S.age, `${b.n} 폐업`]); S.career.push([S.age, '사업 정리']); S.biz = null; S.st.j = clamp(S.st.j - 8);
+    return finLog(`🥀 ${b.n}${josa(b.n, '이', '가')} 문을 닫았다. 투자금 ${man(b.cap)}을 잃었다`, 'biz');
+  }
+  if (r < .3) { const loss = Math.round(b.rev * .12); setMoney(S.won - loss); return b.y % 2 ? finLog(`😓 ${b.n} 매출이 줄어 ${man(loss)} 적자를 봤다`, 'biz') : null; }
+  if (r < .82) { const prof = Math.round(b.rev * (.12 + Math.random() * .1)); setMoney(S.won + prof); b.rev *= 1.05; return b.y % 3 === 0 ? finLog(`🏪 ${b.n} ${b.y}년차 · 연 매출 ${man(b.rev)}, 순이익 ${man(prof)}`, 'biz') : null; }
+  b.shops++; const add = Math.round(b.cap * .6); setMoney(S.won - add); b.cap += add; b.rev *= 1.7;
+  const prof = Math.round(b.rev * .2); setMoney(S.won + prof); b.peak = Math.max(b.peak, b.rev);
+  S.bizLog.push([S.age, `${b.n} ${b.shops}호점`]);
+  S.st.j = clamp(S.st.j + 5);
+  return finLog(`🚀 ${b.n} 사업을 확장해 ${b.shops}호점을 열었다 · 연 매출 ${man(b.rev)}, 올해 순이익 ${man(prof)}`, 'biz');
+}
+function pickJob() {
+  const ax = curAxes(), sg = v => v > 0 ? 1 : v < 0 ? -1 : 0;
+  const sc = JOBS.map((j, i) => [i, Object.entries(j[5]).reduce((s, [x, w]) => s + w * sg(ax[x]), 0) + j[4].reduce((s, n) => s + (S.sk[n] || 0) * .4, 0) + Math.random() * 2.2]);
+  return sc.sort((p, q) => q[1] - p[1])[0][0];
+}
+
+// 해마다: 월급, 승진, 사업, 투자, 결혼, 아이
+function econ() {
+  const out = [], m = incomeMult(), ax = curAxes();
+  if (S.age >= 14 && S.age < S.jobAge && Math.random() < .25) { const v = nice(60 * m + rnd(80) * m); setMoney(S.won + v); out.push(finLog(`🧃 아르바이트로 ${man(v)}을 모았다`)); addSkill(pick(['말하기', '임기응변', '요리'])); }
+  if (!S.job && S.age === S.jobAge) {
+    const i = pickJob(), j = JOBS[i];
+    S.job = { i, sal: j[2] * (.9 + Math.random() * .25), rank: 0, start: S.age };
+    j[4].forEach(n => addSkill(n));
+    S.career.push([S.age, j[0]]);
+    out.push(finLog(`${j[1]} ${j[0]}로 첫 출근했다 · 첫 연봉 ${man(S.job.sal * m)}`, 'job'));
+    if (JOBS[i][0] === '스타트업 창업가') { const l = startBiz(false); if (l) out.push(l); }
+  }
+  if (S.job && S.age < S.retire) {
+    const j = JOBS[S.job.i], inc = S.job.sal * m;
+    const spend = .58 + (ax.d < 0 ? .08 : 0) - (ax.c > 0 ? .07 : 0) + S.net.kids * .05;
+    setMoney(S.won + inc * (1 - spend)); S.earned += inc;
+    S.job.sal *= 1 + j[3] * (.6 + Math.random() * .8);
+    if (Math.random() < .3) addSkill(pick(j[4]));
+    S.job.sal = Math.min(S.job.sal, j[2] * 3.2);
+    const yrs = S.age - S.job.start;
+    if (yrs && yrs % (4 + (ax.d > 0 ? 0 : 1)) === 0 && S.job.rank < RANKS.length - 1 && Math.random() < .75) {
+      S.job.rank++; S.job.sal *= 1.12;
+      out.push(finLog(`🎉 ${RANKS[S.job.rank]}${josa(RANKS[S.job.rank], '으로', '로')} 승진했다 · 연봉 ${man(S.job.sal * m)}`, 'job'));
+      S.st.j = clamp(S.st.j + 3);
+    }
+  } else if (S.job && S.age === S.retire) {
+    out.push(finLog(`🎊 ${S.age - S.job.start}년 일한 ${JOBS[S.job.i][0]} 일을 마치고 은퇴했다`, 'job'));
+    S.career.push([S.age, '은퇴']);
+  } else if (S.job && S.age > S.retire) {
+    const pension = S.job.sal * m * .3, cost = S.job.sal * m * .38 + (S.age > 70 ? 150 * m : 0);
+    setMoney(S.won + pension - cost);
+  }
+  if (S.biz) { const l = bizYear(); if (l) out.push(l); }
+  // 결혼 · 아이
+  if (!S.net.partner && S.age >= 24 && S.age <= 45) {
+    const ch = (S.net.single ? .02 : .07) + (ax.b > 0 ? .04 : 0) + (S.marryBoost || 0);
+    if (Math.random() < ch) {
+      const who = pick(['동호회에서 만난 사람', '대학 동기', '소개팅 상대', '오랜 친구', '여행지에서 만난 사람', '직장 동료']);
+      const cost = nice(Math.max(300 * m, S.won * .15));
+      S.net.partner = who; S.net.fam += 1; S.marryBoost = 0; setMoney(S.won - cost);
+      out.push(finLog(`💍 ${who}${josa(who, '과', '와')} 결혼했다 · 결혼 비용 ${man(cost)}`, 'net'));
+      S.st.j = clamp(S.st.j + 6);
+    }
+  }
+  if (S.net.partner && S.age >= 26 && S.age <= 43 && S.net.kids < 3 && Math.random() < .13) {
+    S.net.kids++; S.net.fam++;
+    out.push(finLog(`👶 ${S.net.kids === 1 ? '첫' : S.net.kids === 2 ? '둘째' : '셋째'} 아이가 태어났다`, 'net'));
+    S.st.j = clamp(S.st.j + 6);
+  }
+  // 돈과 관련된 사건
+  if (S.age >= 21 && Math.random() < .2) {
+    const rich = S.won > 3000 * m;
+    const ws = [3 + (ax.a > 0 ? 3 : 0), 1 + (ax.a > 0 ? 2 : 0) + (ax.c < 0 ? 1 : 0), rich ? 2 + (ax.a < 0 ? 2 : 0) : 0,
+      2 + (ax.a < 0 ? 2 : 0) + (ax.c > 0 ? 2 : 0), !S.biz && S.age >= 25 && S.age <= 55 && S.won > 800 * m ? 1 + (ax.a > 0 ? 2 : 0) + (ax.d > 0 ? 1 : 0) : 0, .7, .5];
+    const t = weighted(ws);
+    if (t === 0) out.push(invest('stock'));
+    else if (t === 1) out.push(invest('coin'));
+    else if (t === 2) out.push(invest('home'));
+    else if (t === 3 && S.won > 0) { const amt = nice(S.won * .25 + 50 * m), back = Math.round(amt * 1.12); setMoney(S.won - amt + back); out.push(finLog(`🐷 3년 적금이 만기됐다 · ${man(amt)} → ${man(back)}`)); addSkill('재무 관리'); }
+    else if (t === 4) { const l = startBiz(false); if (l) out.push(l); }
+    else if (t === 5 && S.won > 100) { const loss = nice(S.won * (.1 + Math.random() * .25)); setMoney(S.won - loss); out.push(finLog(`⚠️ 믿었던 사람의 투자 사기로 ${man(loss)}을 잃었다`)); S.st.j = clamp(S.st.j - 6); S.net.fr = Math.max(0, S.net.fr - 1); }
+    else if (t === 6) {
+      if (S.age > 45 && S.fi > 0) { const v = nice((S.fi === 2 ? 12000 : 2500) * m * (.5 + Math.random())); setMoney(S.won + v); out.push(finLog(`📜 부모님께 ${man(v)}을 물려받았다`)); }
+      else { const v = nice(150 + rnd(2) * 1350); setMoney(S.won + v); out.push(finLog(`🎟️ 복권 ${v > 1000 ? '2' : '4'}등에 당첨됐다! +${man(v)}`)); }
+    }
+  }
+  if (S.age > 70 && Math.random() < .12) S.net.fr = Math.max(0, S.net.fr - 1);
+  // 체감 형편은 자산을 따라가요
+  if (S.age >= 20) {
+    const target = S.won <= 0 ? 25 + Math.max(-15, S.won / (200 * m)) : 40 + 11 * Math.log10(Math.max(1, S.won / m / 100));
+    S.st.m = clamp(S.st.m * .7 + target * .3);
+  }
+  return out;
+}
+
+// ── 인생 앨범: 선택한 순간을 장면 그림으로 ────────────────
+let avatarCv = null;
+async function avatar() {
+  if (avatarCv || !S.photo) return avatarCv;
+  const img = await loadImg(S.photo);
+  const c = document.createElement('canvas'); c.width = c.height = 220;
+  cover(c.getContext('2d'), img, 0, 0, 220, 220, .5, .38, 1.6);
+  sketch(c, { mix: .45, light: [250, 245, 245], r: 3 });
+  return (avatarCv = c);
+}
+async function drawScene(cv, it) {
+  await Promise.all(['200px Anton', '40px "Black Han Sans"'].map(f => document.fonts.load(f).catch(() => 0)));
+  const [stage, qtext, opts, emo] = Q[it.q], opt = opts[it.k];
+  const W = cv.width = 600, H = cv.height = 600, ctx = cv.getContext('2d');
+  const [c1, c2] = STAGE_COLORS[stage];
+  const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, c1); g.addColorStop(1, c2);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // 연필 선
+  ctx.strokeStyle = 'rgba(56,51,61,.28)'; ctx.lineCap = 'round';
+  for (let i = 0; i < 26; i++) {
+    const x = ((i * 97 + it.age * 31) % W), len = H * (.12 + ((i * 37) % 30) / 100), sw = ((i * 53) % 80) - 40;
+    ctx.lineWidth = .6 + (i % 3) * .5; ctx.beginPath(); ctx.moveTo(x, -10); ctx.quadraticCurveTo(x + sw, len / 2, x + sw * 1.6, len); ctx.stroke();
+  }
+  // 큰 나이 숫자
+  ctx.fillStyle = 'rgba(255,255,255,.78)'; ctx.font = '330px Anton'; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(String(it.age), W - 18, H * .66);
+  // 장면 아이콘
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '190px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  ctx.fillText(emo, W * .36, H * .38);
+  // 고른 쪽 배지
+  const main = Object.entries(opt[1]).sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]))[0];
+  if (main) {
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(W - 70, 70, 46, 0, Math.PI * 2); ctx.fill();
+    ctx.font = '52px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.fillStyle = '#000';
+    ctx.fillText(AXIS_BADGE[main[0]][main[1] > 0 ? 0 : 1], W - 70, 74);
+  }
+  // 내 얼굴 스케치
+  const av = await avatar();
+  if (av) {
+    ctx.save(); ctx.beginPath(); ctx.arc(84, 84, 58, 0, Math.PI * 2); ctx.closePath();
+    ctx.lineWidth = 8; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.clip(); ctx.drawImage(av, 26, 26, 116, 116); ctx.restore();
+  }
+  // 아래 자막
+  ctx.fillStyle = 'rgba(255,255,255,.92)';
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(24, H - 196, W - 48, 172, 26) : ctx.rect(24, H - 196, W - 48, 172); ctx.fill();
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#6f6570';
+  ctx.font = '24px "Gowun Dodum",sans-serif';
+  let cap = `${it.age}세 · ${stageName(it.age)} · ${qtext}`;
+  while (ctx.measureText(cap).width > W - 220 && cap.length > 4) cap = cap.slice(0, -2) + '…';
+  ctx.fillText(cap, 48, H - 150);
+  ctx.fillStyle = '#2f3047'; ctx.font = '38px "Black Han Sans",sans-serif';
+  const words = opt[0].split(' '), lines = ['']; 
+  words.forEach(w => { const t = lines[lines.length - 1] ? lines[lines.length - 1] + ' ' + w : w; if (ctx.measureText(t).width > W - 96 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = t; });
+  lines.slice(0, 2).forEach((l, i) => ctx.fillText(l, 48, H - 96 + i * 46));
+  ctx.font = '22px Anton'; ctx.fillStyle = '#8ea7de'; ctx.textAlign = 'right';
+  ctx.fillText('LIFE TYPE', W - 48, H - 150);
+}
+function renderAlbum() {
+  const el = $('album');
+  if (!el) return;
+  el.innerHTML = S.album.length ? `<span class="muted">📸 인생 앨범 ${S.album.length}장</span><div class="thumbs">${S.album.map((_, i) => `<button class="thumb" data-i="${i}" aria-label="${S.album[i].age}세 장면 크게 보기"><canvas></canvas></button>`).join('')}</div>` : '';
+  el.querySelectorAll('.thumb').forEach(b => { drawScene(b.querySelector('canvas'), S.album[+b.dataset.i]); b.onclick = () => showScene(+b.dataset.i); });
+}
+function showScene(i) {
+  const it = S.album[i], wasPaused = S.paused;
+  if (S.screen === 'life') { S.paused = true; stop(); }
+  $('card').innerHTML = `<canvas id="scv" class="scene" aria-label="${it.age}세 장면"></canvas>
+    <div class="opts"><button class="btn blue" id="ssv">이 장면 저장하기</button><button class="ghost" id="scl">닫기</button></div>`;
+  drawScene($('scv'), it);
+  $('sheet').classList.add('show');
+  $('ssv').onclick = () => $('scv').toBlob(b => savePNG(b, `lifetype-${it.age}.png`), 'image/png');
+  $('scl').onclick = () => { $('sheet').classList.remove('show'); if (S.screen === 'life') { S.paused = wasPaused; renderCtrl(); run(); } };
+}
+async function savePNG(blob, filename) {
+  const dl = await window.claude?.use?.('downloads');
+  if (dl) { try { await dl.save({ filename, data: blob }); toast('저장했어요'); } catch (e) { if (e?.code !== 'declined') toast('여기서는 저장할 수 없어요'); } return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
 function die() {
@@ -360,7 +671,7 @@ function mbti() {
   const axes = MBTI_AXES.map(([A, B, an, bn]) => {
     let d = 0, mx = 0, last = 0;
     S.ans.forEach(({ q, k }) => {
-      const v = MBTI_MAP[q].map(o => (o.includes(A) ? 1 : 0) - (o.includes(B) ? 1 : 0));
+      const v = Q[q][2].map(([, , o]) => (o.includes(A) ? 1 : 0) - (o.includes(B) ? 1 : 0));
       const mean = v.reduce((x, y) => x + y, 0) / v.length;
       d += v[k] - mean; mx += Math.max(...v.map(x => Math.abs(x - mean)));
       if (v[k] - mean) last = v[k] - mean;
@@ -378,12 +689,14 @@ function result() {
   $('sheet').classList.remove('show');
   const c = COUNTRIES[S.ci], nm = nameOf(), R = analyze();
   const T = TYPES[R.key], X = EXTRA[R.key];
+  document.documentElement.style.setProperty('--tc', TYPE_COLORS[R.key]);
   const diff = S.age - c[2];
   const head = `
     <section class="band res">${strands(45)}
       <div class="wrap">
         <div class="who">${c[0]}에서 ${S.age}년을 살다 간 ${nm}의 LIFE TYPE은</div>
         <h1 class="giant">${R.enough ? T[0] : '짧은 꿈'}</h1>
+        ${R.enough ? `<div class="typechip" style="--tc:${TYPE_COLORS[R.key]}"><span>LIFE TYPE · ${R.mbti.code}</span><b>${T[0]}</b></div>` : ''}
         <div class="sign">${R.enough ? '이게 나야' : '다음 생에서 다시 만나'}</div>
       </div>
     </section>`;
@@ -392,7 +705,8 @@ function result() {
       <div><span class="muted">태어난 곳</span><b>${c[0]}</b><span class="muted">확률 ${fmtPct(pct(c))}</span></div>
       <div><span class="muted">살아온 시간</span><b>${S.age}년</b><span class="muted">기대수명보다 ${diff >= 0 ? diff + '년 더' : -diff + '년 덜'}</span></div>
       <div><span class="muted">마지막 행복</span><b>${Math.round(S.st.j)}</b><span class="muted">관계 ${Math.round(S.st.r)} · 형편 ${Math.round(S.st.m)}</span></div>
-    </div>`;
+    </div>
+    ${S.age >= 20 ? lifeChips().replace('class="chips"', 'class="chips res-chips"') : ''}`;
   if (!R.enough) {
     app.innerHTML = head + `<div class="wrap">${sum}
       <p>너무 이른 나이에 생을 마쳐 어떤 사람인지 알 수 없었어요. 세상에는 이런 삶도 있어요. 다시 태어나 볼까요?</p>
@@ -410,7 +724,7 @@ function result() {
         <div class="${S.paid ? '' : 'blur'}" aria-hidden="${S.paid ? 'false' : 'true'}">${report}</div>
         ${S.paid ? '' : `<div class="gate">
           <div class="hand">${nm}의 인생, 끝까지 볼래?</div>
-          <p style="margin:0">나만의 LIFE TYPE 포스터 · 성향 분석 · 인생 그래프 · 하이라이트 · 궁합 · 다음 생에게 보내는 편지</p>
+          <p style="margin:0">나만의 LIFE TYPE 포스터 · 성향 분석 · 자산 관리 · 진로와 적성 · 인맥 · 인생 앨범 · 궁합</p>
           <button class="btn blue" id="buy">${won(PRICE)}으로 전체 결과 보기</button>
         </div>`}
       </div>
@@ -467,6 +781,7 @@ function reportHTML(R, T, X) {
       <h2>인생 그래프</h2>
       <svg class="chart" id="chart" role="img" aria-label="나이에 따른 건강, 행복, 형편, 관계 변화"></svg>
     </section>
+${lifeReport(R)}
     <section class="sec">
       <h2>인생 하이라이트</h2>
       <div class="cols">
@@ -499,7 +814,77 @@ function reportHTML(R, T, X) {
       </div>
     </section>
     <section class="sec"><h2>다음 생의 나에게</h2><div class="letter">${X.advice}<br><span style="font-size:24px">— ${S.age}세의 ${nm}</span></div></section>
+    <section class="sec"><h2>인생 앨범</h2><p class="muted" style="margin-top:0">선택할 때마다 남긴 장면이에요. 누르면 크게 보고 저장할 수 있어요.</p><div class="album big" id="ralbum"></div></section>
     <section class="sec"><h2>내가 고른 순간들</h2><ul class="tl">${picks}</ul></section>`;
+}
+
+function lifeReport(R) {
+  const m = incomeMult();
+  const peak = S.wh.reduce((b, w) => w[1] > b[1] ? w : b, [0, 0]);
+  const tr = S.trades.map(([age, kind, amt, res]) => ({ age, kind, amt, res, d: res - amt }));
+  const win = tr.filter(t => t.d > 0).length, bestT = tr.slice().sort((a, b) => b.d - a.d)[0], worstT = tr.slice().sort((a, b) => a.d - b.d)[0];
+  const kname = { stock: '주식', coin: '코인', home: '집' };
+  const tline = t => t ? `<span class="big-n">${t.d >= 0 ? '+' : ''}${man(t.d)}</span><p>${t.age}세 · ${kname[t.kind]} ${man(t.amt)} → ${man(t.res)}</p>` : '<p>-</p>';
+  const ax = R.sc, sg = v => v >= 0 ? 1 : -1;
+  const fit = JOBS.map(j => [j, Object.entries(j[5]).reduce((s, [x, w]) => s + w * sg(ax[x]), 0)]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const skills = Object.entries(S.sk).sort((a, b) => b[1] - a[1]);
+  const path = S.career.map(([a, t]) => `<li><span>${a}세</span>${esc(t)}</li>`).join('') || '<li><span>-</span>일을 시작하기 전에 생을 마쳤어요</li>';
+  const style = R.sc.a >= 0 ? (R.sc.c >= 0 ? '계산된 공격형' : '과감한 승부형') : (R.sc.c >= 0 ? '차곡차곡 저축형' : '흐르는 대로 소비형');
+  const n = S.net;
+  return `
+    <section class="sec">
+      <h2>💰 자산 관리</h2>
+      <p style="margin-top:0">돈을 대하는 스타일: <b>${style}</b> · 남긴 자산 <b>${man(S.won)}</b></p>
+      <div class="cols">
+        <div class="box"><h3>최고 자산</h3><span class="big-n">${man(peak[1])}</span><p>${peak[0]}세 때</p></div>
+        <div class="box"><h3>평생 번 돈 (근로소득)</h3><span class="big-n">${man(S.earned)}</span><p>${S.job ? `${JOBS[S.job.i][0]}로 일한 ${Math.min(S.age, S.retire) - S.job.start}년` : '일한 기록이 없어요'}</p></div>
+        <div class="box"><h3>투자 성적</h3><span class="big-n">${tr.length ? `${win}승 ${tr.length - win}패` : '투자 안 함'}</span><p>${tr.length ? `수익을 낸 비율 ${Math.round(win / tr.length * 100)}%` : '안전한 길만 걸었어요'}</p></div>
+      </div>
+      <div class="cols">
+        <div class="box"><h3>최고의 한 수</h3>${tline(bestT && bestT.d > 0 ? bestT : null)}</div>
+        <div class="box"><h3>뼈아픈 한 수</h3>${tline(worstT && worstT.d < 0 ? worstT : null)}</div>
+        <div class="box"><h3>사업</h3>${S.bizLog.length ? `<ul class="mini">${S.bizLog.map(([a, t]) => `<li>${a}세 · ${esc(t)}</li>`).join('')}</ul>` : '<p>사업은 하지 않았어요</p>'}</div>
+      </div>
+      <svg class="chart" id="wchart" role="img" aria-label="나이에 따른 자산 변화"></svg>
+      <p class="note">금액은 태어난 나라의 소득 수준을 원화로 대략 바꾼 가상의 숫자예요.</p>
+    </section>
+    <section class="sec">
+      <h2>💼 진로와 적성</h2>
+      <div class="cols">
+        <div class="box"><h3>걸어온 길</h3><ul class="mini">${path}</ul></div>
+        <div class="box"><h3>성향에 잘 맞는 일</h3><ul class="mini">${fit.map(([j]) => `<li>${j[1]} ${j[0]}</li>`).join('')}</ul></div>
+        <div class="box"><h3>최종 자리</h3><span class="big-n">${S.biz ? `${S.biz.n} 사장` : S.job ? RANKS[S.job.rank] : '-'}</span><p>${S.job ? JOBS[S.job.i][0] : ''}</p></div>
+      </div>
+    </section>
+    <section class="sec">
+      <h2>🛠 활용 기술</h2>
+      <div class="skills">${skills.length ? skills.map(([k, v]) => `<span><b>${esc(k)}</b><i>${'●'.repeat(v)}${'○'.repeat(5 - v)}</i></span>`).join('') : '<p>-</p>'}</div>
+      <p class="muted">${skills.length}개의 기술을 익혔어요. 가장 깊이 판 기술은 <b>${skills[0] ? esc(skills[0][0]) : '-'}</b>이에요.</p>
+    </section>
+    <section class="sec">
+      <h2>👥 인맥</h2>
+      <div class="cols">
+        <div class="box"><h3>친구</h3><span class="big-n">${n.fr}명</span><p>${n.fr >= 15 ? '어디서든 아는 사람이 있는 마당발' : n.fr >= 7 ? '마음 터놓을 친구가 넉넉해요' : '적지만 깊은 관계'}</p></div>
+        <div class="box"><h3>가족</h3><span class="big-n">${n.fam}명</span><p>${n.partner ? `배우자: ${esc(n.partner)}` : '혼자의 삶을 택했어요'}${n.kids ? ` · 자녀 ${n.kids}명` : ''}</p></div>
+        <div class="box"><h3>관계 점수</h3><span class="big-n">${Math.round(S.st.r)}</span><p>${S.st.r >= 65 ? '사람이 곧 재산이었어요' : S.st.r >= 45 ? '적당한 거리의 관계' : '조금 외로운 시간도 있었어요'}</p></div>
+      </div>
+    </section>`;
+}
+function drawWealth() {
+  const svg = $('wchart');
+  if (!svg) return;
+  const W = svg.clientWidth || 600, H = 200, L = 70, Rr = 16, Tp = 12, B = 26;
+  const vals = S.wh.map(w => w[1]), lo = Math.min(0, ...vals), hi = Math.max(1, ...vals), maxA = Math.max(10, S.age);
+  const x = a => L + (W - L - Rr) * a / maxA, y = v => Tp + (H - Tp - B) * (1 - (v - lo) / (hi - lo));
+  let g = `<line x1="${L}" y1="${y(0)}" x2="${W - Rr}" y2="${y(0)}" stroke="var(--line)"/>`;
+  for (let a = 0; a <= maxA; a += maxA > 60 ? 20 : 10) g += `<text x="${x(a)}" y="${H - 6}" text-anchor="middle">${a}세</text>`;
+  g += `<text x="4" y="${y(hi) + 10}">${man(hi)}</text>`;
+  if (lo < 0) g += `<text x="4" y="${y(lo)}">${man(lo)}</text>`;
+  const pts = S.wh.map(w => `${x(w[0]).toFixed(1)},${y(w[1]).toFixed(1)}`).join(' ');
+  g += `<polygon points="${x(0)},${y(0)} ${pts} ${x(S.wh[S.wh.length - 1][0])},${y(0)}" fill="var(--tc,#ffd6a5)" opacity=".55"/>`;
+  g += `<polyline points="${pts}" fill="none" stroke="var(--navy)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+  svg.innerHTML = g;
 }
 
 // ── 결제 (테스트 모드) ─────────────────────────────────
@@ -510,7 +895,7 @@ function paySheet(R) {
     ${PAYMENT_TEST_MODE ? '<span class="testbadge">테스트 모드 · 실제로 돈이 나가지 않아요</span>' : ''}
     <h2>전체 결과 열기</h2>
     <div class="price">${won(PRICE)}</div>
-    <ul class="incl"><li>내 사진으로 만든 LIFE TYPE 포스터 (저장·공유)</li><li>시뮬레이션을 통한 내 성향 상세 분석</li><li>MBTI 스타일 성향 추정</li><li>인생 그래프와 하이라이트</li><li>일·사랑·스트레스 유형과 궁합</li></ul>
+    <ul class="incl"><li>내 사진으로 만든 LIFE TYPE 포스터 (저장·공유)</li><li>시뮬레이션을 통한 내 성향 상세 분석</li><li>MBTI 스타일 성향 추정</li><li>자산 관리 · 진로와 적성 · 기술 · 인맥 리포트</li><li>인생 앨범 (선택한 장면 이미지 저장)</li><li>인생 그래프와 하이라이트</li><li>일·사랑·스트레스 유형과 궁합</li></ul>
     <div class="opts">
       <button class="btn blue" id="paynow">${PAYMENT_TEST_MODE ? '테스트 결제 완료하기' : '결제하기'}</button>
       <button class="ghost" id="paycancel">다음에 할게요</button>
@@ -538,6 +923,10 @@ function afterPaid(R, T) {
   drawChart();
   const chart = $('chart');
   const ro = new ResizeObserver(drawChart); ro.observe(chart);
+  drawWealth(); new ResizeObserver(drawWealth).observe($('wchart'));
+  const ra = $('ralbum');
+  ra.innerHTML = `<div class="thumbs">${S.album.map((it, i) => `<button class="thumb" data-i="${i}" aria-label="${it.age}세 장면 크게 보기"><canvas></canvas></button>`).join('')}</div>`;
+  ra.querySelectorAll('.thumb').forEach(b => { drawScene(b.querySelector('canvas'), S.album[+b.dataset.i]); b.onclick = () => showScene(+b.dataset.i); });
   makePoster(T).then(renderShare.bind(null, T)).catch(() => toast('포스터를 만들지 못했어요'));
 }
 
@@ -617,15 +1006,18 @@ async function makePoster(T) {
   ctx.globalAlpha = 1;
   // 3. 큰 흰 영문 이름
   const name = enName();
-  let size = H * .3;
+  // 이름은 위쪽, 인물 카드는 이름 아래에 두어 겹치지 않게 해요
+  let size = H * .26;
   ctx.font = `${size}px Anton`;
   const tw = ctx.measureText(name).width;
-  if (tw > W * .94) size *= W * .94 / tw;
+  if (tw > W * .92) size *= W * .92 / tw;
   ctx.font = `${size}px Anton`;
   ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  ctx.fillText(name, W / 2, H * .47);
+  const mt = ctx.measureText(name), asc = mt.actualBoundingBoxAscent || size * .75;
+  const base = Math.max(H * .06 + asc, H * .36);
+  ctx.fillText(name, W / 2, base);
   // 4. 인물 카드와 남색 그림자
-  const cw = W * .34, ch = H * .5, cx = (W - cw) / 2 - W * .02, cy = H * .42;
+  const cy = base + H * .03, cw = W * .36, ch = Math.min(H * .44, H * .84 - cy), cx = (W - cw) / 2 - W * .02;
   const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); };
   ctx.save(); ctx.fillStyle = 'rgba(47,48,71,.6)'; ctx.transform(1, 0, -.06, 1, 0, 0);
   rr(cx + cw * .3, cy - H * .015, cw, ch, 26); ctx.fill(); ctx.restore();
@@ -634,9 +1026,18 @@ async function makePoster(T) {
   sketch(fg, { mix: .55, light: [246, 240, 240], r: 3 });
   ctx.save(); rr(cx, cy, cw, ch, 26); ctx.clip(); ctx.drawImage(fg, cx, cy); ctx.restore();
   // 5. 손글씨와 유형 이름
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'left';
-  ctx.font = '34px Anton'; ctx.fillText(`LIFE TYPE · ${analyze().mbti.code}`, 46, H - 120);
-  ctx.font = '58px "Black Han Sans"'; ctx.fillText(T[0], 46, H - 58);
+  // 5. 유형별 파스텔 배지
+  const R = analyze(), tc = TYPE_COLORS[R.key];
+  ctx.textAlign = 'left';
+  ctx.font = '36px Anton'; const l1 = `LIFE TYPE · ${R.mbti.code}`, w1 = ctx.measureText(l1).width;
+  ctx.font = '62px "Black Han Sans"'; const w2 = ctx.measureText(T[0]).width;
+  const pw = Math.max(w1, w2) + 76, ph = 168, px = 40, py = H - ph - 40;
+  ctx.save(); ctx.shadowColor = 'rgba(47,48,71,.35)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
+  ctx.fillStyle = tc; rr(px, py, pw, ph, 36); ctx.fill(); ctx.restore();
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.85)'; rr(px, py, pw, ph, 36); ctx.stroke();
+  ctx.fillStyle = '#2f3047';
+  ctx.font = '36px Anton'; ctx.fillText(l1, px + 38, py + 62);
+  ctx.font = '62px "Black Han Sans"'; ctx.fillText(T[0], px + 38, py + 136);
 }
 
 function posterBlob() { return new Promise(ok => $('pc').toBlob(ok, 'image/png')); }
@@ -695,11 +1096,12 @@ function kakaoShare(T, text) {
 
 function restart() {
   S = { screen: 'intro', name: S.name, en: S.en, enTouched: S.enTouched, photo: S.photo };
+  avatarCv = null;
   save(); intro(); window.scrollTo({ top: 0 });
 }
 
 function start(d) {
-  if (d && d.screen) S = d;
+  if (d && d.screen) S = d.screen === 'intro' || d.plan ? d : { screen: 'intro', name: d.name || '', en: d.en || '', enTouched: d.enTouched, photo: d.photo || '' };
   if (S.screen === 'birth') birthScreen(false);
   else if (S.screen === 'life') { S.paused = true; life(); }
   else if (S.screen === 'result') result();
