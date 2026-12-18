@@ -476,7 +476,7 @@ function drawChart() {
   svg.innerHTML = g;
 }
 
-// ── 포스터: 사진을 연필 스케치 톤으로, 큰 흰 영문 이름, 손글씨 "나야" ──
+// ── 포스터: 사진을 연필 스케치 톤으로, 큰 흰 영문 이름 ──
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 function cover(ctx, img, dx, dy, dw, dh, fx = .5, fy = .5, zoom = 1) {
   let sw = img.width, sh = sw * dh / dw;
@@ -510,7 +510,7 @@ function sketch(cv, { mix = .3, dark = [56, 51, 61], light = [236, 222, 223], r 
 async function makePoster(T) {
   const cv = $('pc');
   if (!cv) return;
-  await Promise.all(['200px Anton', '60px "Black Han Sans"', '120px "Nanum Pen Script"'].map(f => document.fonts.load(f).catch(() => 0)));
+  await Promise.all(['200px Anton', '60px "Black Han Sans"'].map(f => document.fonts.load(f).catch(() => 0)));
   const img = await loadImg(S.photo || 'assets/key.webp');
   const W = cv.width, H = cv.height, ctx = cv.getContext('2d');
   const fy = S.photo ? .38 : .3;
@@ -547,9 +547,7 @@ async function makePoster(T) {
   sketch(fg, { mix: .55, light: [246, 240, 240], r: 3 });
   ctx.save(); rr(cx, cy, cw, ch, 26); ctx.clip(); ctx.drawImage(fg, cx, cy); ctx.restore();
   // 5. 손글씨와 유형 이름
-  ctx.textAlign = 'right'; ctx.fillStyle = '#fff';
-  ctx.font = '150px "Nanum Pen Script"'; ctx.fillText('나야', W - 50, H - 60);
-  ctx.textAlign = 'left';
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'left';
   ctx.font = '34px Anton'; ctx.fillText('LIFE TYPE', 46, H - 120);
   ctx.font = '58px "Black Han Sans"'; ctx.fillText(T[0], 46, H - 58);
 }
