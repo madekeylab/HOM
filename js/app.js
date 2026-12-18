@@ -815,7 +815,12 @@ ${lifeReport(R)}
     </section>
     <section class="sec"><h2>다음 생의 나에게</h2><div class="letter">${X.advice}<br><span style="font-size:24px">— ${S.age}세의 ${nm}</span></div></section>
     <section class="sec"><h2>인생 앨범</h2><p class="muted" style="margin-top:0">선택할 때마다 남긴 장면이에요. 누르면 크게 보고 저장할 수 있어요.</p><div class="album big" id="ralbum"></div></section>
-    <section class="sec"><h2>내가 고른 순간들</h2><ul class="tl">${picks}</ul></section>`;
+    <section class="sec"><h2>내가 고른 순간들</h2><ul class="tl">${picks}</ul></section>
+    <section class="sec">
+      <h2>LIFE TYPE 16가지</h2>
+      <p class="muted" style="margin-top:0">세상에는 이런 인생 유형들이 있어요. 황금색 카드가 ${nm}의 유형이에요.</p>
+      <div class="tcards">${typeCards(R.key)}</div>
+    </section>`;
 }
 
 function lifeReport(R) {
@@ -887,6 +892,24 @@ function drawWealth() {
   svg.innerHTML = g;
 }
 
+function typeCards(mine) {
+  const keys = Object.keys(TYPES);
+  return [mine, ...keys.filter(k => k !== mine)].map(k => {
+    const [name, line] = TYPES[k], [chr, icon, obj, mean] = TYPE_ART[k], me = k === mine;
+    const axes = ['a', 'b', 'c', 'd'].map((x, i) => AX[x][k[i] === '1' ? 0 : 1]);
+    return `<article class="tcard${me ? ' mine' : ''}" style="--tc:${TYPE_COLORS[k]}">
+      ${me ? '<span class="ribbon">★ 나의 유형</span>' : ''}
+      <div class="art" aria-hidden="true">${strands(14, 300, 180)}<span class="obj">${icon}</span><span class="chr">${chr}</span></div>
+      <div class="tbody">
+        <h3>${name}</h3>
+        <p class="line">${line}</p>
+        <p class="sym"><b>상징 물건 · ${obj}</b><br>${mean}</p>
+        <div class="tags">${[...new Set([...EXTRA[k].kw, ...axes])].map(t => `<span>#${t}</span>`).join('')}</div>
+      </div>
+    </article>`;
+  }).join('');
+}
+
 // ── 결제 (테스트 모드) ─────────────────────────────────
 function paySheet(R) {
   $('card').innerHTML = `
@@ -895,7 +918,7 @@ function paySheet(R) {
     ${PAYMENT_TEST_MODE ? '<span class="testbadge">테스트 모드 · 실제로 돈이 나가지 않아요</span>' : ''}
     <h2>전체 결과 열기</h2>
     <div class="price">${won(PRICE)}</div>
-    <ul class="incl"><li>내 사진으로 만든 LIFE TYPE 포스터 (저장·공유)</li><li>시뮬레이션을 통한 내 성향 상세 분석</li><li>MBTI 스타일 성향 추정</li><li>자산 관리 · 진로와 적성 · 기술 · 인맥 리포트</li><li>인생 앨범 (선택한 장면 이미지 저장)</li><li>인생 그래프와 하이라이트</li><li>일·사랑·스트레스 유형과 궁합</li></ul>
+    <ul class="incl"><li>내 사진으로 만든 LIFE TYPE 포스터 (저장·공유)</li><li>시뮬레이션을 통한 내 성향 상세 분석</li><li>MBTI 스타일 성향 추정</li><li>자산 관리 · 진로와 적성 · 기술 · 인맥 리포트</li><li>LIFE TYPE 16가지 유형 카드</li><li>인생 앨범 (선택한 장면 이미지 저장)</li><li>인생 그래프와 하이라이트</li><li>일·사랑·스트레스 유형과 궁합</li></ul>
     <div class="opts">
       <button class="btn blue" id="paynow">${PAYMENT_TEST_MODE ? '테스트 결제 완료하기' : '결제하기'}</button>
       <button class="ghost" id="paycancel">다음에 할게요</button>
