@@ -191,7 +191,7 @@ function intro() {
 function heroTag() { const a = TYPE_ART[heroKey]; return `${a[1]} ${TYPES[heroKey][0]}`; }
 function heroAlt() { const a = TYPE_ART[heroKey]; return `${a[2]}${josa(a[2], '을', '를')} 든 ${S.sex === 'm' ? '남자' : '여자'} 캐릭터가 LIFE TYPE 글자 앞에 서 있는 일러스트 · ${TYPES[heroKey][0]}`; }
 
-function loadPhoto(file) {
+function loadPhoto(file, done) {
   const url = URL.createObjectURL(file);
   const img = new Image();
   img.onload = () => {
@@ -202,9 +202,9 @@ function loadPhoto(file) {
     S.photo = c.toDataURL('image/jpeg', .85); avatarCv = null;
     URL.revokeObjectURL(url);
     const ph = $('ph');
-    ph.classList.add('has'); ph.style.backgroundImage = `url(${S.photo})`;
-    ph.childNodes.forEach(n => { if (n.nodeType === 3 || n.tagName === 'BR') n.remove(); });
+    if (ph) { ph.classList.add('has'); ph.style.backgroundImage = `url(${S.photo})`; ph.childNodes.forEach(n => { if (n.nodeType === 3 || n.tagName === 'BR') n.remove(); }); }
     save();
+    if (done) done();
   };
   img.onerror = () => toast('사진을 읽을 수 없어요');
   img.src = url;
@@ -484,8 +484,8 @@ function bizYear() {
     return finLog(`🥀 ${b.n}${josa(b.n, '이', '가')} 문을 닫았다. 투자금 ${man(b.cap)}을 잃었다`, 'biz');
   }
   if (r < .3) { const loss = Math.round(b.rev * .12); setMoney(S.won - loss); return b.y % 2 ? finLog(`😓 ${b.n} 매출이 줄어 ${man(loss)} 적자를 봤다`, 'biz') : null; }
-  if (r < .82) { const prof = Math.round(b.rev * (.12 + Math.random() * .1)); setMoney(S.won + prof); b.rev *= 1.05; return b.y % 3 === 0 ? finLog(`🏪 ${b.n} ${b.y}년차 · 연 매출 ${man(b.rev)}, 순이익 ${man(prof)}`, 'biz') : null; }
-  b.shops++; const add = Math.round(b.cap * .6); setMoney(S.won - add); b.cap += add; b.rev *= 1.7;
+  if (r < .9 || b.rev > 500000 * incomeMult()) { const prof = Math.round(b.rev * (.12 + Math.random() * .1)); setMoney(S.won + prof); b.rev *= 1.05; return b.y % 3 === 0 ? finLog(`🏪 ${b.n} ${b.y}년차 · 연 매출 ${man(b.rev)}, 순이익 ${man(prof)}`, 'biz') : null; }
+  b.shops++; const add = Math.round(b.cap * .5); setMoney(S.won - add); b.cap += add; b.rev *= 1.4;
   const prof = Math.round(b.rev * .2); setMoney(S.won + prof); b.peak = Math.max(b.peak, b.rev);
   S.bizLog.push([S.age, `${b.n} ${b.shops}호점`]);
   S.st.j = clamp(S.st.j + 5);
@@ -715,16 +715,24 @@ function result() {
   const diff = S.age - c[2];
   const head = `
     <section class="band res">${strands(45)}
-      <div class="wrap">
-        <div class="who">${c[0]}에서 ${S.age}년을 살다 간 ${nm}의 LIFE TYPE은</div>
-        <h1 class="giant">${R.enough ? T[0] : '짧은 꿈'}</h1>
-        ${R.enough ? `<div class="typechip" style="--tc:${TYPE_COLORS[R.key]}"><span>LIFE TYPE · ${R.mbti.code}</span><b>${T[0]}</b></div>` : ''}
-        <div class="sign">${R.enough ? '이게 나야' : '다음 생에서 다시 만나'}</div>
+      <div class="wrap ${R.enough ? 'res-grid' : ''}">
+        ${R.enough ? `<figure class="mycard">
+          <span class="ribbon">★ 나의 LIFE TYPE</span>
+          <img src="${typeImg(R.key)}" alt="${TYPE_ART[R.key][2]}${josa(TYPE_ART[R.key][2], '을', '를')} 든 ${T[0]} 캐릭터 일러스트">
+          <figcaption><span>${TYPE_ART[R.key][1]} ${TYPE_ART[R.key][2]}</span><span>${TYPE_ART[R.key][3]}</span></figcaption>
+        </figure>` : ''}
+        <div class="res-txt">
+          <div class="who">${c[0]}에서 ${S.age}년을 살다 간 ${nm}의 LIFE TYPE은</div>
+          <h1 class="giant">${R.enough ? T[0] : '짧은 꿈'}</h1>
+          ${R.enough ? `<div class="typechip" style="--tc:${TYPE_COLORS[R.key]}"><span>LIFE TYPE · ${R.mbti.code}</span><b>${T[0]}</b></div>
+          <div class="kw">${X.kw.map(k => `<span>#${k}</span>`).join('')}</div>` : ''}
+          <div class="sign">${R.enough ? '이게 나야' : '다음 생에서 다시 만나'}</div>
+        </div>
       </div>
     </section>`;
   const sum = `
     <div class="sum">
-      <div><span class="muted">태어난 곳</span><b>${c[0]}</b><span class="muted">확률 ${fmtPct(pct(c))}</span></div>
+      <div><span class="muted">태어난 곳</span><b>${c[0]}</b><span class="muted">세계 아기 100명 중 ${pct(c) >= 1 ? pct(c).toFixed(1) : pct(c).toFixed(2)}명</span></div>
       <div><span class="muted">살아온 시간</span><b>${S.age}년</b><span class="muted">기대수명보다 ${diff >= 0 ? diff + '년 더' : -diff + '년 덜'}</span></div>
       <div><span class="muted">마지막 행복</span><b>${Math.round(S.st.j)}</b><span class="muted">관계 ${Math.round(S.st.r)} · 형편 ${Math.round(S.st.m)}</span></div>
     </div>
@@ -759,7 +767,7 @@ function result() {
 }
 
 function reportHTML(R, T, X) {
-  const nm = nameOf();
+  const nm = nameOf(), D = TYPE_DETAIL[R.key];
   const axes = Object.keys(AX).map(x => {
     const pos = R.sc[x] >= 0, w = Math.max(2, Math.round(Math.abs(R.sc[x]) / (R.mx[x] || 1) * 50));
     const p = R.lean(x), str = p < 60 ? '살짝' : p < 78 ? '뚜렷하게' : '아주 강하게';
@@ -776,17 +784,20 @@ function reportHTML(R, T, X) {
         <canvas id="pc" width="1080" height="1350" aria-label="${enName()} LIFE TYPE 포스터"></canvas>
         <div>
           <p style="margin-top:0">${S.photo ? '보내준 사진을' : '사진이 없어서 내 유형 일러스트를'} 연필 스케치 느낌의 포스터로 만들었어요. 이름은 성을 빼고 영문으로 넣었어요: <b>${esc(enName())}</b></p>
+          <label class="btn blue pupl" id="pupl"><input type="file" id="pfile" accept="image/*" hidden>📷 ${S.photo ? '다른 사진으로 포스터 다시 만들기' : '내 사진으로 포스터 만들기'}</label>
           <div class="share" id="share"></div>
         </div>
       </div>
     </section>
     <section class="sec">
-      <h2>${T[0]}</h2>
+      <h2>${T[0]}${josa(T[0], '은', '는')} 어떤 사람일까</h2>
       <div class="kw">${X.kw.map(k => `<span>#${k}</span>`).join('')}</div>
-      <p>${T[2]}</p>
-      <div class="cols">
-        <div class="box"><h3>빛나는 점</h3><p>${T[3]}</p></div>
-        <div class="box"><h3>조심할 점</h3><p>${T[4]}</p></div>
+      <div class="intro-txt">${D.intro.map(p => `<p>${p}</p>`).join('')}</div>
+      <div class="cols two">
+        <div class="box good"><h3>✨ 빛나는 점</h3><p class="muted" style="margin:0 0 8px">${T[3]}</p>
+          <ul class="plist">${D.good.map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ul></div>
+        <div class="box care"><h3>⚠️ 조심할 점</h3><p class="muted" style="margin:0 0 8px">${T[4]}</p>
+          <ul class="plist">${D.care.map(([t, d, tip]) => `<li><b>${t}</b><span>${d}</span><em>👉 ${tip}</em></li>`).join('')}</ul></div>
       </div>
     </section>
     <section class="sec"><h2>성향 분석</h2><div class="axes">${axes}</div></section>
@@ -822,18 +833,16 @@ ${lifeReport(R)}
     </section>
     <section class="sec">
       <h2>궁합</h2>
-      <div class="cols">
-        <div class="box"><h3>잘 맞는 유형</h3><p><b>${TYPES[T[5]][0]}</b><br><span class="muted">${TYPES[T[5]][1]}</span></p></div>
-        <div class="box"><h3>부딪히기 쉬운 유형</h3><p><b>${TYPES[X.hard][0]}</b><br><span class="muted">${TYPES[X.hard][1]}</span></p></div>
-      </div>
+      <div class="cols two">${compatBox(R.key, matchKey(R.key), true)}${compatBox(R.key, hardKey(R.key), false)}</div>
     </section>
     <section class="sec">
       <h2>숫자로 본 인생</h2>
       <div class="cols">
         <div class="box"><span class="big-n">${(S.age * 365).toLocaleString('ko-KR')}일</span><p>살아온 날</p></div>
         <div class="box"><span class="big-n">${S.log.length}개</span><p>기억에 남은 일</p></div>
-        <div class="box"><span class="big-n">1 / ${Math.round(100 / pct(COUNTRIES[S.ci])).toLocaleString('ko-KR')}</span><p>${COUNTRIES[S.ci][0]}에서 태어날 확률</p></div>
+        <div class="box"><span class="big-n">1 / ${birthOdds().toLocaleString('ko-KR')}</span><p>${COUNTRIES[S.ci][0]}의 ${FAMILY[S.fi][0]}에 ${S.gender}로 태어날 확률</p></div>
       </div>
+      <p class="note">세계에서 해마다 약 1억 3천만 명이 태어나요. ${COUNTRIES[S.ci][0]}에서 태어나는 아기는 그중 약 ${pct(COUNTRIES[S.ci]).toFixed(1)}%(${Math.round(100 / pct(COUNTRIES[S.ci]))}명 중 1명)이고, 여기에 집안 형편과 성별까지 같을 확률을 곱했어요.</p>
     </section>
     <section class="sec"><h2>다음 생의 나에게</h2><div class="letter">${X.advice}<br><span style="font-size:24px">— ${S.age}세의 ${nm}</span></div></section>
     <section class="sec"><h2>인생 앨범</h2><p class="muted" style="margin-top:0">선택할 때마다 남긴 장면이에요. 누르면 크게 보고 저장할 수 있어요.</p><div class="album big" id="ralbum"></div></section>
@@ -914,6 +923,25 @@ function drawWealth() {
   svg.innerHTML = g;
 }
 
+function birthOdds() {
+  const p = pct(COUNTRIES[S.ci]) / 100 * FAMILY_ODDS[COUNTRIES[S.ci][3]][S.fi] * (S.gender === '남자아이' ? .512 : .488);
+  return Math.round(1 / p);
+}
+function compatBox(me, k, good) {
+  const diff = [0, 1, 2, 3].filter(i => me[i] !== k[i]).map(i => [AX['abcd'[i]][me[i] === '1' ? 0 : 1], AX['abcd'[i]][k[i] === '1' ? 0 : 1]]);
+  const same = [0, 1, 2, 3].filter(i => me[i] === k[i]).map(i => AX['abcd'[i]][me[i] === '1' ? 0 : 1]);
+  const q = w => `'${w}'`, eul = w => q(w) + josa(w, '을', '를'), ga = w => q(w) + josa(w, '이', '가');
+  const sj = same.join('·'), dm = diff.map(d => d[0]).join('·'), dy = diff.map(d => d[1]).join('·');
+  const why = good
+    ? `나의 ${eul(diff[0][0])} 상대의 ${ga(diff[0][1])}, 나의 ${eul(diff[1][0])} 상대의 ${ga(diff[1][1])} 채워 줘요. 둘 다 ${eul(sj)} 중요하게 여겨 함께 가는 방향이 같아요.`
+    : `둘 다 ${q(sj)} 성향이라 일하는 방식은 비슷하지만, 나는 ${eul(dm)}, 상대는 ${eul(dy)} 중요하게 여겨 우선순위가 자주 엇갈려요. 서로의 기준을 먼저 말로 확인하면 오히려 좋은 자극이 돼요.`;
+  return `<div class="box compat ${good ? 'good' : 'hard'}" style="--tc:${TYPE_COLORS[k]}">
+    <h3>${good ? '💞 잘 맞는 유형' : '⚡ 부딪히기 쉬운 유형'}</h3>
+    <img src="${typeImg(k)}" alt="${TYPES[k][0]} 캐릭터 일러스트" loading="lazy">
+    <p><b>${TYPE_ART[k][1]} ${TYPES[k][0]}</b><br><span class="muted">${TYPES[k][1]}</span></p>
+    <p style="font-size:15px">${why}</p>
+  </div>`;
+}
 function typeCards(mine) {
   const keys = Object.keys(TYPES);
   return [mine, ...keys.filter(k => k !== mine)].map(k => {
@@ -973,6 +1001,7 @@ function afterPaid(R, T) {
   ra.innerHTML = `<div class="thumbs">${S.album.map((it, i) => `<button class="thumb" data-i="${i}" aria-label="${it.age}세 장면 크게 보기"><canvas></canvas></button>`).join('')}</div>`;
   ra.querySelectorAll('.thumb').forEach(b => { drawScene(b.querySelector('canvas'), S.album[+b.dataset.i]); b.onclick = () => showScene(+b.dataset.i); });
   makePoster(T).then(renderShare.bind(null, T)).catch(() => toast('포스터를 만들지 못했어요'));
+  $('pfile').onchange = e => { const f = e.target.files[0]; if (f) loadPhoto(f, () => { toast('내 사진으로 포스터를 다시 만들었어요'); result(); setTimeout(() => $('pc')?.scrollIntoView({ block: 'center' }), 300); }); };
 }
 
 function drawChart() {
