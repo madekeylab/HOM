@@ -714,13 +714,10 @@ function result() {
   document.documentElement.style.setProperty('--tc', TYPE_COLORS[R.key]);
   const diff = S.age - c[2];
   const head = `
-    <section class="band res">${strands(45)}
-      <div class="wrap ${R.enough ? 'res-grid' : ''}">
-        ${R.enough ? `<figure class="mycard">
-          <span class="ribbon">★ 나의 LIFE TYPE</span>
-          <img src="${typeImg(R.key)}" alt="${TYPE_ART[R.key][2]}${josa(TYPE_ART[R.key][2], '을', '를')} 든 ${T[0]} 캐릭터 일러스트">
-          <figcaption><span>${TYPE_ART[R.key][1]} ${TYPE_ART[R.key][2]}</span><span>${TYPE_ART[R.key][3]}</span></figcaption>
-        </figure>` : ''}
+    <section class="band res ${R.enough ? 'has-bg' : ''}">${R.enough ? `
+      <div class="res-bg"><img src="${typeImg(R.key)}" alt="${TYPE_ART[R.key][2]}${josa(TYPE_ART[R.key][2], '을', '를')} 든 ${T[0]} 캐릭터 일러스트"></div>
+      <span class="ribbon res-ribbon">★ 나의 LIFE TYPE · ${TYPE_ART[R.key][1]} ${TYPE_ART[R.key][2]}</span>` : strands(45)}
+      <div class="wrap">
         <div class="res-txt">
           <div class="who">${c[0]}에서 ${S.age}년을 살다 간 ${nm}의 LIFE TYPE은</div>
           <h1 class="giant">${R.enough ? T[0] : '짧은 꿈'}</h1>
@@ -879,7 +876,7 @@ function lifeReport(R) {
       <div class="cols">
         <div class="box"><h3>최고의 한 수</h3>${tline(bestT && bestT.d > 0 ? bestT : null)}</div>
         <div class="box"><h3>뼈아픈 한 수</h3>${tline(worstT && worstT.d < 0 ? worstT : null)}</div>
-        <div class="box"><h3>사업</h3>${S.bizLog.length ? `<ul class="mini">${S.bizLog.map(([a, t]) => `<li>${a}세 · ${esc(t)}</li>`).join('')}</ul>` : '<p>사업은 하지 않았어요</p>'}</div>
+        <div class="box"><h3>사업</h3>${S.bizLog.length ? `<ul class="mini">${(S.bizLog.length > 5 ? [...S.bizLog.slice(0, 2), null, ...S.bizLog.slice(-2)] : S.bizLog).map(e => e ? `<li>${e[0]}세 · ${esc(e[1])}</li>` : `<li class="muted">… ${S.bizLog.length - 4}번 더 확장</li>`).join('')}</ul>` : '<p>사업은 하지 않았어요</p>'}</div>
       </div>
       <svg class="chart" id="wchart" role="img" aria-label="나이에 따른 자산 변화"></svg>
       <p class="note">금액은 태어난 나라의 소득 수준을 원화로 대략 바꾼 가상의 숫자예요.</p>
@@ -936,8 +933,8 @@ function compatBox(me, k, good) {
     ? `나의 ${eul(diff[0][0])} 상대의 ${ga(diff[0][1])}, 나의 ${eul(diff[1][0])} 상대의 ${ga(diff[1][1])} 채워 줘요. 둘 다 ${eul(sj)} 중요하게 여겨 함께 가는 방향이 같아요.`
     : `둘 다 ${q(sj)} 성향이라 일하는 방식은 비슷하지만, 나는 ${eul(dm)}, 상대는 ${eul(dy)} 중요하게 여겨 우선순위가 자주 엇갈려요. 서로의 기준을 먼저 말로 확인하면 오히려 좋은 자극이 돼요.`;
   return `<div class="box compat ${good ? 'good' : 'hard'}" style="--tc:${TYPE_COLORS[k]}">
-    <h3>${good ? '💞 잘 맞는 유형' : '⚡ 부딪히기 쉬운 유형'}</h3>
-    <img src="${typeImg(k)}" alt="${TYPES[k][0]} 캐릭터 일러스트" loading="lazy">
+    <h3>${good ? '💞 잘 맞는 유형' : '⚡ 부딪히기 쉬운 유형'} <small class="muted">· ${S.sex === 'm' ? '여자' : '남자'} 캐릭터</small></h3>
+    <img src="${typeImg(k, S.sex === 'm' ? 'f' : 'm')}" alt="${S.sex === 'm' ? '여자' : '남자'} ${TYPES[k][0]} 캐릭터 일러스트" loading="lazy">
     <p><b>${TYPE_ART[k][1]} ${TYPES[k][0]}</b><br><span class="muted">${TYPES[k][1]}</span></p>
     <p style="font-size:15px">${why}</p>
   </div>`;

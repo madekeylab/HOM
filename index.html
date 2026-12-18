@@ -209,13 +209,8 @@ ul.mini{list-style:none;margin:0;padding:0;font-size:15px}ul.mini li{padding:3px
 @media (max-width:640px){.tcard.mine{grid-template-columns:1fr}.tcard.mine .art{aspect-ratio:16/9}.tcard.mine .tbody{border-left:0;border-top:4px solid #d4a72c}}
 .ribbon{position:absolute;z-index:2;left:12px;top:12px;background:linear-gradient(90deg,#b8860b,#f1c84b,#b8860b);color:#fff;font-weight:700;font-size:13px;border-radius:999px;padding:4px 12px;box-shadow:0 3px 8px rgba(120,90,10,.35);text-shadow:0 1px 1px rgba(0,0,0,.25)}
 
-.res-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:28px;align-items:center}
 .res-txt .giant{font-size:clamp(52px,8vw,104px)}
 .res-txt .kw{margin-top:12px}
-.mycard{position:relative;margin:0;border-radius:24px;overflow:hidden;border:4px solid #d4a72c;background:linear-gradient(160deg,#fff8dc,#e9c766);box-shadow:0 18px 40px rgba(120,90,10,.35)}
-.mycard img{display:block;width:100%;height:auto}
-.mycard figcaption{display:grid;gap:2px;padding:10px 16px 12px;color:#5a430c;font-size:14px}.mycard figcaption span:first-child{font-weight:700;font-size:16px}
-@media(max-width:720px){.res-grid{grid-template-columns:1fr;gap:18px}}
 .intro-txt p{margin:0 0 10px;line-height:1.75}
 .cols.two{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
 .plist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
@@ -226,6 +221,17 @@ ul.mini{list-style:none;margin:0;padding:0;font-size:15px}ul.mini li{padding:3px
 .compat img{width:100%;border-radius:14px;display:block;margin:6px 0 8px;border:3px solid var(--tc)}
 .compat.good{border-color:#9bd29b}.compat.hard{border-color:#f0a7a7}
 .pupl{display:flex;justify-content:center;align-items:center;gap:6px;margin:0 0 12px;cursor:pointer;text-align:center}
+
+.res.has-bg{padding:0 0 34px}
+.res-bg{position:relative;width:100%;max-height:82vh;overflow:hidden}
+.res-bg img{display:block;width:100%;height:auto;max-height:82vh;object-fit:cover;object-position:center 40%;-webkit-mask-image:linear-gradient(#000 55%,transparent 98%);mask-image:linear-gradient(#000 55%,transparent 98%)}
+.res.has-bg .wrap{position:relative;margin-top:clamp(-260px,-18vw,-60px);z-index:1}
+.res.has-bg .who{text-shadow:0 1px 8px rgba(255,255,255,.7)}
+.res.has-bg .giant{text-shadow:0 4px 24px rgba(47,48,71,.35)}
+.res-ribbon{top:16px;left:16px}
+@media(max-width:600px){.res.has-bg .wrap{margin-top:-28px}}
+.sec .cols + .cols,.sec .cols + svg,.sec .cols + .chart{margin-top:14px}
+.sec .cols{gap:14px}
 </style>
 </head>
 <body>
