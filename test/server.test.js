@@ -206,3 +206,43 @@ test("모임 신청: 무료는 바로 완료, 중복·정원 초과는 거부", 
   assert.equal(r.status, 409);
   assert.match(r.json.error, /마감/);
 });
+
+test("도입 결과: 결제 완료 렌탈만 한 번 등록, 태그는 정리되어 쌓인다", async () => {
+  const c = client(MOCK);
+  await c("POST", "/api/signup", signupBody("r@hom.kr"));
+  const before = (await c("GET", "/api/results")).json.results;
+  assert.ok(before.length >= 7);
+  assert.ok(before.every((r) => r.source === "sample"));
+
+  const o = (await c("POST", "/api/orders", { kind: "rental", itemId: "h03", plan: "hour", qty: 2 })).json.order;
+  const body = {
+    orderId: o.id, companyName: "카페 H", industry: "외식", size: "직원 6명", project: "단체 주문 응대 자동화",
+    problem: "단체 주문 문의가 몰렸습니다.", solution: "주문서를 챗봇으로 받았습니다.",
+    outcomes: [{ label: "응대 시간", before: "2시간", after: "20분" }, { label: "", after: "무시됨" }],
+    tags: { problem: [" CS 과부하 >  단체 주문 ", "CS 과부하>단체 주문"], solution: ["CS 자동화>카카오 채널 챗봇>주문서"], tech: ["ChatGPT", "a>b>c>d"] },
+  };
+  // 결제 전에는 등록 불가
+  assert.equal((await c("POST", "/api/results", body)).status, 409);
+  await c("POST", `/api/orders/${o.id}/mock-pay`, {});
+  assert.equal((await c("POST", "/api/results", { ...body, tags: { ...body.tags, tech: [] } })).status, 400);
+  const r = await c("POST", "/api/results", body);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json.result.tags, { problem: ["CS 과부하>단체 주문"], solution: ["CS 자동화>카카오 채널 챗봇>주문서"], tech: ["ChatGPT", "a>b>c"] });
+  assert.equal(r.json.result.outcomes.length, 1);
+  assert.equal(r.json.result.humanId, "h03");
+  assert.equal((await c("POST", "/api/results", body)).status, 409);
+  assert.equal((await c("GET", "/api/orders")).json.orders.find((x) => x.id === o.id).hasResult, true);
+
+  const after = (await c("GET", "/api/results")).json.results;
+  assert.equal(after.length, before.length + 1);
+  assert.equal(after[0].company.name, "카페 H");
+  assert.equal(after[0].source, "user");
+
+  // 남의 주문이나 교육 주문으로는 등록 불가
+  const other = client(MOCK);
+  await other("POST", "/api/signup", signupBody("r2@hom.kr"));
+  assert.equal((await other("POST", "/api/results", body)).status, 404);
+  const course = (await other("POST", "/api/orders", { kind: "course", itemId: 1 })).json.order;
+  await other("POST", `/api/orders/${course.id}/mock-pay`, {});
+  assert.equal((await other("POST", "/api/results", { ...body, orderId: course.id })).status, 404);
+});

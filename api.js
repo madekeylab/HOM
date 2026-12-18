@@ -26,6 +26,8 @@ window.HOM_API = (() => {
     cancelOrder: (id) => call("POST", `/api/orders/${encodeURIComponent(id)}/cancel`, {}).then((d) => d.order),
     mockPay: (id) => call("POST", `/api/orders/${encodeURIComponent(id)}/mock-pay`, {}).then((d) => d.order),
     meetupSeats: () => call("GET", "/api/meetups").then((d) => d.seats),
+    results: () => call("GET", "/api/results").then((d) => d.results),
+    createResult: (data) => call("POST", "/api/results", data).then((d) => d.result),
   };
 
   // ---------- 체험 모드 (localStorage) ----------
@@ -69,7 +71,8 @@ window.HOM_API = (() => {
     async logout() { ls.set("session", null); },
     async orders() {
       const u = meDemo() || fail("로그인이 필요합니다.");
-      return ls.get("orders", []).filter((o) => o.email === u.email).reverse();
+      const done = new Set(ls.get("results", []).map((r) => r.orderId));
+      return ls.get("orders", []).filter((o) => o.email === u.email).reverse().map((o) => ({ ...o, hasResult: done.has(o.id) }));
     },
     async createOrder(d) {
       const u = meDemo() || fail("로그인이 필요합니다.");
@@ -93,6 +96,31 @@ window.HOM_API = (() => {
     },
     async cancelOrder(id) { return update(id, { status: "canceled" }, true); },
     async mockPay(id) { return update(id, { status: "paid", method: "테스트 결제", paidAt: now(), failReason: null }); },
+    async results() {
+      const mine = ls.get("results", []).slice().reverse().map((r) => ({ ...r, source: "user" }));
+      return [...mine, ...D.results.slice().reverse().map((r) => ({ ...r, source: "sample" }))];
+    },
+    async createResult(b) {
+      const u = meDemo() || fail("로그인이 필요합니다.");
+      const o = ls.get("orders", []).find((x) => x.id === b.orderId && x.email === u.email && x.kind === "rental") || fail("결과를 등록할 렌탈 주문을 찾을 수 없습니다.");
+      if (o.status !== "paid") fail("결제를 마친 렌탈만 결과를 등록할 수 있습니다.");
+      const list = ls.get("results", []);
+      if (list.some((r) => r.orderId === o.id)) fail("이 렌탈의 결과는 이미 등록했습니다.");
+      const t = (v, n) => String(v || "").trim().slice(0, n);
+      const r = {
+        id: "r-" + rand(6), orderId: o.id, humanId: o.itemId, createdAt: now().slice(0, 10),
+        company: { name: t(b.companyName, 40), industry: t(b.industry, 30), size: t(b.size, 30) },
+        project: t(b.project, 80), period: t(b.period, 30), problem: t(b.problem, 600), solution: t(b.solution, 800),
+        outcomes: (b.outcomes || []).slice(0, 3).map((x) => ({ label: t(x.label, 40), before: t(x.before, 20), after: t(x.after, 20) })).filter((x) => x.label && x.after),
+        tags: { problem: D.normTags(b.tags.problem), solution: D.normTags(b.tags.solution), tech: D.normTags(b.tags.tech) },
+      };
+      if (!r.company.name || !r.company.industry) fail("회사(공개용) 이름과 업종을 입력하세요.");
+      if (!r.project || !r.problem || !r.solution) fail("프로젝트, 문제, 해결 방법을 입력하세요.");
+      if (!r.outcomes.length) fail("성과를 하나 이상 입력하세요.");
+      if (!r.tags.problem.length || !r.tags.solution.length || !r.tags.tech.length) fail("문제, 해결, AI 기술 태그를 하나 이상씩 넣으세요.");
+      ls.set("results", [...list, r]);
+      return { ...r, source: "user" };
+    },
     async meetupSeats() {
       const active = ls.get("orders", []).filter((o) => o.kind === "meetup" && o.status !== "canceled");
       return Object.fromEntries(D.meetups.map((m) => [m.id, { seats: m.seats, taken: m.taken + active.filter((o) => o.itemId === m.id).length }]));

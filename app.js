@@ -219,6 +219,7 @@
 
   // ---------- 페이지: 홈 ----------
   function home() {
+    ensureResults();
     const top = humans[0];
     return `
     <section class="hero">
@@ -248,6 +249,14 @@
         <a href="#/ranking">전체 랭킹 보기</a>
       </div>
       ${rankTable(humans.slice(0, 5))}
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2 class="h2">최근 도입 결과</h2>
+        <a href="#/results">결과 모두 보기</a>
+      </div>
+      <div class="cases">${resultsState.list.slice(0, 2).map(caseCard).join("")}</div>
     </section>
 
     <section class="section">
@@ -321,6 +330,220 @@
       ${view === "card" ? (list.length ? `<div class="tag-grid">${list.map((h) => tag(h)).join("")}</div>` : rankTable([])) : rankTable(list)}
     </section>`;
   }
+
+  // ---------- 도입 결과 ----------
+  const TAG_TYPES = D.resultTagTypes;
+  const resultsState = { list: D.results.slice().reverse().map((r) => ({ ...r, source: "sample" })), loaded: false };
+  function ensureResults() {
+    if (resultsState.loaded || resultsState.loading) return;
+    resultsState.loading = API.ready.then(() => API.results()).then((list) => { resultsState.list = list; }).catch(() => {})
+      .finally(() => {
+        resultsState.loaded = true; resultsState.loading = null;
+        const path = location.hash.split("?")[0];
+        if (["", "#", "#/", "#/results"].includes(path)) render();
+      });
+  }
+
+  // 태그 인덱스: 분야 → 종류 → "상위>하위" 경로 → { count: 사례 수, first: 처음 등장한 날 }
+  // 하위 태그가 붙은 사례는 상위 태그에도 셉니다.
+  function tagIndex(list) {
+    const idx = {};
+    for (const r of list) {
+      const h = byId[r.humanId];
+      if (!h) continue;
+      for (const type of Object.keys(TAG_TYPES)) {
+        const paths = new Set();
+        for (const tag of (r.tags && r.tags[type]) || []) {
+          const parts = tag.split(">");
+          parts.forEach((_, i) => paths.add(parts.slice(0, i + 1).join(">")));
+        }
+        for (const path of paths) {
+          const byType = ((idx[h.field] ??= {})[type] ??= {});
+          const node = (byType[path] ??= { count: 0, first: r.createdAt });
+          node.count++;
+          if (r.createdAt < node.first) node.first = r.createdAt;
+        }
+      }
+    }
+    return idx;
+  }
+  // 여러 분야 인덱스 합치기 (전체 보기)
+  function mergeIndex(idx, fields) {
+    const out = {};
+    for (const f of fields) for (const [type, nodes] of Object.entries(idx[f] || {})) for (const [path, n] of Object.entries(nodes)) {
+      const m = ((out[type] ??= {})[path] ??= { count: 0, first: n.first });
+      m.count += n.count;
+      if (n.first < m.first) m.first = n.first;
+    }
+    return out;
+  }
+  const isNewTag = (first) => (Date.now() - new Date(first + "T00:00:00").getTime()) / 864e5 <= 14;
+  const tagLabel = (path) => path.split(">").join(" › ");
+  const resultsLink = (field, type, tag) => {
+    const p = new URLSearchParams();
+    if (field && field !== "all") p.set("field", field);
+    if (type && tag) { p.set("type", type); p.set("tag", tag); }
+    return "#/results" + (p.toString() ? "?" + p : "");
+  };
+  const matchesTag = (r, type, tag) => ((r.tags && r.tags[type]) || []).some((t) => t === tag || t.startsWith(tag + ">"));
+
+  function tagTree(nodes, field, type, active, parent = "") {
+    const depth = parent ? parent.split(">").length : 0;
+    const kids = Object.entries(nodes || {})
+      .filter(([p]) => p.split(">").length === depth + 1 && (!parent || p.startsWith(parent + ">")))
+      .sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0], "ko"));
+    if (!kids.length) return "";
+    return `<ul>${kids.map(([p, n]) => {
+      const on = active.type === type && active.tag === p;
+      return `<li><a class="gtag" aria-current="${on}" href="${resultsLink(field, on ? "" : type, on ? "" : p)}">${esc(p.split(">").pop())}<span class="cnt">${n.count}</span>${isNewTag(n.first) ? `<span class="new">새 태그</span>` : ""}</a>${tagTree(nodes, field, type, active, p)}</li>`;
+    }).join("")}</ul>`;
+  }
+
+  function caseCard(r) {
+    const h = byId[r.humanId];
+    if (!h) return "";
+    return `
+    <article class="case">
+      <div class="case-match">
+        <div class="case-human tier-${h.tier}">
+          <span class="case-label">참여 휴먼</span>
+          <b class="case-name">${esc(h.name)}</b>
+          <span><span class="tier-badge">${h.tier}티어</span> ${h.rank}위 / 점수 ${h.score}</span>
+          <small>${esc(h.role)}</small>
+          <small>${h.stack.slice(0, 3).map(esc).join(", ")}</small>
+        </div>
+        <div class="case-company">
+          <span class="case-label">도입 기업</span>
+          <b class="case-name">${esc(r.company.name)}</b>
+          <small>${esc(r.company.industry)}${r.company.size ? " / " + esc(r.company.size) : ""}</small>
+          ${r.period ? `<small>기간 ${esc(r.period)}</small>` : ""}
+          <small>${D.fields[h.field]}</small>
+        </div>
+      </div>
+      <h3 class="case-title">${esc(r.project)}</h3>
+      <div class="case-flow">
+        <section><h4>문제</h4><p>${esc(r.problem)}</p></section>
+        <section><h4>해결</h4><p>${esc(r.solution)}</p></section>
+      </div>
+      <section class="case-out">
+        <h4>결과</h4>
+        <ul>${r.outcomes.map((o) => `<li><span>${esc(o.label)}</span>${o.before ? `<s>${esc(o.before)}</s>` : ""}<b>${esc(o.after)}</b></li>`).join("")}</ul>
+      </section>
+      <footer class="case-tags">${Object.entries(TAG_TYPES).map(([type, name]) => `
+        <div><span class="tag-type">${name}</span>${((r.tags && r.tags[type]) || []).map((t) => `<a class="ctag ctag-${type}" href="${resultsLink(h.field, type, t)}">${esc(tagLabel(t))}</a>`).join("")}</div>`).join("")}
+      </footer>
+      <div class="case-foot">
+        <small class="muted">${r.source === "user" ? "의뢰자가 등록한 결과" : "예시 사례"} / ${esc(r.createdAt)}</small>
+        <button class="btn btn-small btn-ink" data-rent="${h.id}">${esc(h.name)} 렌탈</button>
+      </div>
+    </article>`;
+  }
+
+  function results(params) {
+    ensureResults();
+    const field = D.fields[params.get("field")] ? params.get("field") : "all";
+    const type = TAG_TYPES[params.get("type")] ? params.get("type") : "";
+    const tag = type ? params.get("tag") || "" : "";
+    const idx = tagIndex(resultsState.list);
+    const nodes = field === "all" ? mergeIndex(idx, Object.keys(D.fields)) : idx[field] || {};
+    const list = resultsState.list.filter((r) => byId[r.humanId] && (field === "all" || byId[r.humanId].field === field) && (!tag || matchesTag(r, type, tag)));
+    const chip = (f, label) => `<a class="chip" aria-current="${field === f}" href="${resultsLink(f)}">${label}</a>`;
+    return `
+    <section class="page-head">
+      <h1 class="h1">도입 결과</h1>
+      <p class="lead">HOM 휴먼을 렌탈한 기업이 어떤 문제를 어떻게 풀었고 숫자가 어떻게 바뀌었는지 모았습니다. 휴먼 카드와 기업 카드를 한 장으로 묶었습니다.</p>
+    </section>
+    <div class="chips" aria-label="분야">${chip("all", "전체 분야")}${Object.entries(D.fields).map(([k, v]) => chip(k, v)).join("")}</div>
+
+    <details class="guide" ${tag || innerWidth > 760 ? "open" : ""}>
+      <summary class="section-head">
+        <h2 class="h2">태그 가이드</h2>
+        <p class="muted small">의뢰 결과가 등록될 때마다 분야별로 태그가 새로 생기고 세분화됩니다. 숫자는 사례 수입니다. 태그를 누르면 그 사례만 봅니다.</p>
+      </summary>
+      <div class="guide-cols">${Object.entries(TAG_TYPES).map(([t, name]) => `
+        <div class="guide-col"><h3>${name}</h3>${tagTree(nodes[t], field, t, { type, tag }) || `<p class="muted small">아직 태그가 없습니다.</p>`}</div>`).join("")}
+      </div>
+    </details>
+
+    <section class="section-tight">
+      <p class="count">${tag ? `${TAG_TYPES[type]} 태그 ‘${esc(tagLabel(tag))}’ 사례 ` : ""}${list.length}건${tag ? ` <a href="${resultsLink(field)}">태그 해제</a>` : ""}</p>
+      ${list.length ? `<div class="cases">${list.map(caseCard).join("")}</div>` : `<p class="empty">이 조건의 결과가 아직 없습니다. 다른 분야나 상위 태그를 골라 보세요.</p>`}
+    </section>`;
+  }
+
+  // ---------- 결과 등록 (결제 완료된 렌탈) ----------
+  async function resultDialog(order) {
+    const h = byId[order.itemId];
+    if (!resultsState.loaded) { ensureResults(); await resultsState.loading; }
+    const known = tagIndex(resultsState.list)[h.field] || {};
+    const plan = order.detail && D.plans[order.detail.plan];
+    const suggest = (type) => Object.entries(known[type] || {}).sort((a, b) => b[1].count - a[1].count).slice(0, 12)
+      .map(([p]) => `<button type="button" class="chip chip-sm" data-add-tag="${type}" data-tag="${esc(p)}">${esc(tagLabel(p))}</button>`).join("");
+    openDialog(`
+      <p class="dialog-kicker">결과 등록</p>
+      <h2>${esc(h.name)} 렌탈의 결과</h2>
+      <p class="muted">등록한 결과는 도입 결과 페이지에 휴먼 카드와 함께 공개되고, 태그는 ${D.fields[h.field]} 분야 가이드에 쌓입니다. 회사 실명 대신 “생활용품 쇼핑몰 C”처럼 써도 됩니다.</p>
+      <form class="form">
+        <div class="row">
+          <label>회사 이름 (공개용)<input name="companyName" id="res-company" maxlength="40" required></label>
+          <label>업종<input name="industry" id="res-industry" maxlength="30" required placeholder="예: 온라인 커머스"></label>
+        </div>
+        <div class="row">
+          <label>규모<input name="size" id="res-size" maxlength="30" placeholder="예: 직원 12명"></label>
+          <label>기간<input name="period" id="res-period" maxlength="30" value="${plan ? esc(order.detail.qty + plan.unit) : ""}"></label>
+        </div>
+        <label>프로젝트 이름<input name="project" id="res-project" maxlength="80" required placeholder="예: 야간 문의 자동응답 만들기"></label>
+        <label>어떤 문제가 있었나요<textarea name="problem" id="res-problem" rows="3" maxlength="600" required></textarea></label>
+        <label>어떻게 해결했나요<textarea name="solution" id="res-solution" rows="3" maxlength="800" required></textarea></label>
+        <fieldset>
+          <legend>결과 (전과 후, 최대 3개)</legend>
+          ${[1, 2, 3].map((i) => `<div class="out-row">
+            <input name="o${i}l" id="res-o${i}l" maxlength="40" placeholder="항목 (예: 하루 CS 시간)" aria-label="결과 ${i} 항목" ${i === 1 ? "required" : ""}>
+            <input name="o${i}b" id="res-o${i}b" maxlength="20" placeholder="전" aria-label="결과 ${i} 전">
+            <input name="o${i}a" id="res-o${i}a" maxlength="20" placeholder="후" aria-label="결과 ${i} 후" ${i === 1 ? "required" : ""}>
+          </div>`).join("")}
+        </fieldset>
+        <p class="notice">태그는 쉼표로 나눠 적고, 세부 태그는 <b>상위&gt;하위</b>로 적습니다. 예: CS 자동화&gt;카카오 채널 챗봇&gt;예약 변경. 처음 쓰는 태그는 새로 만들어집니다.</p>
+        ${Object.entries(TAG_TYPES).map(([type, name]) => `
+        <div class="tag-field">
+          <label>${name} 태그<input name="tag_${type}" id="res-tag-${type}" required></label>
+          ${suggest(type) ? `<div class="chips"><span class="tag-hint">자주 쓰인 태그</span>${suggest(type)}</div>` : ""}
+          <div class="tag-preview" data-preview="${type}"></div>
+        </div>`).join("")}
+        <button class="btn btn-ink">결과 등록하기</button>
+      </form>`, async (data) => {
+        const outcomes = [1, 2, 3].map((i) => ({ label: data[`o${i}l`], before: data[`o${i}b`], after: data[`o${i}a`] })).filter((o) => o.label && o.after);
+        const tags = Object.fromEntries(Object.keys(TAG_TYPES).map((t) => [t, D.normTags(data["tag_" + t])]));
+        const empty = Object.entries(tags).find(([, v]) => !v.length);
+        if (empty) throw new Error(`${TAG_TYPES[empty[0]]} 태그를 하나 이상 넣으세요.`);
+        await API.createResult({ orderId: order.id, companyName: data.companyName, industry: data.industry, size: data.size, period: data.period, project: data.project, problem: data.problem, solution: data.solution, outcomes, tags });
+        resultsState.loaded = false;
+        return () => { toast("결과를 등록했습니다. 태그 가이드에 반영되었습니다."); location.hash = resultsLink(h.field); };
+      });
+    const form = $("form", dialog);
+    const preview = () => Object.keys(TAG_TYPES).forEach((type) => {
+      const tags = D.normTags(form["tag_" + type].value);
+      $(`[data-preview="${type}"]`, form).innerHTML = (tags.length ? `<span class="tag-hint">등록될 태그</span>` : "") + tags.map((t) => {
+        const fresh = !(known[type] && known[type][t]);
+        return `<span class="ptag ${fresh ? "ptag-new" : ""}">${esc(tagLabel(t))}${fresh ? " (새 태그)" : ""}</span>`;
+      }).join("");
+    });
+    form.addEventListener("recalc", preview);
+    $$("[data-add-tag]", form).forEach((b) => b.addEventListener("click", () => {
+      const input = form["tag_" + b.dataset.addTag];
+      const cur = D.normTags(input.value);
+      if (!cur.includes(b.dataset.tag)) input.value = [...cur, b.dataset.tag].join(", ");
+      input.focus();
+      preview();
+    }));
+  }
+
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-result]");
+    if (!b) return;
+    const order = ($("#orders") && $("#orders")._orders || []).find((o) => o.id === b.dataset.result);
+    if (order) resultDialog(order);
+  });
 
   // ---------- 페이지: 교육 ----------
   function education() {
@@ -819,7 +1042,8 @@
           <span class="num">${o.amount ? won(o.amount) : "무료"}</span>
           <span class="status status-${esc(o.status)}">${statusText(o)}</span>
           <span class="order-actions">${o.status === "pending" ? `<button class="btn btn-ink btn-small" data-pay="${esc(o.id)}">결제하기</button><button class="btn btn-line btn-small" data-cancel="${esc(o.id)}">취소</button>`
-            : o.status === "paid" && o.amount === 0 ? `<button class="btn btn-line btn-small" data-cancel="${esc(o.id)}">신청 취소</button>` : ""}</span>
+            : o.status === "paid" && o.amount === 0 ? `<button class="btn btn-line btn-small" data-cancel="${esc(o.id)}">신청 취소</button>`
+            : o.status === "paid" && o.kind === "rental" ? (o.hasResult ? `<a class="btn btn-line btn-small" href="#/results">결과 보기</a>` : `<button class="btn btn-ink btn-small" data-result="${esc(o.id)}">결과 등록</button>`) : ""}</span>
         </li>`).join("")}</ul>`;
     box._orders = list;
   }
@@ -842,8 +1066,8 @@
   }
 
   // ---------- 라우터 ----------
-  const routes = { "": home, ranking, education, meetup, hire, reviews, about, login, signup, mypage };
-  const titles = { "": "", ranking: "랭킹·렌탈", education: "교육", meetup: "모임", hire: "고용", reviews: "리뷰·추천", about: "소개", login: "로그인", signup: "회원가입", mypage: "마이페이지" };
+  const routes = { "": home, ranking, results, education, meetup, hire, reviews, about, login, signup, mypage };
+  const titles = { "": "", ranking: "랭킹·렌탈", results: "도입 결과", education: "교육", meetup: "모임", hire: "고용", reviews: "리뷰·추천", about: "소개", login: "로그인", signup: "회원가입", mypage: "마이페이지" };
 
   function render() {
     const [path, qs] = location.hash.replace(/^#\/?/, "").split("?");

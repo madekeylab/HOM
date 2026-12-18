@@ -67,6 +67,14 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   CREATE INDEX IF NOT EXISTS orders_user ON orders(user_id, created_at);
+  CREATE TABLE IF NOT EXISTS results (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    order_id TEXT NOT NULL UNIQUE REFERENCES orders(id),
+    human_id TEXT NOT NULL,
+    data TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `);
 const q = (sql) => db.prepare(sql);
 
@@ -123,6 +131,7 @@ const recordFail = (key) => attempts.get(key).push(Date.now());
 const ORDER_STATUS = ["pending", "paid", "canceled"];
 const newOrderId = () => "HOM-" + Date.now().toString(36) + "-" + crypto.randomBytes(6).toString("hex");
 const orderView = (o) => ({
+  hasResult: !!q("SELECT 1 FROM results WHERE order_id = ?").get(o.id),
   id: o.id, kind: o.kind, itemId: o.item_id, orderName: o.order_name, amount: o.amount,
   status: o.status, method: o.method, failReason: o.fail_reason, paidAt: o.paid_at, createdAt: o.created_at,
   detail: JSON.parse(o.detail),
@@ -196,6 +205,46 @@ const routes = {
   "GET /api/me": (req) => ({ user: publicUser(currentUser(req)) }),
 
   "GET /api/meetups": () => ({ seats: meetupSeats() }),
+
+  // 도입 결과: 샘플 + 의뢰자가 등록한 결과 (최신순)
+  "GET /api/results": () => ({
+    results: [
+      ...q("SELECT * FROM results ORDER BY created_at DESC, rowid DESC").all().map((r) => ({
+        ...JSON.parse(r.data), id: r.id, humanId: r.human_id, createdAt: r.created_at.slice(0, 10), source: "user",
+      })),
+      ...D.results.slice().reverse().map((r) => ({ ...r, source: "sample" })),
+    ],
+  }),
+
+  // 결제 완료된 내 렌탈 주문 하나에 결과 하나
+  "POST /api/results": (req, res, body) => {
+    const u = currentUser(req);
+    if (!u) return fail(res, 401, "로그인이 필요합니다.");
+    const o = q("SELECT * FROM orders WHERE id = ? AND user_id = ?").get(String(body.orderId || ""), u.id);
+    if (!o || o.kind !== "rental") return fail(res, 404, "결과를 등록할 렌탈 주문을 찾을 수 없습니다.");
+    if (o.status !== "paid") return fail(res, 409, "결제를 마친 렌탈만 결과를 등록할 수 있습니다.");
+    if (q("SELECT 1 FROM results WHERE order_id = ?").get(o.id)) return fail(res, 409, "이 렌탈의 결과는 이미 등록했습니다.");
+    const data = {
+      company: { name: str(body.companyName, 40), industry: str(body.industry, 30), size: str(body.size, 30) },
+      project: str(body.project, 80), period: str(body.period, 30),
+      problem: str(body.problem, 600), solution: str(body.solution, 800),
+      outcomes: (Array.isArray(body.outcomes) ? body.outcomes : []).slice(0, 3)
+        .map((x) => ({ label: str(x && x.label, 40), before: str(x && x.before, 20), after: str(x && x.after, 20) }))
+        .filter((x) => x.label && x.after),
+      tags: {
+        problem: D.normTags(body.tags && body.tags.problem),
+        solution: D.normTags(body.tags && body.tags.solution),
+        tech: D.normTags(body.tags && body.tags.tech),
+      },
+    };
+    if (!data.company.name || !data.company.industry) return fail(res, 400, "회사(공개용) 이름과 업종을 입력하세요.");
+    if (!data.project || !data.problem || !data.solution) return fail(res, 400, "프로젝트, 문제, 해결 방법을 입력하세요.");
+    if (!data.outcomes.length) return fail(res, 400, "성과를 하나 이상 입력하세요.");
+    if (!data.tags.problem.length || !data.tags.solution.length || !data.tags.tech.length) return fail(res, 400, "문제, 해결, AI 기술 태그를 하나 이상씩 넣으세요.");
+    const id = "r-" + crypto.randomBytes(6).toString("hex");
+    q("INSERT INTO results (id, user_id, order_id, human_id, data) VALUES (?, ?, ?, ?, ?)").run(id, u.id, o.id, o.item_id, JSON.stringify(data));
+    return { result: { ...data, id, humanId: o.item_id, source: "user", createdAt: new Date().toISOString().slice(0, 10) } };
+  },
 
   "POST /api/signup": (req, res, body) => {
     const name = str(body.name, 40), email = str(body.email, 120).toLowerCase(), password = typeof body.password === "string" ? body.password : "";
