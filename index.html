@@ -4,333 +4,506 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>인생게임</title>
-<meta name="claude:search" content="유년기부터 노년까지 생애 단계마다 나라면 어떤 선택을 했는지 고르는 인생 시뮬레이션입니다. 모든 선택을 마치면 도전·관계·계획·성취 네 가지 성향을 분석해 16가지 인생 유형 중 하나를 알려줍니다. 하루의 하늘이 새벽에서 밤으로 바뀌듯 진행되는 성격 유형 테스트, 심리 테스트.">
+<meta name="claude:search" content="오늘 태어나는 아기 중 한 명으로 무작위로 태어나 한 해 한 해 인생을 살아가는 생애 시뮬레이션 게임입니다. 나라별 출생 비율과 기대수명을 바탕으로 태어날 곳과 수명이 정해지고, 인생의 고비마다 선택지를 골라 마지막에 16가지 인생 유형 중 하나를 알려줍니다. 분홍빛 일러스트 포스터 느낌의 화면에 커다란 흰 글씨와 손글씨가 어우러진 인생 시뮬레이터, 성격 유형 테스트.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gowun+Dodum&family=Nanum+Pen+Script&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fbf8f3,#14131a);--card:light-dark(#ffffff,#1f1d27);--ink:light-dark(#1d1a22,#f1eef6);--muted:light-dark(#6c6574,#a9a2b4);--line:light-dark(#e7e0d6,#34303f);--accent:#ff6b3d}
+:root{color-scheme:light dark;
+  --blush:light-dark(#dac8c8,#3a3239);--paper:light-dark(#f0ecec,#231f25);--card:light-dark(#fbf9f8,#2d282f);
+  --ink:light-dark(#2f2a33,#f0ecec);--muted:light-dark(#6f6570,#b8adb6);--line:light-dark(#c9b6b9,#4d434c);
+  --hair:light-dark(#38333d,#cbbcc6);--blue:#8ea7de;--navy:#2f3047;--big:light-dark(#ffffff,rgba(255,255,255,.08))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Gowun Batang",serif;line-height:1.15;margin:0;word-break:keep-all}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 "Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;font-weight:400;word-break:keep-all}
 p{word-break:keep-all}
 button,input{font:inherit}
 button{cursor:pointer}
-button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-
-/* sky */
-.sky{position:relative;height:42vh;min-height:240px;max-height:420px;overflow:hidden;color:#fff}
-.sky svg{position:absolute;inset:0;width:100%;height:100%}
-.sky stop,.sky .hill,.sky .sun,.sky .glow{transition:all 1.1s ease}
-.sky .cap{position:absolute;left:0;right:0;bottom:0;padding:16px;max-width:760px;margin:0 auto;text-shadow:0 1px 8px rgba(0,0,0,.3)}
-.sky .age{font-size:15px;opacity:.95}
-.sky h1{font-size:clamp(32px,6vw,50px)}
-.tag{display:inline-block;font-size:13px;padding:2px 10px;border-radius:99px;background:rgba(255,255,255,.25);margin-left:6px;vertical-align:middle}
-
-main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
-.prog{display:flex;gap:4px;margin-bottom:18px}
-.prog i{flex:1;height:6px;border-radius:3px;background:var(--line)}
-.prog i.on{background:var(--accent)}
-.q{font-size:clamp(20px,3.4vw,25px);margin:0 0 16px}
-.opts{display:grid;gap:10px}
-.opt{display:flex;gap:12px;align-items:center;text-align:left;width:100%;min-height:56px;padding:14px 16px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);transition:transform .15s,border-color .15s}
-.opt:hover{border-color:var(--accent);transform:translateY(-1px)}
-.opt b{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--line);font-size:14px}
-.row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px;flex-wrap:wrap}
-.ghost{background:none;border:0;color:var(--muted);padding:10px 4px;min-height:44px}
-.main{background:var(--ink);color:var(--bg);border:0;border-radius:12px;padding:12px 22px;min-height:48px;font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.hand{font-family:"Nanum Pen Script",cursive;font-size:1.45em;line-height:1.1}
+.wrap{max-width:900px;margin:0 auto;padding:0 16px}
 .muted{color:var(--muted);font-size:15px}
 
+/* poster band: blush ground, hair strands, giant white type */
+.band{position:relative;background:var(--blush);overflow:hidden;isolation:isolate}
+.strands{position:absolute;top:0;left:0;width:100%;height:min(100%,320px);z-index:-1;pointer-events:none}
+.giant{font-family:"Black Han Sans",sans-serif;color:var(--big);line-height:.86;letter-spacing:-.02em;white-space:nowrap}
+.btn{background:var(--hair);color:var(--paper);border:0;border-radius:999px;padding:13px 26px;min-height:48px;font-weight:700}
+.btn.blue{background:var(--navy);color:#fff}
+.ghost{background:none;border:0;color:var(--muted);padding:10px 4px;min-height:44px}
+
 /* intro */
-.field{display:grid;gap:6px;margin:14px 0}
-.field input{font-size:16px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);width:100%}
-.stages{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 4px}
-.stages span{font-size:13px;padding:3px 10px;border-radius:99px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.3)}
+.hero{display:block;width:100%;height:min(64vh,62vw);object-fit:cover;object-position:center 40%}
+.intro-band{padding:28px 0 36px;min-height:calc(100vh - min(64vh,62vw))}
+.intro-band .giant{font-size:clamp(110px,26vw,260px);position:absolute;right:-.04em;bottom:-.14em;z-index:-1}
+.intro-band h1{font-family:"Nanum Pen Script",cursive;font-size:clamp(40px,7vw,58px);line-height:1}
+.intro-band p{max-width:560px;margin:10px 0 18px}
+.field{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.field input{font-size:16px;padding:12px 16px;border-radius:999px;border:1.5px solid var(--hair);background:var(--card);color:var(--ink);width:220px}
+
+/* birth */
+.birth{min-height:100vh;display:grid;align-content:center;padding:40px 0}
+.birth .giant{position:absolute;right:-.05em;bottom:-.13em;font-size:clamp(110px,26vw,270px);z-index:-1}
+.slot{font-family:"Black Han Sans",sans-serif;font-size:clamp(40px,9vw,76px);line-height:1.05;color:var(--hair);min-height:1.1em}
+.facts{display:grid;gap:6px;margin:18px 0 24px;max-width:520px}
+.facts div{display:flex;justify-content:space-between;gap:12px;border-bottom:1.5px dashed var(--line);padding:6px 0}
+.facts b{font-weight:700}
+
+/* life */
+.top{padding:18px 0 22px;min-height:300px}
+.top .giant{position:absolute;right:-.02em;bottom:-.14em;font-size:clamp(200px,44vw,400px);z-index:-1}
+.who{font-family:"Nanum Pen Script",cursive;font-size:clamp(28px,5vw,40px);line-height:1}
+.stage{display:inline-block;margin-top:6px;background:var(--navy);color:#fff;border-radius:999px;padding:2px 12px;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;margin-top:22px;max-width:520px}
+.stat .lb{display:flex;justify-content:space-between;font-size:14px}
+.bar{height:8px;border-radius:4px;background:rgba(255,255,255,.55);overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;background:var(--hair);border-radius:4px;transition:width .5s}
+.ctrl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:14px 0;border-bottom:1.5px solid var(--line)}
+.ctrl button{min-height:44px;min-width:52px;border-radius:999px;border:1.5px solid var(--hair);background:none;color:var(--ink);padding:6px 14px}
+.ctrl button.on{background:var(--hair);color:var(--paper)}
+.feed{list-style:none;margin:0;padding:8px 0 60px}
+.feed li{display:grid;grid-template-columns:62px 1fr auto;gap:10px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line);animation:in .35s ease}
+.feed li .y{font-family:"Black Han Sans",sans-serif;font-size:20px;color:var(--muted)}
+.feed li.pick .t{font-weight:700}
+.feed li.pick .y{color:var(--navy)}
+.feed .d{font-size:13px;color:var(--muted);text-align:right;white-space:nowrap}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}}
+
+/* choice sheet */
+.sheet{position:fixed;inset:0;background:rgba(47,42,51,.5);display:none;align-items:end;justify-content:center;z-index:20}
+.sheet.show{display:flex}
+.card{position:relative;isolation:isolate;overflow:hidden;background:var(--blush);width:min(640px,100%);max-height:92vh;overflow-y:auto;border-radius:22px 22px 0 0;padding:26px 20px 24px}
+@media(min-width:700px){.sheet{align-items:center}.card{border-radius:22px}}
+.card .giant{position:absolute;right:-.04em;top:-.1em;font-size:clamp(140px,30vw,220px);z-index:-1}
+.card h2{font-family:"Nanum Pen Script",cursive;font-size:clamp(30px,6vw,40px);line-height:1.05;margin:2px 0 16px;max-width:85%}
+.opts{display:grid;gap:9px}
+.opt{display:block;width:100%;text-align:left;min-height:54px;padding:13px 16px;border-radius:16px;border:1.5px solid var(--hair);background:var(--card);color:var(--ink);transition:transform .15s,background .15s}
+.opt:hover{transform:translateX(4px);background:var(--paper)}
 
 /* result */
-.type{font-size:clamp(36px,7vw,52px)}
-.one{font-size:19px;margin:8px 0 0}
-.axes{display:grid;gap:14px;margin:24px 0}
-.axis .lb{display:flex;justify-content:space-between;font-size:15px;margin-bottom:4px}
-.axis .lb b{color:var(--accent)}
-.bar{position:relative;height:12px;border-radius:6px;background:var(--line);overflow:hidden}
-.bar i{position:absolute;top:0;bottom:0;background:var(--accent);border-radius:6px}
-.bar:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--bg)}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:20px 0}
-.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
-.box h3{font-size:17px;margin-bottom:6px}
-.box p{margin:0;font-size:16px}
-.life{list-style:none;padding:0;margin:12px 0 0 6px;border-left:3px solid var(--line)}
-.life li{position:relative;padding:0 0 14px 18px}
-.life li:before{content:"";position:absolute;left:-8px;top:6px;width:13px;height:13px;border-radius:50%;background:var(--c)}
-.life .st{font-size:14px;color:var(--muted)}
-.life .fut{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:0 6px;margin-left:4px}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.res{padding:30px 0 34px}
+.res .giant{font-size:clamp(64px,15vw,150px);white-space:normal;word-break:keep-all;position:relative;z-index:0;text-shadow:0 0 1px rgba(0,0,0,.05)}
+.res .who{margin-bottom:6px}
+.sign{font-family:"Nanum Pen Script",cursive;font-size:clamp(34px,6vw,50px);text-align:right;margin-top:6px}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:24px 0}
+.sum div{background:var(--card);border-radius:16px;padding:12px 14px}
+.sum b{display:block;font-family:"Black Han Sans",sans-serif;font-size:30px;line-height:1.1;font-weight:400}
+.axes{display:grid;gap:12px;margin:18px 0}
+.axis .lb{display:flex;justify-content:space-between;font-size:15px}
+.axis .lb b{color:var(--navy)}
+:root[data-theme=dark] .axis .lb b{color:var(--blue)}
+.axbar{position:relative;height:10px;border-radius:5px;background:var(--line);margin-top:4px;overflow:hidden}
+.axbar i{position:absolute;top:0;bottom:0;background:var(--blue)}
+.axbar:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--paper)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:18px 0}
+.box{border:1.5px solid var(--hair);border-radius:18px;padding:14px 16px}
+.box h3{font-family:"Nanum Pen Script",cursive;font-size:28px;line-height:1}
+.box p{margin:4px 0 0}
+.tl{list-style:none;margin:10px 0 0;padding:0}
+.tl li{display:grid;grid-template-columns:56px 1fr;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.tl li span{font-family:"Black Han Sans",sans-serif;color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:26px 0 50px}
+.note{font-size:13px;color:var(--muted);margin-top:14px}
+@media(max-width:600px){.stats{grid-template-columns:1fr 1fr}.feed li{grid-template-columns:48px 1fr}.feed .d{grid-column:2;text-align:left}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
-<div class="sky" id="sky">
-  <svg viewBox="0 0 1000 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <defs>
-      <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-        <stop id="s1" offset="0"/><stop id="s2" offset="1"/>
-      </linearGradient>
-      <radialGradient id="gl"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-    </defs>
-    <rect width="1000" height="400" fill="url(#g)"/>
-    <g id="stars"></g>
-    <path d="M60 330 Q500 -40 940 330" fill="none" stroke="#fff" stroke-opacity=".25" stroke-dasharray="4 10" stroke-width="2"/>
-    <circle class="glow" id="glow" r="90" fill="url(#gl)"/>
-    <circle class="sun" id="sun" r="30"/>
-    <path class="hill" id="h1" d="M0 330 C180 270 320 300 480 320 S800 270 1000 300 V400 H0Z"/>
-    <path class="hill" id="h2" d="M0 360 C220 320 420 350 600 345 S860 320 1000 350 V400 H0Z"/>
-  </svg>
-  <div class="cap" id="cap"></div>
-</div>
-<main id="main"></main>
+<div id="app"></div>
+<div class="sheet" id="sheet"><div class="card" id="card"></div></div>
 
 <script>
 {
-const STAGES = [
-  { name: '유년기', ages: '0–7세', from: 0, sky: ['#e98aa3', '#ffd9c2'], sun: '#fff3d6', hill: ['#c98aa8', '#a86d8f'] },
-  { name: '초등학생', ages: '8–13세', from: 8, sky: ['#f0b23e', '#fff1c9'], sun: '#fff8e1', hill: ['#9fc46b', '#7aa653'] },
-  { name: '청소년기', ages: '14–19세', from: 14, sky: ['#3fa3e6', '#bfe6ff'], sun: '#fffbe6', hill: ['#5ea36a', '#3f8a52'] },
-  { name: '20대', ages: '20–29세', from: 20, sky: ['#2f8fe0', '#9fd6ff'], sun: '#ffffff', hill: ['#3f9a5f', '#2b7a48'] },
-  { name: '30대', ages: '30–39세', from: 30, sky: ['#3a7fd0', '#ffe2a8'], sun: '#fff4cc', hill: ['#4b8a55', '#336d40'] },
-  { name: '40대', ages: '40–49세', from: 40, sky: ['#e0852c', '#ffd38a'], sun: '#fff0c2', hill: ['#8a7a3f', '#6b5d2d'] },
-  { name: '50대', ages: '50–59세', from: 50, sky: ['#d9543a', '#ffaf6b'], sun: '#ffe0b0', hill: ['#6b3f4a', '#4f2c3a'] },
-  { name: '노년기', ages: '60세 이후', from: 60, sky: ['#5b3a86', '#e27b7b'], sun: '#ffc8a0', hill: ['#3a2b55', '#271d3d'] },
+// ── 데이터 ─────────────────────────────────────────────
+// [이름, 세계 출생 중 비중(%), 기대수명, 소득 수준 0 낮음 · 1 중간 · 2 높음] — 2020년대 중반 공개 추정치를 반올림한 근사값
+const COUNTRIES = [
+  ['인도', 17.0, 72, 1], ['중국', 6.8, 78, 1], ['나이지리아', 5.9, 54, 0], ['파키스탄', 5.0, 67, 1],
+  ['인도네시아', 3.4, 71, 1], ['콩고민주공화국', 3.3, 61, 0], ['에티오피아', 3.1, 66, 0], ['미국', 2.7, 77, 2],
+  ['방글라데시', 2.2, 73, 1], ['브라질', 1.9, 76, 1], ['탄자니아', 1.7, 67, 0], ['이집트', 1.6, 71, 1],
+  ['필리핀', 1.5, 70, 1], ['멕시코', 1.4, 75, 1], ['베트남', 1.1, 74, 1], ['튀르키예', 0.9, 76, 1],
+  ['일본', 0.55, 84, 2], ['독일', 0.5, 81, 2], ['영국', 0.5, 81, 2], ['프랑스', 0.5, 83, 2], ['한국', 0.18, 84, 2],
+  ['그 밖의 아프리카 나라', 15.0, 63, 0], ['그 밖의 아시아 나라', 12.0, 73, 1], ['그 밖의 아메리카 나라', 4.5, 75, 1],
+  ['그 밖의 유럽 나라', 2.5, 79, 2], ['오세아니아', 0.4, 76, 2],
 ];
-const NIGHT = { sky: ['#0f1433', '#2c2a5a'], sun: '#fdf3c4', hill: ['#1a1a33', '#101024'] };
+const TOTAL = COUNTRIES.reduce((s, c) => s + c[1], 0);
+const BIRTHS_PER_DAY = 365000;
+const FAMILY = [['넉넉하지 않은 집', 20], ['평범한 집', 50], ['넉넉한 집', 80]];
+const FAMILY_ODDS = [[.55, .4, .05], [.3, .55, .15], [.15, .6, .25]];
 
-// axes: a 도전(+)/안정(-), b 함께(+)/홀로(-), c 계획(+)/즉흥(-), d 성취(+)/여유(-)
+const STAGES = [[0, '유년기'], [8, '초등학생'], [14, '청소년기'], [20, '20대'], [30, '30대'], [40, '40대'], [50, '50대'], [60, '노년기']];
+const stageName = age => STAGES.filter(s => age >= s[0]).pop()[1];
+
+// 성향 축: a 도전(+)/안정(-) · b 함께(+)/홀로(-) · c 계획(+)/즉흥(-) · d 성취(+)/여유(-)
 const AX = { a: ['도전', '안정'], b: ['함께', '홀로'], c: ['계획', '즉흥'], d: ['성취', '여유'] };
 
+// [나이, 질문, 보기[[문장, 성향]]]
 const Q = [
-  [0, '놀이터에 도착한 꼬마 나는?', [
-    ['미끄럼틀을 거꾸로 올라가 본다', { a: 2 }],
-    ['친구들을 모아 술래잡기 대장이 된다', { b: 2, a: 1 }],
-    ['구석에서 혼자 모래성을 정성껏 쌓는다', { b: -2, c: 1 }],
-    ['그네에 앉아 구름 모양을 구경한다', { d: -2, c: -1 }]]],
-  [0, '어른들이 “커서 뭐가 될래?” 하고 물으면', [
-    ['우주비행사! 대통령! 제일 큰 꿈을 말한다', { d: 2, a: 1 }],
-    ['엄마 아빠처럼 될래', { a: -2, b: 1 }],
-    ['물어볼 때마다 대답이 바뀐다', { c: -2 }],
-    ['그냥 행복한 사람', { d: -2 }]]],
-  [1, '방학 숙제는…', [
-    ['방학 첫 주에 끝내 놓는다', { c: 2, d: 1 }],
-    ['개학 전날 밤 몰아서 한다', { c: -2 }],
-    ['친구 집에 모여 같이 한다', { b: 2 }],
-    ['숙제보단 동네 탐험과 곤충 채집', { a: 1, d: -1 }]]],
-  [1, '반 장기자랑 시간이 왔다', [
-    ['손 번쩍! 무대 맨 앞으로 나간다', { a: 2, b: 1 }],
-    ['친구들 무대를 기획하고 연습시킨다', { c: 2, b: 1 }],
-    ['자리에서 열심히 박수 치며 응원한다', { a: -1, d: -1 }],
-    ['조용히 빠져서 읽던 책을 마저 읽는다', { b: -2 }]]],
-  [2, '시험 기간의 나', [
-    ['과목별 계획표부터 짠다', { c: 2, d: 1 }],
-    ['전날 밤 벼락치기가 체질', { c: -2 }],
-    ['친구들과 스터디 그룹을 만든다', { b: 2 }],
-    ['시험보다 좋아하는 일에 빠져 있다', { d: -2, a: 1 }]]],
-  [2, '진로를 정해야 할 때', [
-    ['안전하고 검증된 길을 택한다', { a: -2, c: 1 }],
-    ['좋아하는 일에 올인한다', { a: 2, d: -1 }],
-    ['부모님, 선생님과 충분히 상의한다', { b: 2 }],
-    ['일단 이것저것 해보며 찾는다', { c: -2, a: 1 }]]],
-  [2, '친한 친구와 크게 다퉜다', [
-    ['자존심은 접고 먼저 사과한다', { b: 2 }],
-    ['시간이 해결해 줄 거라 믿고 기다린다', { c: -1, b: -1 }],
-    ['누가 맞는지 차근차근 따져 본다', { c: 1, d: 1 }],
-    ['이참에 새로운 친구들을 사귄다', { a: 1, b: -1 }]]],
-  [3, '첫 월급이 들어왔다', [
-    ['절반 이상 적금부터 든다', { a: -2, c: 1 }],
-    ['그동안 꿈꾸던 여행을 떠난다', { d: -2, a: 1 }],
-    ['강의, 책, 장비… 나에게 투자한다', { d: 2 }],
-    ['부모님 선물과 친구들 한턱', { b: 2 }]]],
-  [3, '첫 직장을 고른다면', [
-    ['이름 있는 안정적인 대기업', { a: -2, d: 1 }],
-    ['성장 가능성 큰 스타트업, 혹은 창업', { a: 2, d: 1 }],
-    ['칼퇴 보장, 워라밸 좋은 곳', { d: -2 }],
-    ['좋은 사람들이 있는 곳', { b: 2 }]]],
-  [3, '연애할 때의 나', [
-    ['한 사람과 오래, 깊게', { b: 1, a: -1 }],
-    ['운명이다 싶으면 바로 직진', { c: -2, a: 1 }],
-    ['솔직히 지금은 일이 먼저', { d: 2, b: -1 }],
-    ['혼자인 시간이 더 편하다', { b: -2 }]]],
-  [4, '연봉은 높지만 불확실한 이직 제안이 왔다', [
-    ['기회는 왔을 때 잡는다, 간다', { a: 2, d: 1 }],
-    ['지금 자리가 낫다, 남는다', { a: -2 }],
-    ['가족과 동료에게 먼저 물어본다', { b: 2 }],
-    ['조건을 표로 만들어 꼼꼼히 비교한다', { c: 2 }]]],
-  [4, '오랜만의 자유로운 주말', [
-    ['자격증 공부나 부업을 한다', { d: 2, c: 1 }],
-    ['가족, 친구들과 시간을 보낸다', { b: 2 }],
-    ['아침에 문득 떠나는 즉흥 여행', { c: -2, a: 1 }],
-    ['집에서 아무것도 안 하고 푹 쉰다', { d: -2, b: -1 }]]],
-  [4, '내 집 마련을 고민할 때', [
-    ['10년 저축 계획을 세운다', { c: 2, a: -1 }],
-    ['지금이 기회, 과감하게 산다', { a: 2 }],
-    ['집보다 경험에 돈을 쓰겠다', { d: -2, c: -1 }],
-    ['가족 가까운 동네로 간다', { b: 2, a: -1 }]]],
-  [5, '회사에서 중요한 갈림길', [
-    ['승진을 위해 한 번 더 달린다', { d: 2 }],
-    ['팀원들을 챙기는 리더가 된다', { b: 2 }],
-    ['전혀 새로운 분야에 도전한다', { a: 2 }],
-    ['정시 퇴근, 저녁엔 내 취미', { d: -2 }]]],
-  [5, '건강검진 결과에 경고가 떴다', [
-    ['식단과 운동 계획을 철저히 세운다', { c: 2 }],
-    ['인생 뭐 있나, 즐겁게 산다', { c: -2, d: -1 }],
-    ['가족과 함께 운동을 시작한다', { b: 2 }],
-    ['내친김에 마라톤 완주에 도전한다', { a: 2, d: 1 }]]],
-  [6, '제2의 인생을 생각할 때', [
-    ['오래 품었던 사업을 시작한다', { a: 2, d: 1 }],
-    ['지금 하는 일을 잘 마무리한다', { a: -2, c: 1 }],
-    ['봉사와 공동체 활동에 시간을 쓴다', { b: 2, d: -1 }],
-    ['배우고 싶던 악기, 그림을 시작한다', { d: -2, a: 1 }]]],
-  [6, '후배나 자녀에게 꼭 해주고 싶은 말', [
-    ['꿈은 크게 가져라', { d: 2, a: 1 }],
-    ['무리하지 마라, 몸이 먼저다', { a: -1, d: -2 }],
-    ['결국 남는 건 사람이다', { b: 2 }],
-    ['미리 계획하고 준비해라', { c: 2 }]]],
-  [7, '은퇴 후 나의 하루', [
-    ['손주, 친구들과 북적북적', { b: 2 }],
-    ['배낭 메고 세계 여행', { a: 2, c: -1 }],
-    ['내 인생을 글로 써서 책을 낸다', { d: 1, b: -1, c: 1 }],
-    ['텃밭 가꾸며 느긋하게', { d: -2, a: -1 }]]],
-  [7, '인생을 돌아보며 가장 뿌듯한 것은', [
-    ['이루고 싶은 걸 이뤄냈다', { d: 2 }],
-    ['좋은 사람들이 곁에 있다', { b: 2 }],
-    ['후회 없이 도전해 봤다', { a: 2 }],
-    ['차근차근 계획대로 살아왔다', { c: 2 }]]],
+  [4, '놀이터에 도착한 꼬마 나는?', [
+    ['미끄럼틀을 거꾸로 올라가 본다', { a: 2 }], ['친구들을 모아 술래잡기 대장이 된다', { b: 2, a: 1 }],
+    ['구석에서 혼자 모래성을 정성껏 쌓는다', { b: -2, c: 1 }], ['그네에 앉아 구름 모양을 구경한다', { d: -2, c: -1 }]]],
+  [6, '어른들이 “커서 뭐가 될래?” 하고 물으면', [
+    ['제일 큰 꿈을 말한다. 우주비행사!', { d: 2, a: 1 }], ['엄마 아빠처럼 될래', { a: -2, b: 1 }],
+    ['물어볼 때마다 대답이 바뀐다', { c: -2 }], ['그냥 행복한 사람', { d: -2 }]]],
+  [9, '방학 숙제는…', [
+    ['방학 첫 주에 끝내 놓는다', { c: 2, d: 1 }], ['개학 전날 밤 몰아서 한다', { c: -2 }],
+    ['친구 집에 모여 같이 한다', { b: 2 }], ['숙제보단 동네 탐험과 곤충 채집', { a: 1, d: -1 }]]],
+  [11, '반 장기자랑 시간이 왔다', [
+    ['손 번쩍! 무대 맨 앞으로 나간다', { a: 2, b: 1 }], ['친구들 무대를 기획하고 연습시킨다', { c: 2, b: 1 }],
+    ['자리에서 열심히 박수 치며 응원한다', { a: -1, d: -1 }], ['조용히 빠져서 읽던 책을 마저 읽는다', { b: -2 }]]],
+  [15, '시험 기간의 나', [
+    ['과목별 계획표부터 짠다', { c: 2, d: 1 }], ['전날 밤 벼락치기가 체질', { c: -2 }],
+    ['친구들과 스터디 그룹을 만든다', { b: 2 }], ['시험보다 좋아하는 일에 빠져 있다', { d: -2, a: 1 }]]],
+  [17, '친한 친구와 크게 다퉜다', [
+    ['자존심은 접고 먼저 사과한다', { b: 2 }], ['시간이 해결해 줄 거라 믿고 기다린다', { c: -1, b: -1 }],
+    ['누가 맞는지 차근차근 따져 본다', { c: 1, d: 1 }], ['이참에 새로운 친구들을 사귄다', { a: 1, b: -1 }]]],
+  [18, '진로를 정해야 할 때', [
+    ['안전하고 검증된 길을 택한다', { a: -2, c: 1 }], ['좋아하는 일에 올인한다', { a: 2, d: -1 }],
+    ['가족, 선생님과 충분히 상의한다', { b: 2 }], ['일단 이것저것 해보며 찾는다', { c: -2, a: 1 }]]],
+  [21, '처음으로 번 돈이 생겼다', [
+    ['절반 이상 저축부터 한다', { a: -2, c: 1 }], ['그동안 꿈꾸던 여행을 떠난다', { d: -2, a: 1 }],
+    ['배움과 장비… 나에게 투자한다', { d: 2 }], ['가족 선물과 친구들 한턱', { b: 2 }]]],
+  [24, '첫 일자리를 고른다면', [
+    ['이름 있는 안정적인 곳', { a: -2, d: 1 }], ['성장 가능성 큰 곳, 혹은 내 일을 시작', { a: 2, d: 1 }],
+    ['쉬는 시간이 보장되는 곳', { d: -2 }], ['좋은 사람들이 있는 곳', { b: 2 }]]],
+  [27, '사랑할 때의 나', [
+    ['한 사람과 오래, 깊게', { b: 1, a: -1 }], ['운명이다 싶으면 바로 직진', { c: -2, a: 1 }],
+    ['솔직히 지금은 일이 먼저', { d: 2, b: -1 }], ['혼자인 시간이 더 편하다', { b: -2 }]]],
+  [31, '더 좋은 조건이지만 불확실한 제안이 왔다', [
+    ['기회는 왔을 때 잡는다', { a: 2, d: 1 }], ['지금 자리가 낫다, 남는다', { a: -2 }],
+    ['가족과 동료에게 먼저 물어본다', { b: 2 }], ['조건을 하나하나 꼼꼼히 비교한다', { c: 2 }]]],
+  [34, '오랜만의 자유로운 주말', [
+    ['공부나 부업을 한다', { d: 2, c: 1 }], ['가족, 친구들과 시간을 보낸다', { b: 2 }],
+    ['아침에 문득 떠나는 즉흥 여행', { c: -2, a: 1 }], ['아무것도 안 하고 푹 쉰다', { d: -2, b: -1 }]]],
+  [37, '살 집을 고민할 때', [
+    ['10년 저축 계획을 세운다', { c: 2, a: -1 }], ['지금이 기회, 과감하게 결정한다', { a: 2 }],
+    ['집보다 경험에 돈을 쓰겠다', { d: -2, c: -1 }], ['가족 가까운 동네로 간다', { b: 2, a: -1 }]]],
+  [42, '일터에서 중요한 갈림길', [
+    ['한 단계 위를 향해 한 번 더 달린다', { d: 2 }], ['동료들을 챙기는 사람이 된다', { b: 2 }],
+    ['전혀 새로운 분야에 도전한다', { a: 2 }], ['일은 적당히, 저녁엔 내 취미', { d: -2 }]]],
+  [46, '건강검진 결과에 경고가 떴다', [
+    ['식단과 운동 계획을 철저히 세운다', { c: 2 }], ['인생 뭐 있나, 즐겁게 산다', { c: -2, d: -1 }],
+    ['가족과 함께 운동을 시작한다', { b: 2 }], ['내친김에 마라톤 완주에 도전한다', { a: 2, d: 1 }]]],
+  [52, '제2의 인생을 생각할 때', [
+    ['오래 품었던 일을 새로 시작한다', { a: 2, d: 1 }], ['지금 하는 일을 잘 마무리한다', { a: -2, c: 1 }],
+    ['이웃과 공동체를 위해 시간을 쓴다', { b: 2, d: -1 }], ['배우고 싶던 악기, 그림을 시작한다', { d: -2, a: 1 }]]],
+  [56, '젊은 사람에게 꼭 해주고 싶은 말', [
+    ['꿈은 크게 가져라', { d: 2, a: 1 }], ['무리하지 마라, 몸이 먼저다', { a: -1, d: -2 }],
+    ['결국 남는 건 사람이다', { b: 2 }], ['미리 계획하고 준비해라', { c: 2 }]]],
+  [64, '일에서 물러난 뒤 나의 하루', [
+    ['손주, 친구들과 북적북적', { b: 2 }], ['배낭 메고 먼 곳으로 여행', { a: 2, c: -1 }],
+    ['내 인생을 글로 써 본다', { d: 1, b: -1, c: 1 }], ['텃밭 가꾸며 느긋하게', { d: -2, a: -1 }]]],
+  [72, '인생을 돌아보며 가장 뿌듯한 것은', [
+    ['이루고 싶은 걸 이뤄냈다', { d: 2 }], ['좋은 사람들이 곁에 있다', { b: 2 }],
+    ['후회 없이 도전해 봤다', { a: 2 }], ['차근차근 계획대로 살아왔다', { c: 2 }]]],
 ];
 
-// key = a b c d, 1 = 첫 번째 성향 (도전·함께·계획·성취)
-// [이름, 한 줄, 설명, 빛나는 점, 조심할 점, 잘 맞는 유형]
+// 해마다 일어나는 일: [문장, {h 건강, j 행복, m 형편, r 관계}]
+const EV = {
+  child: [['감기로 며칠 앓았다', { h: -3 }], ['동네 친구들과 해 질 때까지 놀았다', { j: 4, r: 3 }], ['가족과 나들이를 갔다', { j: 5 }],
+    ['그림 그리기에 푹 빠졌다', { j: 3 }], ['형제와 크게 싸웠다', { r: -3 }], ['생일을 축하받았다', { j: 4, r: 2 }],
+    ['넘어져 무릎이 깨졌다', { h: -2 }], ['이야기책 읽는 재미를 알았다', { j: 2 }], ['강아지와 친구가 되었다', { j: 5 }],
+    ['이사를 가서 친구들과 헤어졌다', { r: -4, j: -2 }], ['키가 한 뼘 자랐다', { h: 2 }]],
+  teen: [['첫사랑이 시작됐다', { j: 5, r: 3 }], ['시험을 망쳤다', { j: -4 }], ['친구들과 밤새 수다를 떨었다', { r: 4, j: 3 }],
+    ['키가 훌쩍 컸다', { h: 3 }], ['가족과 진로 문제로 다퉜다', { r: -3, j: -2 }], ['첫 아르바이트를 했다', { m: 4 }],
+    ['운동에 재미를 붙였다', { h: 5 }], ['인생 노래를 발견했다', { j: 4 }], ['밤샘으로 몸이 축났다', { h: -3, j: 2 }],
+    ['상장을 받았다', { j: 4 }], ['혼자 고민이 많았던 해', { j: -3 }]],
+  young: [['일에서 인정받았다', { m: 6, j: 3 }], ['새로운 일을 시작했다', { m: 4 }], ['오랜 친구의 결혼식에 갔다', { r: 3 }],
+    ['큰 병 없이 한 해를 보냈다', { h: 2 }], ['과로로 쓰러졌다', { h: -8, j: -3 }], ['먼 곳으로 여행을 떠났다', { j: 6, m: -3 }],
+    ['모아둔 돈을 써야 했다', { m: -5 }], ['이웃과 친해졌다', { r: 4 }], ['투자에 실패했다', { m: -8, j: -4 }],
+    ['운동을 시작했다', { h: 5 }], ['새 취미가 생겼다', { j: 4 }], ['연인과 이별했다', { r: -5, j: -5 }], ['보너스를 받았다', { m: 6 }],
+    ['가족이 한 명 늘었다', { j: 7, r: 5, m: -3 }]],
+  mid: [['아이가 학교를 졸업했다', { j: 5 }], ['건강검진에서 이상 소견이 나왔다', { h: -6 }], ['부모님을 떠나보냈다', { j: -8, r: -3 }],
+    ['오랜 동료와 산에 올랐다', { h: 3, r: 3 }], ['오래된 빚을 다 갚았다', { m: 5, j: 4 }], ['허리 통증이 생겼다', { h: -4 }],
+    ['동창회에 나갔다', { r: 4 }], ['작은 가게를 열었다', { m: -4, j: 2 }], ['가족과 조용한 저녁을 보냈다', { j: 3, r: 3 }],
+    ['노후 준비를 시작했다', { m: 3 }]],
+  old: [['손주가 태어났다', { j: 8, r: 5 }], ['무릎 수술을 받았다', { h: -6 }], ['옛 친구의 부고를 들었다', { j: -5, r: -3 }],
+    ['텃밭에서 첫 수확을 했다', { j: 4, h: 2 }], ['젊은이들에게 옛이야기를 들려줬다', { r: 4, j: 3 }], ['아침 산책이 습관이 되었다', { h: 3 }],
+    ['병원에 자주 가게 되었다', { h: -4, m: -2 }], ['오래된 사진첩을 정리했다', { j: 4 }], ['평온한 한 해였다', { j: 2 }]],
+};
+const QUIET = ['조용히 한 해가 흘렀다', '별일 없이 지나간 한 해', '그럭저럭 괜찮은 한 해였다'];
+
+// key = a b c d (1 = 도전·함께·계획·성취)  [이름, 한 줄, 설명, 빛나는 점, 조심할 점, 잘 맞는 유형]
 const TYPES = {
   '1111': ['개척하는 리더', '사람들을 이끌고 큰 길을 내는 사람', '목표를 세우면 사람을 모으고, 계획을 짜고, 끝까지 밀어붙입니다. 당신이 지나간 자리에는 길이 남아요.', '추진력과 리더십, 큰 그림을 현실로 만드는 힘', '모두가 당신 속도로 달릴 수는 없어요. 가끔 뒤를 돌아봐 주세요.', '0010'],
-  '1110': ['모험을 설계하는 여행가', '함께 떠날 사람과 지도를 챙기는 사람', '새로운 경험을 사랑하지만 무작정은 아니에요. 사람들과 함께할 멋진 모험을 꼼꼼히 준비합니다.', '즐거움을 계획으로 바꾸는 능력, 함께하는 사람을 신나게 함', '계획이 틀어지면 스트레스가 커요. 여백도 여행의 일부예요.', '0101'],
+  '1110': ['모험을 설계하는 여행가', '함께 떠날 사람과 지도를 챙기는 사람', '새로운 경험을 사랑하지만 무작정은 아니에요. 사람들과 함께할 멋진 모험을 꼼꼼히 준비합니다.', '즐거움을 계획으로 바꾸는 능력', '계획이 틀어지면 스트레스가 커요. 여백도 여행의 일부예요.', '0101'],
   '1101': ['불꽃 같은 승부사', '순간을 잡아 판을 뒤집는 사람', '기회가 보이면 망설이지 않고, 사람들을 끌어들여 승부를 냅니다. 위기에 더 빛나는 타입이에요.', '순발력, 배짱, 사람을 끌어당기는 에너지', '이긴 뒤의 정리가 약할 수 있어요. 불꽃 다음엔 숯불도 필요해요.', '0010'],
-  '1100': ['모두의 축제 메이커', '어디서든 잔치를 여는 사람', '즉흥적이고 다정하며 늘 새로운 재미를 찾습니다. 당신 곁에 있으면 평범한 날도 특별해져요.', '분위기를 바꾸는 힘, 넓은 인간관계, 유연함', '흥이 다하면 금방 다음 것으로 떠나요. 한 가지를 오래 지켜보는 연습도 좋아요.', '0011'],
+  '1100': ['모두의 축제 메이커', '어디서든 잔치를 여는 사람', '즉흥적이고 다정하며 늘 새로운 재미를 찾습니다. 당신 곁에 있으면 평범한 날도 특별해져요.', '분위기를 바꾸는 힘, 넓은 인간관계', '흥이 다하면 금방 다음 것으로 떠나요. 한 가지를 오래 지켜보는 연습도 좋아요.', '0011'],
   '1011': ['고독한 전략가', '혼자 판을 읽고 수를 두는 사람', '남들이 보지 못한 길을 혼자 설계하고 묵묵히 이뤄냅니다. 결과로 말하는 타입이에요.', '분석력, 독립심, 장기전에 강한 집중력', '혼자 다 짊어지려 하지 마세요. 도움을 청하는 것도 전략이에요.', '0100'],
   '1010': ['자유로운 탐험 설계자', '자기만의 세계를 조용히 넓혀 가는 사람', '새로운 걸 좋아하지만 내 방식, 내 속도가 중요합니다. 계획한 자유를 누리는 사람이에요.', '자기 주도성, 호기심, 균형 감각', '세상과 연결이 느슨해질 수 있어요. 발견한 것을 나눠 보세요.', '0111'],
   '1001': ['직진하는 개척자', '길이 없으면 만들며 가는 사람', '생각보다 몸이 먼저 움직이고, 혼자서도 끝을 봅니다. 남들이 망설일 때 이미 출발해 있어요.', '실행력, 회복력, 두려움 없는 시작', '속도에 비해 방향 점검이 늦을 수 있어요. 가끔 지도를 펴 보세요.', '0110'],
   '1000': ['바람 같은 방랑자', '어디에도 매이지 않고 흘러가는 사람', '정해진 틀보다 지금 이 순간의 끌림을 따릅니다. 인생을 여행처럼 사는 사람이에요.', '자유로움, 적응력, 삶을 즐길 줄 아는 감각', '돌아갈 곳 하나쯤은 만들어 두세요. 바람에도 쉴 나무가 필요해요.', '0111'],
   '0111': ['든든한 버팀목', '모두가 기대는 큰 나무 같은 사람', '책임감 있게 계획을 세우고, 주변 사람들과 함께 꾸준히 성과를 쌓습니다. 조직과 가족의 기둥이에요.', '신뢰, 책임감, 꾸준함', '버팀목도 쉬어야 해요. 내 행복을 순서에서 밀어내지 마세요.', '1000'],
-  '0110': ['따뜻한 울타리', '소중한 사람들의 일상을 지키는 사람', '큰 모험보다 함께하는 평온한 일상을 소중히 여기고, 그 일상을 정성껏 가꿉니다.', '배려, 세심함, 편안한 분위기를 만드는 힘', '남을 챙기느라 내 꿈을 미루기 쉬워요. 나를 위한 계획도 하나 세워 보세요.', '1001'],
+  '0110': ['따뜻한 울타리', '소중한 사람들의 일상을 지키는 사람', '큰 모험보다 함께하는 평온한 일상을 소중히 여기고, 그 일상을 정성껏 가꿉니다.', '배려, 세심함, 편안한 분위기', '남을 챙기느라 내 꿈을 미루기 쉬워요. 나를 위한 계획도 하나 세워 보세요.', '1001'],
   '0101': ['현장의 해결사', '문제가 생기면 제일 먼저 달려오는 사람', '익숙한 자리에서 사람들과 부대끼며 그때그때 문제를 척척 해결합니다. 손이 빠르고 마음이 넓어요.', '임기응변, 성실함, 팀워크', '늘 급한 불만 끄다 보면 지칠 수 있어요. 미리 준비하는 습관이 힘이 돼요.', '1010'],
-  '0100': ['다정한 이웃', '함께 있으면 마음이 편해지는 사람', '욕심내기보다 지금 곁의 사람들과 즐겁게 사는 것을 택합니다. 당신 주변엔 늘 웃음이 있어요.', '공감 능력, 편안함, 소소한 행복을 아는 지혜', '거절을 어려워할 수 있어요. 다정함에도 경계선이 필요해요.', '1011'],
+  '0100': ['다정한 이웃', '함께 있으면 마음이 편해지는 사람', '욕심내기보다 지금 곁의 사람들과 즐겁게 사는 것을 택합니다. 당신 주변엔 늘 웃음이 있어요.', '공감 능력, 소소한 행복을 아는 지혜', '거절을 어려워할 수 있어요. 다정함에도 경계선이 필요해요.', '1011'],
   '0011': ['묵묵한 장인', '한 우물을 깊게 파는 사람', '화려하진 않아도 계획대로 차곡차곡, 혼자서 깊은 실력을 쌓습니다. 시간이 지날수록 빛나는 타입이에요.', '전문성, 인내, 꼼꼼함', '세상이 변할 때 늦게 알아챌 수 있어요. 가끔 창문을 열어 보세요.', '1100'],
   '0010': ['단단한 정원사', '자기만의 정원을 차분히 가꾸는 사람', '정돈된 일상과 나만의 속도를 사랑합니다. 작은 것들을 꾸준히 돌보며 단단한 행복을 만들어요.', '안정감, 자기 관리, 흔들리지 않는 마음', '변화가 두려워 기회를 놓칠 수 있어요. 새 씨앗 하나쯤은 심어 보세요.', '1101'],
   '0001': ['조용한 실력자', '드러나지 않지만 결과로 증명하는 사람', '혼자 묵묵히, 상황에 맞게 유연하게 움직이며 해낼 일을 해냅니다. 알고 보면 모두가 믿는 사람이에요.', '침착함, 유연성, 실속', '알아주지 않아도 괜찮다고 넘기기 쉬워요. 당신의 성과를 말해도 돼요.', '1100'],
   '0000': ['느긋한 관찰자', '세상을 천천히, 깊게 바라보는 사람', '서두르지 않고 흘러가는 대로, 혼자만의 시간 속에서 삶의 작은 결을 즐깁니다.', '여유, 깊은 사색, 흔들리지 않는 평온', '흘러가다 중요한 순간을 놓칠 수 있어요. 꼭 잡고 싶은 것 하나는 정해 두세요.', '1111'],
 };
 
+// ── 도구 ─────────────────────────────────────────────
 const $ = id => document.getElementById(id);
+const app = $('app');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let S = { screen: 'intro', name: '', age: '', i: 0, ans: [] };
+const rnd = n => Math.floor(Math.random() * n);
+const pick = a => a[rnd(a.length)];
+const clamp = v => Math.max(0, Math.min(100, v));
+const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+const weighted = ws => { let r = Math.random() * ws.reduce((a, b) => a + b, 0); return ws.findIndex(w => (r -= w) < 0); };
+const pct = c => (c[1] / TOTAL * 100);
+const fmtPct = p => p >= 1 ? p.toFixed(1) + '%' : p.toFixed(2) + '%';
+const nameOf = () => S.name.trim() ? esc(S.name.trim()) : '나';
+const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? a : b; };
+
+// 머리카락 같은 연필 선
+function strands(n = 46, w = 1000, h = 400, top = true) {
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const x = Math.random() * w, len = h * (.12 + Math.random() * .38), sway = (Math.random() - .5) * 90;
+    const y0 = top ? -10 : h + 10, y1 = top ? len : h - len;
+    d += `<path d="M${x.toFixed(0)} ${y0} Q${(x + sway).toFixed(0)} ${((y0 + y1) / 2).toFixed(0)} ${(x + sway * 1.6).toFixed(0)} ${y1.toFixed(0)}" stroke-width="${(.4 + Math.random() * .8).toFixed(2)}" opacity="${(.12 + Math.random() * .3).toFixed(2)}"/>`;
+  }
+  return `<svg class="strands" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="var(--hair)" stroke-linecap="round">${d}</g></svg>`;
+}
+
+// ── 상태 ─────────────────────────────────────────────
+let S = { screen: 'intro', name: '' };
+let timer = null;
 const save = () => window.claude?.hot?.snapshot(() => S);
 
-$('stars').innerHTML = Array.from({ length: 60 }, () =>
-  `<circle cx="${Math.random() * 1000}" cy="${Math.random() * 260}" r="${Math.random() * 1.6 + .4}" fill="#fff" opacity="${Math.random() * .7 + .3}"/>`).join('');
-$('stars').style.transition = 'opacity 1.2s';
-
-function paint(look, t, night) {
-  $('s1').style.stopColor = look.sky[0];
-  $('s2').style.stopColor = look.sky[1];
-  $('h1').style.fill = look.hill[0];
-  $('h2').style.fill = look.hill[1];
-  const x = 60 + 880 * t, y = 330 - 330 * Math.sin(Math.PI * t);
-  for (const el of [$('sun'), $('glow')]) { el.setAttribute('cx', x); el.setAttribute('cy', y); }
-  $('sun').style.fill = look.sun;
-  $('sun').setAttribute('r', night ? 22 : 30);
-  $('stars').style.opacity = night ? 1 : 0;
-}
-
-const age = () => parseInt(S.age, 10);
-const isFuture = st => !isNaN(age()) && STAGES[st].from > age();
-
+// ── 화면: 처음 ─────────────────────────────────────────
 function intro() {
-  paint(STAGES[0], .03, false);
-  $('cap').innerHTML = `<div class="age">새벽부터 밤까지, 하루 같은 한평생</div><h1>인생게임</h1>`;
-  $('main').innerHTML = `
-    <p style="margin-top:0">유년기부터 노년까지, 인생의 장면마다 <b>내가 실제로 했던 선택</b>을 골라 보세요.
-    ${Q.length}번의 선택이 끝나면 당신이 어떤 유형의 사람인지 알려드려요.</p>
-    <div class="stages">${STAGES.map(s => `<span style="background:${s.sky[0]}">${s.name}</span>`).join('')}</div>
-    <label class="field">이름 (선택)<input id="nm" maxlength="12" placeholder="예: 민지" value="${esc(S.name)}"></label>
-    <label class="field">지금 나이 (선택)<input id="ag" type="number" inputmode="numeric" min="1" max="120" placeholder="예: 32" value="${esc(S.age)}">
-      <span class="muted">아직 살아보지 않은 시기는 “앞으로의 나”를 상상해서 골라요.</span></label>
-    <div class="row"><span></span><button class="main" id="go">인생 시작하기</button></div>`;
+  stop();
+  app.innerHTML = `
+    <img class="hero" src="assets/key.webp" alt="긴 머리에 하늘색 셔츠와 넥타이를 한 소녀가 커다란 얼굴 그림 앞에 서 있는 일러스트">
+    <section class="band intro-band">${strands(40, 1000, 300, true)}
+      <div class="giant" aria-hidden="true">LIFE</div>
+      <div class="wrap">
+        <h1>오늘 태어나는 ${BIRTHS_PER_DAY.toLocaleString('ko-KR')}명 중 한 명, 그게 나야</h1>
+        <p>어느 나라, 어떤 집에서 태어날지는 아무도 몰라요. 실제 나라별 출생 비율과 기대수명으로 태어날 곳과 수명이 정해지고,
+          인생의 고비마다 내가 고른 선택이 쌓여 <b>내가 어떤 사람인지</b> 알려줘요.</p>
+        <div class="field">
+          <input id="nm" maxlength="12" placeholder="이름 (선택)" value="${esc(S.name)}" aria-label="이름">
+          <button class="btn" id="go">태어나기</button>
+        </div>
+      </div>
+    </section>`;
   $('nm').oninput = e => { S.name = e.target.value; save(); };
-  $('ag').oninput = e => { S.age = e.target.value; save(); };
-  $('go').onclick = () => { S.screen = 'q'; S.i = 0; S.ans = []; save(); question(); window.scrollTo({ top: 0 }); };
+  $('go').onclick = () => { born(); };
 }
 
-function question() {
-  const [st, text, opts] = Q[S.i];
-  const stage = STAGES[st];
-  paint(stage, .05 + .9 * (S.i / (Q.length - 1)), false);
-  const fut = isFuture(st);
-  $('cap').innerHTML = `<div class="age">${stage.ages}${fut ? '<span class="tag">앞으로의 나</span>' : ''}</div><h1>${stage.name}</h1>`;
-  $('main').innerHTML = `
-    <div class="prog">${Q.map((_, k) => `<i class="${k <= S.i ? 'on' : ''}"></i>`).join('')}</div>
-    <h2 class="q">${fut ? '(상상해 보세요) ' : ''}${text}</h2>
-    <div class="opts">${opts.map((o, k) => `<button class="opt" data-k="${k}"><b>${'ABCD'[k]}</b><span>${o[0]}</span></button>`).join('')}</div>
-    <div class="row"><button class="ghost" id="back">${S.i ? '← 이전 선택' : '← 처음으로'}</button><span class="muted">${S.i + 1} / ${Q.length}</span></div>`;
-  document.querySelectorAll('.opt').forEach(b => b.onclick = () => {
-    S.ans[S.i] = +b.dataset.k;
-    if (S.i < Q.length - 1) { S.i++; save(); question(); }
-    else { S.screen = 'result'; save(); result(); }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
-  $('back').onclick = () => {
-    if (S.i) { S.i--; question(); } else { S.screen = 'intro'; intro(); }
-    save();
+// ── 화면: 탄생 ─────────────────────────────────────────
+function born() {
+  const ci = weighted(COUNTRIES.map(c => c[1]));
+  const c = COUNTRIES[ci];
+  const fi = weighted(FAMILY_ODDS[c[3]]);
+  const gender = Math.random() < .512 ? '남자아이' : '여자아이';
+  // 수명: 어린 시절 사망 위험은 기대수명이 낮을수록 높게
+  const childRisk = c[2] < 60 ? .05 : c[2] < 70 ? .025 : c[2] < 76 ? .01 : .003;
+  const deathAge = Math.random() < childRisk ? 1 + rnd(4)
+    : Math.round(Math.max(12, Math.min(106, c[2] + 3 + gauss() * 11)));
+  const base = FAMILY[fi][1];
+  S = { screen: 'birth', name: S.name, ci, fi, gender, deathAge, age: 0, speed: 1, paused: false,
+    st: { h: 70 + rnd(20), j: 60, m: base, r: 55 }, ans: [], log: [], dead: false };
+  save();
+  birthScreen(true);
+}
+
+function birthScreen(animate) {
+  stop();
+  const c = COUNTRIES[S.ci];
+  app.innerHTML = `
+    <section class="band birth">${strands(45, 1000, 320, true)}
+      <div class="giant" aria-hidden="true">HELLO</div>
+      <div class="wrap">
+        <div class="hand">${nameOf()}${josa(nameOf(), '은', '는')} 지금 막 태어났어요</div>
+        <div class="slot" id="slot">${animate ? '' : c[0]}</div>
+        <div class="facts" id="facts" style="${animate ? 'opacity:0' : ''}">
+          <div><span>이 나라에서 태어날 확률</span><b>${fmtPct(pct(c))}</b></div>
+          <div><span>오늘 이 나라에서 함께 태어난 아기</span><b>약 ${Math.round(BIRTHS_PER_DAY * pct(c) / 100).toLocaleString('ko-KR')}명</b></div>
+          <div><span>성별</span><b>${S.gender}</b></div>
+          <div><span>가정 형편</span><b>${FAMILY[S.fi][0]}</b></div>
+          <div><span>이 나라의 기대수명</span><b>${c[2]}세</b></div>
+        </div>
+        <button class="btn blue" id="live" style="${animate ? 'visibility:hidden' : ''}">인생 시작하기</button>
+        <p class="note">나라별 비율과 기대수명은 공개 통계를 반올림한 근사값이에요. 이 게임은 지어낸 이야기이고 예측이 아니에요.</p>
+      </div>
+    </section>`;
+  $('live').onclick = () => { S.screen = 'life'; S.log = [[0, `${c[0]}의 ${FAMILY[S.fi][0]}에서 ${S.gender}로 태어났다`, null, false]]; save(); life(); };
+  if (!animate) return;
+  let n = 0;
+  const roll = () => {
+    $('slot').textContent = COUNTRIES[rnd(COUNTRIES.length)][0];
+    if (++n < 18) setTimeout(roll, 50 + n * 9);
+    else { $('slot').textContent = c[0]; $('facts').style.cssText = 'opacity:1;transition:opacity .6s'; $('live').style.visibility = 'visible'; }
   };
+  roll();
 }
 
-function scores() {
-  const sc = { a: 0, b: 0, c: 0, d: 0 }, mx = { a: 0, b: 0, c: 0, d: 0 };
-  Q.forEach(([, , opts], k) => {
-    for (const ax in sc) mx[ax] += Math.max(...opts.map(o => Math.abs(o[1][ax] || 0)));
-    const eff = opts[S.ans[k]][1];
-    for (const ax in eff) sc[ax] += eff[ax];
+// ── 화면: 인생 ─────────────────────────────────────────
+function lifeTop() {
+  const c = COUNTRIES[S.ci];
+  const bars = [['건강', 'h'], ['행복', 'j'], ['형편', 'm'], ['관계', 'r']].map(([l, k]) =>
+    `<div class="stat"><div class="lb"><span>${l}</span><span>${Math.round(S.st[k])}</span></div><div class="bar"><i style="width:${S.st[k]}%"></i></div></div>`).join('');
+  return `${strands(50, 1000, 400, true)}
+    <div class="giant" aria-hidden="true">${S.age}</div>
+    <div class="wrap">
+      <div class="who">${c[0]}에서 태어난 ${nameOf()}, ${S.age}살</div>
+      <span class="stage">${stageName(S.age)}</span>
+      <div class="stats">${bars}</div>
+    </div>`;
+}
+function feedItem([age, text, delta, isPick]) {
+  const d = delta ? Object.entries(delta).filter(([, v]) => v).map(([k, v]) => `${{ h: '건강', j: '행복', m: '형편', r: '관계' }[k]} ${v > 0 ? '+' : ''}${v}`).join(' · ') : '';
+  return `<li class="${isPick ? 'pick' : ''}"><span class="y">${age}세</span><span class="t">${esc(text)}</span><span class="d">${d}</span></li>`;
+}
+function life() {
+  stop();
+  app.innerHTML = `
+    <section class="band top" id="top">${lifeTop()}</section>
+    <div class="wrap">
+      <div class="ctrl" id="ctrl"></div>
+      <ul class="feed" id="feed">${S.log.slice().reverse().map(feedItem).join('')}</ul>
+    </div>`;
+  renderCtrl();
+  const qi = Q.findIndex((q, i) => q[0] === S.age && !S.ans.some(a => a.q === i));
+  if (qi >= 0) ask(qi); else run();
+}
+function renderCtrl() {
+  $('ctrl').innerHTML = `
+    <button id="pz" aria-label="${S.paused ? '계속' : '일시정지'}">${S.paused ? '▶ 계속' : 'Ⅱ 멈춤'}</button>
+    ${[1, 2, 4].map(v => `<button data-v="${v}" class="${S.speed === v ? 'on' : ''}">${v}배속</button>`).join('')}
+    <span class="muted" style="margin-left:auto">${S.ans.length} / ${Q.length} 선택</span>`;
+  $('pz').onclick = () => { S.paused = !S.paused; save(); renderCtrl(); S.paused ? stop() : run(); };
+  $('ctrl').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { S.speed = +b.dataset.v; save(); renderCtrl(); if (!S.paused) run(); });
+}
+function stop() { clearTimeout(timer); timer = null; }
+function run() {
+  stop();
+  if (S.paused || S.screen !== 'life') return;
+  timer = setTimeout(tick, 1100 / S.speed);
+}
+function addLog(entry) {
+  S.log.push(entry);
+  $('feed').insertAdjacentHTML('afterbegin', feedItem(entry));
+}
+function applyDelta(dl) { for (const k in dl) S.st[k] = clamp(S.st[k] + dl[k]); }
+
+function tick() {
+  S.age++;
+  // 나이 듦
+  if (S.age > 40) S.st.h = clamp(S.st.h - (S.age > 65 ? 2 : 1));
+  // 행복과 관계는 시간이 지나면 조금씩 제자리로
+  S.st.j = clamp(S.st.j + (55 - S.st.j) * .04); S.st.r = clamp(S.st.r + (55 - S.st.r) * .03);
+  // 건강이 수명에 영향
+  if (S.st.h < 25) S.deathAge -= .6; else if (S.st.h > 75) S.deathAge += .15;
+  if (S.age >= S.deathAge || S.age >= 110) return die();
+
+  const qi = Q.findIndex(q => q[0] === S.age);
+  const pool = S.age < 13 ? EV.child : S.age < 20 ? EV.teen : S.age < 40 ? EV.young : S.age < 60 ? EV.mid : EV.old;
+  let text, dl = null;
+  if (S.age === 1) text = '첫걸음을 뗐다';
+  else if (S.age === 7) {
+    if (S.fi === 0 && COUNTRIES[S.ci][3] === 0 && Math.random() < .35) { text = '집안일을 돕느라 학교에 가지 못했다'; dl = { j: -3, m: 2 }; }
+    else { text = '학교에 들어갔다'; dl = { r: 3, j: 2 }; }
+  } else if (Math.random() < .3) text = pick(QUIET);
+  else { const e = pick(pool); text = e[0]; dl = { ...e[1] }; if (dl.m && S.fi === 2 && dl.m < 0) dl.m = Math.round(dl.m / 2); }
+  if (dl) applyDelta(dl);
+  addLog([S.age, text, dl, false]);
+  $('top').innerHTML = lifeTop();
+  save();
+  if (qi >= 0) ask(qi); else run();
+}
+
+function ask(qi) {
+  stop();
+  const [age, text, opts] = Q[qi];
+  $('card').innerHTML = `
+    ${strands(30, 600, 300, true)}
+    <div class="giant" aria-hidden="true">${age}</div>
+    <span class="stage">${age}세 · ${stageName(age)}</span>
+    <h2>${text}</h2>
+    <div class="opts">${opts.map((o, k) => `<button class="opt" data-k="${k}">${o[0]}</button>`).join('')}</div>`;
+  $('sheet').classList.add('show');
+  $('card').querySelectorAll('.opt').forEach(b => b.onclick = () => {
+    const k = +b.dataset.k, eff = opts[k][1];
+    S.ans = S.ans.filter(a => a.q !== qi).concat({ q: qi, k });
+    // 성향이 삶에도 흔적을 남김
+    const dl = { r: (eff.b || 0) * 2, j: 1 - (eff.d || 0), m: (eff.d || 0) * 3 + (eff.a > 0 ? rnd(15) - 6 : 1), h: (eff.d > 0 ? -2 : 1) + (eff.c > 0 ? 1 : 0) };
+    applyDelta(dl);
+    addLog([age, opts[k][0], dl, true]);
+    $('sheet').classList.remove('show');
+    $('top').innerHTML = lifeTop();
+    renderCtrl();
+    save();
+    run();
   });
-  return { sc, mx };
 }
 
+function die() {
+  stop();
+  S.dead = true; S.screen = 'result';
+  addLog([S.age, '눈을 감았다', null, true]);
+  save();
+  setTimeout(result, 1200);
+}
+
+// ── 화면: 결과 ─────────────────────────────────────────
 function result() {
-  const { sc, mx } = scores();
+  stop();
+  $('sheet').classList.remove('show');
+  const c = COUNTRIES[S.ci];
+  const nm = nameOf();
+  const sc = { a: 0, b: 0, c: 0, d: 0 }, mx = { a: 0, b: 0, c: 0, d: 0 };
+  S.ans.forEach(({ q, k }) => {
+    const opts = Q[q][2];
+    for (const ax in sc) mx[ax] += Math.max(...opts.map(o => Math.abs(o[1][ax] || 0)));
+    for (const ax in opts[k][1]) sc[ax] += opts[k][1][ax];
+  });
+  const enough = S.ans.length >= 4;
   const key = ['a', 'b', 'c', 'd'].map(x => sc[x] >= 0 ? 1 : 0).join('');
-  const [name, one, desc, good, care, match] = TYPES[key];
-  const nm = S.name.trim();
-  const who = nm ? esc(nm) + '님' : '당신';
-  paint(NIGHT, .82, true);
-  $('cap').innerHTML = `<div class="age">${who}의 인생 유형은</div><h1 class="type">${name}</h1>`;
+  const T = TYPES[key];
+  const diff = S.age - c[2];
+  const sum = `
+    <div class="sum">
+      <div><span class="muted">태어난 곳</span><b>${c[0]}</b><span class="muted">확률 ${fmtPct(pct(c))}</span></div>
+      <div><span class="muted">살아온 시간</span><b>${S.age}년</b><span class="muted">기대수명보다 ${diff >= 0 ? diff + '년 더' : -diff + '년 덜'}</span></div>
+      <div><span class="muted">마지막 행복</span><b>${Math.round(S.st.j)}</b><span class="muted">관계 ${Math.round(S.st.r)} · 형편 ${Math.round(S.st.m)}</span></div>
+    </div>`;
   const axes = Object.keys(AX).map(x => {
-    const pct = Math.max(2, Math.round(Math.abs(sc[x]) / mx[x] * 50));
-    const pos = sc[x] >= 0;
-    return `<div class="axis"><div class="lb"><span>${pos ? `<b>${AX[x][0]}</b>` : AX[x][0]}</span><span>${!pos ? `<b>${AX[x][1]}</b>` : AX[x][1]}</span></div>
-      <div class="bar"><i style="${pos ? `right:50%;width:${pct}%` : `left:50%;width:${pct}%`}"></i></div></div>`;
+    const w = mx[x] ? Math.max(2, Math.round(Math.abs(sc[x]) / mx[x] * 50)) : 2, pos = sc[x] >= 0;
+    return `<div class="axis"><div class="lb"><span>${pos ? `<b>${AX[x][0]}</b>` : AX[x][0]}</span><span>${pos ? AX[x][1] : `<b>${AX[x][1]}</b>`}</span></div>
+      <div class="axbar"><i style="${pos ? `right:50%;width:${w}%` : `left:50%;width:${w}%`}"></i></div></div>`;
   }).join('');
-  const life = STAGES.map((stage, st) => {
-    const picks = Q.map((q, k) => [q, k]).filter(([q]) => q[0] === st).map(([q, k]) => q[2][S.ans[k]][0]);
-    return `<li style="--c:${stage.sky[0]}"><div class="st">${stage.name} · ${stage.ages}${isFuture(st) ? '<span class="fut">앞으로</span>' : ''}</div>${picks.join(' · ')}</li>`;
-  }).join('');
-  $('main').innerHTML = `
-    <p class="one"><b>${one}</b></p>
-    <p>${desc}</p>
-    <div class="axes">${axes}</div>
-    <div class="cols">
-      <div class="box"><h3>빛나는 점</h3><p>${good}</p></div>
-      <div class="box"><h3>조심할 점</h3><p>${care}</p></div>
-      <div class="box"><h3>잘 맞는 유형</h3><p>${TYPES[match][0]}<br><span class="muted">${TYPES[match][1]}</span></p></div>
-    </div>
-    <h2 style="font-size:24px;margin-top:28px">${who}이 걸어온 인생</h2>
-    <ul class="life">${life}</ul>
-    <div class="row"><button class="ghost" id="again">↺ 다시 살아보기</button><button class="main" id="copy">결과 복사하기</button></div>`;
-  $('again').onclick = () => { S = { screen: 'intro', name: S.name, age: S.age, i: 0, ans: [] }; save(); intro(); window.scrollTo({ top: 0 }); };
-  $('copy').onclick = async () => {
-    const txt = `[인생게임] ${nm || '나'}의 인생 유형: ${name}\n${one}\n${desc}`;
+  const picks = S.log.filter(l => l[3]).map(l => `<li><span>${l[0]}세</span>${esc(l[1])}</li>`).join('');
+  app.innerHTML = `
+    <section class="band res">${strands(45, 1000, 320, true)}
+      <div class="wrap">
+        <div class="who">${c[0]}에서 ${S.age}년을 살다 간 ${nm}의 인생 유형은</div>
+        <h1 class="giant">${enough ? T[0] : '짧은 꿈'}</h1>
+        <div class="sign">${enough ? '이게 나야' : '다음 생에서 다시 만나'}</div>
+      </div>
+    </section>
+    <div class="wrap">
+      ${sum}
+      ${enough ? `
+        <p style="font-size:19px;margin:0"><b>${T[1]}</b></p>
+        <p>${T[2]}</p>
+        <div class="axes">${axes}</div>
+        <div class="cols">
+          <div class="box"><h3>빛나는 점</h3><p>${T[3]}</p></div>
+          <div class="box"><h3>조심할 점</h3><p>${T[4]}</p></div>
+          <div class="box"><h3>잘 맞는 유형</h3><p>${TYPES[T[5]][0]}<br><span class="muted">${TYPES[T[5]][1]}</span></p></div>
+        </div>` : `<p>너무 이른 나이에 생을 마쳐 어떤 사람인지 알 수 없었어요. 세상에는 이런 삶도 있어요. 다시 태어나 볼까요?</p>`}
+      <h2 class="hand" style="font-size:34px;margin-top:26px">내가 고른 순간들</h2>
+      <ul class="tl">${picks}</ul>
+      <div class="row"><button class="ghost" id="again">↺ 다시 태어나기</button>${enough ? '<button class="btn" id="copy">결과 복사하기</button>' : ''}</div>
+    </div>`;
+  window.scrollTo({ top: 0 });
+  $('again').onclick = () => { S = { screen: 'intro', name: S.name }; save(); intro(); window.scrollTo({ top: 0 }); };
+  if (enough) $('copy').onclick = async () => {
+    const txt = `[인생게임] ${c[0]}에서 태어나 ${S.age}년을 산 ${S.name.trim() || '나'}의 인생 유형: ${T[0]}\n${T[1]}\n${T[2]}`;
     try { await navigator.clipboard.writeText(txt); $('copy').textContent = '복사됨!'; }
     catch { $('copy').textContent = '복사할 수 없어요'; }
     setTimeout(() => { $('copy').textContent = '결과 복사하기'; }, 1600);
@@ -339,7 +512,10 @@ function result() {
 
 function start(d) {
   if (d && d.screen) S = d;
-  if (S.screen === 'q') question(); else if (S.screen === 'result') result(); else intro();
+  if (S.screen === 'birth') birthScreen(false);
+  else if (S.screen === 'life') { S.paused = true; life(); }
+  else if (S.screen === 'result') result();
+  else intro();
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 }
