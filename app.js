@@ -99,9 +99,9 @@
   }
 
   // ---------- 로그인 확인 ----------
-  function requireLogin(what) {
+  function requireLogin(what, nextHash) {
     if (me) return true;
-    const next = encodeURIComponent(location.hash || "#/");
+    const next = encodeURIComponent(nextHash || location.hash || "#/");
     openDialog(`
       <h2>로그인이 필요합니다</h2>
       <p class="muted">${what}하려면 HOM 회원이어야 합니다. 신청 내역과 결제 내역은 마이페이지에서 확인할 수 있습니다.</p>
@@ -143,6 +143,7 @@
       </form>`, async (data) => {
         if (!toss) {
           await API.mockPay(order.id);
+          if (order.kind === "meetup") return () => meetupDone(order);
           return () => { toast(`${order.orderName} 결제를 완료했습니다.`); location.hash = "#/mypage"; };
         }
         await loadScript("https://js.tosspayments.com/v2/standard");
@@ -369,43 +370,140 @@
   });
 
   // ---------- 페이지: 모임 ----------
-  function meetup() {
-    const going = store.get("rsvp", []);
+  // seats: 모임별 신청 인원, mine: 내가 신청한(취소 안 한) 모임 주문
+  const meetupState = { seats: null, mine: {} };
+  const meetupById = (id) => D.meetups.find((m) => m.id === id);
+  const priceText = (m) => (m.price ? won(m.price) : "무료");
+  const whenText = (m) => `${new Date(m.date + "T00:00:00").getFullYear()}년 ${fmtDate(m.date)} ${m.time}~${m.end}`;
+  const seatOf = (m) => (meetupState.seats && meetupState.seats[m.id]) || { taken: m.taken, seats: m.seats };
+
+  async function refreshMeetups() {
+    try {
+      const [seats, orders] = await Promise.all([API.meetupSeats(), me ? API.orders() : []]);
+      meetupState.seats = seats;
+      meetupState.mine = Object.fromEntries(orders.filter((o) => o.kind === "meetup" && o.status !== "canceled").map((o) => [o.itemId, o]));
+    } catch { /* 목록은 기본값으로 보여줌 */ }
+    const box = $("#meetup-list");
+    if (box) box.innerHTML = meetupItems();
+  }
+
+  function meetupItems() {
+    return D.meetups.map((m) => {
+      const { taken, seats } = seatOf(m);
+      const mine = meetupState.mine[m.id];
+      const full = taken >= seats && !mine;
+      const btn = mine
+        ? (mine.status === "paid"
+          ? `<button class="btn btn-small btn-line" data-meetup="${m.id}">신청 완료</button>`
+          : `<button class="btn btn-small btn-ink" data-meetup="${m.id}">결제 대기</button>`)
+        : `<button class="btn btn-small btn-ink" data-meetup="${m.id}">${full ? "마감 / 내용 보기" : "참여하기"}</button>`;
+      return `
+        <li class="meetup">
+          <time datetime="${m.date}"><b>${fmtDate(m.date).split(" (")[0]}</b><span>${fmtDate(m.date).split(" ")[2]} ${m.time}~${m.end}</span></time>
+          <div>
+            <h2>${esc(m.title)}</h2>
+            <p class="muted">${esc(m.place)} / ${m.type} / <b class="price">${priceText(m)}</b></p>
+            <div class="seats" aria-label="정원 ${seats}명 중 ${taken}명 신청"><span style="width:${Math.min(100, (taken / seats) * 100)}%"></span></div>
+            <small class="muted">${taken} / ${seats}명${full ? " / 마감" : ""}</small>
+          </div>
+          ${btn}
+        </li>`;
+    }).join("");
+  }
+
+  function meetup(params) {
+    const open = params.get("open");
+    if (open && meetupById(open)) setTimeout(() => { history.replaceState(null, "", "#/meetup"); meetupDialog(open); });
+    refreshMeetups();
     return `
     <section class="page-head">
       <h1 class="h1">모임</h1>
-      <p class="lead">AI를 잘 쓰는 사람들이 만나 서로의 자동화를 보여주는 자리입니다. 휴먼, 수강생, 의뢰자 모두 참여할 수 있습니다.</p>
+      <p class="lead">AI를 잘 쓰는 사람들이 만나 서로의 자동화를 보여주는 자리입니다. 휴먼, 수강생, 의뢰자 모두 참여할 수 있습니다. 참여하기를 누르면 일정, 장소, 비용, 내용을 확인한 뒤 신청합니다.</p>
     </section>
-    <ul class="meetups">
-      ${D.meetups.map((m) => {
-        const joined = going.includes(m.id);
-        const taken = m.taken + (joined ? 1 : 0);
-        const full = taken >= m.seats && !joined;
-        return `
-        <li class="meetup">
-          <time datetime="${m.date}"><b>${fmtDate(m.date).split(" (")[0]}</b><span>${fmtDate(m.date).split(" ")[2]} ${m.time}</span></time>
-          <div>
-            <h2>${m.title}</h2>
-            <p class="muted">${m.place} / ${m.type}</p>
-            <div class="seats" aria-label="정원 ${m.seats}명 중 ${taken}명 참여"><span style="width:${Math.min(100, (taken / m.seats) * 100)}%"></span></div>
-            <small class="muted">${taken} / ${m.seats}명${full ? " / 마감" : ""}</small>
-          </div>
-          <button class="btn btn-small ${joined ? "btn-line" : "btn-ink"}" data-rsvp="${m.id}" ${full ? "disabled" : ""}>${joined ? "참여 취소" : full ? "마감" : "참여하기"}</button>
-        </li>`;
-      }).join("")}
-    </ul>`;
+    <ul class="meetups" id="meetup-list">${meetupItems()}</ul>`;
+  }
+
+  function meetupInfo(m) {
+    const { taken, seats } = seatOf(m);
+    return `
+      <dl class="receipt">
+        <div><dt>일정</dt><dd>${whenText(m)}</dd></div>
+        <div><dt>장소</dt><dd>${esc(m.place)}<br><small class="muted">${esc(m.address)}</small></dd></div>
+        <div><dt>비용</dt><dd><b>${priceText(m)}</b>${m.includes ? `<br><small class="muted">포함: ${esc(m.includes)}</small>` : ""}</dd></div>
+        <div><dt>정원</dt><dd>${seats}명 중 ${taken}명 신청${taken >= seats ? " / 마감" : ` / ${seats - taken}자리 남음`}</dd></div>
+      </dl>`;
+  }
+
+  function meetupDialog(id) {
+    const m = meetupById(id);
+    const mine = meetupState.mine[id];
+    const { taken, seats } = seatOf(m);
+    const full = taken >= seats && !mine;
+    let action;
+    if (mine && mine.status === "paid") {
+      action = `<p class="notice">신청 완료된 모임입니다. 주문번호 ${esc(mine.id)}</p>
+        <div class="actions"><a class="btn btn-line" href="#/mypage">마이페이지에서 보기</a></div>`;
+    } else if (mine) {
+      action = `<p class="notice">결제 대기 중인 신청이 있습니다. 결제를 마치면 신청이 완료됩니다.</p>
+        <div class="actions"><button class="btn btn-ink" data-pay-meetup="${id}">${won(mine.amount)} 결제하기</button></div>`;
+    } else if (full) {
+      action = `<p class="notice">정원이 마감되었습니다. 다음 모임을 기다려 주세요.</p>`;
+    } else if (!me) {
+      action = `<div class="actions"><button class="btn btn-ink" data-login-meetup="${id}">로그인하고 신청하기</button></div>`;
+    } else {
+      action = `
+      <form class="form">
+        <label>질문이나 바라는 점 (선택)<textarea name="goal" id="meetup-note" rows="2" maxlength="500" placeholder="예: CS 자동화 사례를 많이 듣고 싶어요"></textarea></label>
+        <label class="check"><input type="checkbox" name="agree" required> 위 일정, 장소, 비용, 내용을 확인했습니다</label>
+        <button class="btn btn-ink">${m.price ? `${won(m.price)} 결제하고 신청하기` : "신청하기"}</button>
+      </form>`;
+    }
+    openDialog(`
+      <p class="dialog-kicker">${m.type} 모임</p>
+      <h2>${esc(m.title)}</h2>
+      ${meetupInfo(m)}
+      <section class="meetup-body">
+        <h3>주제</h3>
+        <p>${esc(m.topic)}</p>
+        <p class="muted small">이런 분께 맞습니다: ${esc(m.who)}</p>
+        <h3>커리큘럼</h3>
+        <ol class="timeline">${m.curriculum.map((c) => `
+          <li><time>${c.time}</time><div><b>${esc(c.title)}</b>${c.desc ? `<span>${esc(c.desc)}</span>` : ""}</div></li>`).join("")}
+          <li><time>${m.end}</time><div><b>종료</b></div></li>
+        </ol>
+      </section>
+      ${action}`, async (data) => {
+        const order = await API.createOrder({ kind: "meetup", itemId: id, goal: data.goal, contact: me.email });
+        return order.status === "paid" ? () => meetupDone(order) : () => checkout(order);
+      });
+    const pay = $("[data-pay-meetup]", dialog);
+    if (pay) pay.onclick = () => { dialog.close(); checkout(mine); };
+    const login = $("[data-login-meetup]", dialog);
+    if (login) login.onclick = () => { dialog.close(); requireLogin("모임을 신청", `#/meetup?open=${id}`); };
+    $$(".actions a", dialog).forEach((a) => a.addEventListener("click", () => dialog.close()));
+  }
+
+  function meetupDone(order) {
+    const m = meetupById(order.itemId);
+    openDialog(`
+      <p class="dialog-kicker">신청 완료</p>
+      <h2>${esc(m.title)}</h2>
+      <p class="muted">신청이 완료되었습니다. 모임 하루 전에 ${esc(me.email)}로 안내 메일을 보내드립니다.${m.type === "온라인" ? " 접속 링크도 그 메일에 들어 있습니다." : ""}</p>
+      <dl class="receipt">
+        <div><dt>일정</dt><dd>${whenText(m)}</dd></div>
+        <div><dt>장소</dt><dd>${esc(m.place)}<br><small class="muted">${esc(m.address)}</small></dd></div>
+        <div><dt>비용</dt><dd>${order.amount ? `${won(order.amount)} 결제 완료` : "무료"}</dd></div>
+        <div><dt>신청번호</dt><dd>${esc(order.id)}</dd></div>
+      </dl>
+      <div class="actions"><a class="btn btn-ink" href="#/mypage">마이페이지에서 보기</a><button class="btn btn-line" type="button" data-close>닫기</button></div>`);
+    $("[data-close]", dialog).onclick = () => dialog.close();
+    $$(".actions a", dialog).forEach((a) => a.addEventListener("click", () => dialog.close()));
+    refreshMeetups();
   }
 
   document.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-rsvp]");
-    if (!b) return;
-    const id = b.dataset.rsvp;
-    let going = store.get("rsvp", []);
-    const m = D.meetups.find((x) => x.id === id);
-    if (going.includes(id)) { going = going.filter((x) => x !== id); toast(`${m.title} 참여를 취소했습니다.`); }
-    else { going.push(id); toast(`${m.title}에 참여합니다.`); }
-    store.set("rsvp", going);
-    render();
+    const b = e.target.closest("[data-meetup]");
+    if (b) meetupDialog(b.dataset.meetup);
   });
 
   // ---------- 페이지: 고용 ----------
@@ -685,6 +783,8 @@
 
   // ---------- 페이지: 마이페이지 ----------
   const STATUS = { pending: "결제 대기", paid: "결제 완료", canceled: "취소" };
+  const KIND = { rental: "렌탈", course: "교육", meetup: "모임" };
+  const statusText = (o) => (o.status === "paid" && o.amount === 0 ? "신청 완료" : STATUS[o.status] || esc(o.status));
   function mypage() {
     if (!me) return `
       <section class="page-head"><h1 class="h1">마이페이지</h1><p class="lead">로그인하면 신청 내역과 결제 내역을 볼 수 있습니다.</p>
@@ -713,12 +813,13 @@
         <li class="order">
           <div>
             <b>${esc(o.orderName)}</b>
-            <small class="muted">${o.kind === "rental" ? "렌탈" : "교육"} / 주문번호 ${esc(o.id)} / ${esc((o.paidAt || o.createdAt || "").slice(0, 16))}${o.method ? " / " + esc(o.method) : ""}</small>
+            <small class="muted">${KIND[o.kind] || ""} / 주문번호 ${esc(o.id)} / ${esc((o.paidAt || o.createdAt || "").slice(0, 16))}${o.method && o.amount ? " / " + esc(o.method) : ""}</small>
             ${o.status === "pending" && o.failReason ? `<small class="fail">최근 결제 시도: ${esc(o.failReason)}</small>` : ""}
           </div>
-          <span class="num">${won(o.amount)}</span>
-          <span class="status status-${esc(o.status)}">${STATUS[o.status] || esc(o.status)}</span>
-          <span class="order-actions">${o.status === "pending" ? `<button class="btn btn-ink btn-small" data-pay="${esc(o.id)}">결제하기</button><button class="btn btn-line btn-small" data-cancel="${esc(o.id)}">취소</button>` : ""}</span>
+          <span class="num">${o.amount ? won(o.amount) : "무료"}</span>
+          <span class="status status-${esc(o.status)}">${statusText(o)}</span>
+          <span class="order-actions">${o.status === "pending" ? `<button class="btn btn-ink btn-small" data-pay="${esc(o.id)}">결제하기</button><button class="btn btn-line btn-small" data-cancel="${esc(o.id)}">취소</button>`
+            : o.status === "paid" && o.amount === 0 ? `<button class="btn btn-line btn-small" data-cancel="${esc(o.id)}">신청 취소</button>` : ""}</span>
         </li>`).join("")}</ul>`;
     box._orders = list;
   }

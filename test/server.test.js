@@ -167,3 +167,42 @@ test("토스 모드: 금액 검증 후 승인 API를 호출한다", async () => 
   assert.equal(pending.status, "pending");
   assert.equal(pending.failReason, "사용자가 결제를 취소했습니다");
 });
+
+test("모임 신청: 무료는 바로 완료, 중복·정원 초과는 거부", async () => {
+  const seats = async () => (await client(MOCK)("GET", "/api/meetups")).json.seats;
+  const before = await seats();
+  const c = client(MOCK);
+  await c("POST", "/api/signup", signupBody("m1@hom.kr"));
+
+  // 무료 모임(m2): 결제 없이 신청 완료
+  const free = (await c("POST", "/api/orders", { kind: "meetup", itemId: "m2", goal: "질문 있어요" })).json.order;
+  assert.equal(free.amount, 0);
+  assert.equal(free.status, "paid");
+  assert.equal(free.method, "무료");
+  assert.equal((await seats()).m2.taken, before.m2.taken + 1);
+  assert.equal((await c("POST", "/api/orders", { kind: "meetup", itemId: "m2" })).status, 409);
+  // 무료 신청은 취소할 수 있고, 취소하면 자리가 돌아옴
+  assert.equal((await c("POST", `/api/orders/${free.id}/cancel`, {})).json.order.status, "canceled");
+  assert.equal((await seats()).m2.taken, before.m2.taken);
+
+  // 유료 모임(m1): 결제 대기 → 결제 후 완료, 결제 완료된 유료 신청은 취소 불가
+  const paid = (await c("POST", "/api/orders", { kind: "meetup", itemId: "m1" })).json.order;
+  assert.equal(paid.amount, 20000);
+  assert.equal(paid.status, "pending");
+  assert.match((await c("POST", "/api/orders", { kind: "meetup", itemId: "m1" })).json.error, /결제 대기/);
+  await c("POST", `/api/orders/${paid.id}/mock-pay`, {});
+  assert.equal((await c("POST", `/api/orders/${paid.id}/cancel`, {})).status, 409);
+
+  // 정원(m4: 40명 중 38명)
+  const left = before.m4.seats - before.m4.taken;
+  for (let i = 0; i < left; i++) {
+    const u = client(MOCK);
+    await u("POST", "/api/signup", signupBody(`full${i}@hom.kr`));
+    assert.equal((await u("POST", "/api/orders", { kind: "meetup", itemId: "m4" })).status, 200);
+  }
+  const late = client(MOCK);
+  await late("POST", "/api/signup", signupBody("late@hom.kr"));
+  const r = await late("POST", "/api/orders", { kind: "meetup", itemId: "m4" });
+  assert.equal(r.status, 409);
+  assert.match(r.json.error, /마감/);
+});

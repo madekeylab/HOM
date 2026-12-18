@@ -25,6 +25,7 @@ window.HOM_API = (() => {
     createOrder: (data) => call("POST", "/api/orders", data).then((d) => d.order),
     cancelOrder: (id) => call("POST", `/api/orders/${encodeURIComponent(id)}/cancel`, {}).then((d) => d.order),
     mockPay: (id) => call("POST", `/api/orders/${encodeURIComponent(id)}/mock-pay`, {}).then((d) => d.order),
+    meetupSeats: () => call("GET", "/api/meetups").then((d) => d.seats),
   };
 
   // ---------- 체험 모드 (localStorage) ----------
@@ -72,24 +73,37 @@ window.HOM_API = (() => {
     },
     async createOrder(d) {
       const u = meDemo() || fail("로그인이 필요합니다.");
-      const quote = d.kind === "rental" ? D.rentalQuote(d.itemId, d.plan, Number(d.qty)) : D.courseQuote(d.itemId);
+      const quote = d.kind === "rental" ? D.rentalQuote(d.itemId, d.plan, Number(d.qty))
+        : d.kind === "meetup" ? D.meetupQuote(d.itemId) : D.courseQuote(d.itemId);
       if (!quote) fail("주문 내용이 올바르지 않습니다.");
+      if (d.kind === "meetup") {
+        const mine = ls.get("orders", []).find((o) => o.email === u.email && o.kind === "meetup" && o.itemId === d.itemId && o.status !== "canceled");
+        if (mine) fail(mine.status === "paid" ? "이미 신청한 모임입니다." : "결제 대기 중인 신청이 있습니다. 마이페이지에서 결제를 마쳐 주세요.");
+        const s = (await demo.meetupSeats())[d.itemId];
+        if (s.taken >= s.seats) fail("정원이 마감된 모임입니다.");
+      }
+      const free = quote.amount === 0;
       const order = {
         id: "HOM-" + Date.now().toString(36) + "-" + rand(6), email: u.email, kind: d.kind, itemId: String(d.itemId),
-        ...quote, status: "pending", method: null, failReason: null, paidAt: null, createdAt: now(),
+        ...quote, status: free ? "paid" : "pending", method: free ? "무료" : null, failReason: null, paidAt: free ? now() : null, createdAt: now(),
         detail: { plan: d.plan, qty: d.qty && Number(d.qty), clientType: d.clientType, goal: d.goal, contact: d.contact, job: d.job, rental: d.rental },
       };
       ls.set("orders", [...ls.get("orders", []), order]);
       return order;
     },
-    async cancelOrder(id) { return update(id, { status: "canceled" }); },
+    async cancelOrder(id) { return update(id, { status: "canceled" }, true); },
     async mockPay(id) { return update(id, { status: "paid", method: "테스트 결제", paidAt: now(), failReason: null }); },
+    async meetupSeats() {
+      const active = ls.get("orders", []).filter((o) => o.kind === "meetup" && o.status !== "canceled");
+      return Object.fromEntries(D.meetups.map((m) => [m.id, { seats: m.seats, taken: m.taken + active.filter((o) => o.itemId === m.id).length }]));
+    },
   };
-  function update(id, patch) {
+  function update(id, patch, isCancel) {
     const u = meDemo() || fail("로그인이 필요합니다.");
     const list = ls.get("orders", []);
     const o = list.find((x) => x.id === id && x.email === u.email) || fail("주문을 찾을 수 없습니다.");
-    if (o.status !== "pending") fail("결제 대기 중인 주문만 처리할 수 있습니다.");
+    const freeCancel = isCancel && o.status === "paid" && o.amount === 0;
+    if (o.status !== "pending" && !freeCancel) fail("결제 대기 중인 주문만 처리할 수 있습니다.");
     Object.assign(o, patch);
     ls.set("orders", list);
     return o;

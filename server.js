@@ -131,7 +131,15 @@ const orderView = (o) => ({
 function quoteFor(body) {
   if (body.kind === "rental") return D.rentalQuote(String(body.itemId), String(body.plan), Number(body.qty));
   if (body.kind === "course") return D.courseQuote(Number(body.itemId));
+  if (body.kind === "meetup") return D.meetupQuote(String(body.itemId));
   return null;
+}
+
+// 모임별 신청 인원 = 사이트 밖 신청(taken) + 결제 대기·완료 주문
+function meetupSeats() {
+  const rows = q("SELECT item_id, COUNT(*) AS n FROM orders WHERE kind = 'meetup' AND status IN ('pending', 'paid') GROUP BY item_id").all();
+  const counted = Object.fromEntries(rows.map((r) => [r.item_id, r.n]));
+  return Object.fromEntries(D.meetups.map((m) => [m.id, { taken: m.taken + (counted[m.id] || 0), seats: m.seats }]));
 }
 
 async function tossConfirm({ paymentKey, orderId, amount }) {
@@ -187,6 +195,8 @@ const routes = {
 
   "GET /api/me": (req) => ({ user: publicUser(currentUser(req)) }),
 
+  "GET /api/meetups": () => ({ seats: meetupSeats() }),
+
   "POST /api/signup": (req, res, body) => {
     const name = str(body.name, 40), email = str(body.email, 120).toLowerCase(), password = typeof body.password === "string" ? body.password : "";
     const userType = USER_TYPES.includes(body.userType) ? body.userType : null;
@@ -231,6 +241,12 @@ const routes = {
     if (!u) return fail(res, 401, "로그인이 필요합니다.");
     const quote = quoteFor(body);
     if (!quote) return fail(res, 400, "주문 내용이 올바르지 않습니다.");
+    if (body.kind === "meetup") {
+      const mine = q("SELECT status FROM orders WHERE user_id = ? AND kind = 'meetup' AND item_id = ? AND status IN ('pending', 'paid')").get(u.id, String(body.itemId));
+      if (mine) return fail(res, 409, mine.status === "paid" ? "이미 신청한 모임입니다." : "결제 대기 중인 신청이 있습니다. 마이페이지에서 결제를 마쳐 주세요.");
+      const s = meetupSeats()[String(body.itemId)];
+      if (s.taken >= s.seats) return fail(res, 409, "정원이 마감된 모임입니다.");
+    }
     const detail = {
       plan: body.kind === "rental" ? String(body.plan) : undefined,
       qty: body.kind === "rental" ? Number(body.qty) : undefined,
@@ -243,6 +259,8 @@ const routes = {
     const id = newOrderId();
     q("INSERT INTO orders (id, user_id, kind, item_id, order_name, amount, detail) VALUES (?, ?, ?, ?, ?, ?, ?)")
       .run(id, u.id, body.kind, String(body.itemId), quote.orderName, quote.amount, JSON.stringify(detail));
+    // 무료 모임은 결제 없이 바로 신청 완료
+    if (quote.amount === 0) q("UPDATE orders SET status = 'paid', method = '무료', paid_at = datetime('now') WHERE id = ?").run(id);
     return { order: orderView(q("SELECT * FROM orders WHERE id = ?").get(id)) };
   },
 };
@@ -253,7 +271,9 @@ async function orderAction(req, res, id, action) {
   if (!u) return fail(res, 401, "로그인이 필요합니다.");
   const o = q("SELECT * FROM orders WHERE id = ? AND user_id = ?").get(id, u.id);
   if (!o) return fail(res, 404, "주문을 찾을 수 없습니다.");
-  if (o.status !== "pending") return fail(res, 409, "결제 대기 중인 주문만 처리할 수 있습니다.");
+  // 무료 신청은 완료 후에도 취소 가능. 유료 결제 취소(환불)는 아직 지원하지 않음
+  const freeCancel = action === "cancel" && o.status === "paid" && o.amount === 0;
+  if (o.status !== "pending" && !freeCancel) return fail(res, 409, "결제 대기 중인 주문만 처리할 수 있습니다.");
   if (action === "cancel") {
     q("UPDATE orders SET status = 'canceled' WHERE id = ?").run(id);
   } else if (action === "mock-pay") {

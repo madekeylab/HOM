@@ -71,12 +71,64 @@ window.HOM_DATA = {
       topics: ["현업 진단과 ROI 계산", "보안·거버넌스", "사내 교육 운영"], next: "2027-02-16" },
   ],
 
+  // price: 0이면 무료(결제 없이 바로 신청 완료). taken: 사이트 밖에서 이미 받은 신청 수
   meetups: [
-    { id: "m1", title: "자동화 쇼앤텔: 내가 없앤 반복 업무", date: "2026-12-27", time: "19:30", place: "성수 HOM 라운지", seats: 30, taken: 24, type: "오프라인" },
-    { id: "m2", title: "크리에이터 AI 툴 실습의 밤", date: "2027-01-08", time: "20:00", place: "온라인 (Zoom)", seats: 100, taken: 61, type: "온라인" },
-    { id: "m3", title: "사장님 모임: AI로 CS 줄이기", date: "2027-01-15", time: "14:00", place: "강남 HOM 라운지", seats: 20, taken: 9, type: "오프라인" },
-    { id: "m4", title: "S티어 휴먼과의 대화", date: "2027-01-22", time: "19:00", place: "성수 HOM 라운지", seats: 40, taken: 38, type: "오프라인" },
-    { id: "m5", title: "에이전트 빌더 해커톤", date: "2027-02-06", time: "10:00", place: "판교 스타트업캠퍼스", seats: 60, taken: 17, type: "오프라인" },
+    { id: "m1", title: "자동화 쇼앤텔: 내가 없앤 반복 업무", date: "2026-12-27", time: "19:30", end: "21:30", type: "오프라인",
+      place: "성수 HOM 라운지", address: "서울 성동구 성수이로 00, 3층", seats: 30, taken: 24,
+      price: 20000, includes: "음료, 발표 자료",
+      who: "업무 자동화를 하나라도 만들어 본 사람, 만들어 보고 싶은 사람",
+      topic: "HOM 휴먼 다섯 명이 실제로 없앤 반복 업무를 화면을 띄워 보여줍니다. 어떤 툴로, 얼마나 걸려서, 몇 시간을 아꼈는지까지 숫자로 공개합니다.",
+      curriculum: [
+        { time: "19:30", title: "체크인과 네트워킹", desc: "이름표를 받고 옆자리 사람과 각자 없애고 싶은 업무를 나눕니다." },
+        { time: "19:50", title: "쇼앤텔 다섯 편", desc: "발표자마다 7분 시연과 3분 질문. 보고서, CS, 정산, 콘텐츠, 채용 자동화." },
+        { time: "20:50", title: "내 업무 진단 테이블", desc: "테이블별로 휴먼 한 명이 참가자의 반복 업무를 듣고 자동화 방법을 제안합니다." },
+        { time: "21:20", title: "마무리", desc: "발표 자료와 사용한 템플릿 링크를 공유합니다." },
+      ] },
+    { id: "m2", title: "크리에이터 AI 툴 실습의 밤", date: "2027-01-08", time: "20:00", end: "22:00", type: "온라인",
+      place: "Zoom", address: "신청 완료 후 접속 링크를 이메일로 보내드립니다", seats: 100, taken: 61,
+      price: 0, includes: "실습 템플릿",
+      who: "유튜브, 인스타그램, 틱톡을 운영하는 크리에이터와 매니저",
+      topic: "기획부터 편집, 업로드까지 숏폼 한 편을 AI 툴로 끝까지 만들어 봅니다. 노트북을 켜고 따라 하는 실습 모임입니다.",
+      curriculum: [
+        { time: "20:00", title: "오늘 만들 영상 정하기", desc: "각자 채널 주제로 숏폼 기획안을 ChatGPT로 3개 뽑고 하나를 고릅니다." },
+        { time: "20:20", title: "대본과 음성", desc: "Claude로 대본을 다듬고 ElevenLabs로 내레이션을 만듭니다." },
+        { time: "20:55", title: "편집과 자막", desc: "CapCut 자동 자막과 템플릿으로 30초 영상을 완성합니다." },
+        { time: "21:35", title: "업로드 자동화 맛보기", desc: "Make로 예약 업로드와 댓글 알림을 연결하는 방법을 보여드립니다." },
+      ] },
+    { id: "m3", title: "사장님 모임: AI로 CS 줄이기", date: "2027-01-15", time: "14:00", end: "17:00", type: "오프라인",
+      place: "강남 HOM 라운지", address: "서울 강남구 테헤란로 00, 5층", seats: 20, taken: 9,
+      price: 30000, includes: "음료, 자동응답 문구 템플릿",
+      who: "쇼핑몰, 병원, 학원, 매장을 운영하며 고객 문의에 시간을 쓰는 사장님",
+      topic: "자주 오는 문의를 정리하고, 카카오 채널과 쇼핑몰에 자동응답을 직접 세팅해 갑니다. 모임이 끝나면 내 가게용 자동응답이 하나 완성되어 있습니다.",
+      curriculum: [
+        { time: "14:00", title: "문의 유형 정리", desc: "최근 한 달 문의를 붙여 넣고 AI로 유형별 빈도를 뽑습니다." },
+        { time: "14:40", title: "답변 문구 만들기", desc: "가게 말투에 맞춘 답변 문구를 유형별로 만듭니다." },
+        { time: "15:30", title: "자동응답 세팅 실습", desc: "카카오 채널 챗봇과 Zapier 연동을 휴먼과 1:2로 세팅합니다." },
+        { time: "16:30", title: "질문과 사례 공유", desc: "먼저 적용한 사장님의 전후 숫자를 함께 봅니다." },
+      ] },
+    { id: "m4", title: "S티어 휴먼과의 대화", date: "2027-01-22", time: "19:00", end: "21:00", type: "오프라인",
+      place: "성수 HOM 라운지", address: "서울 성동구 성수이로 00, 3층", seats: 40, taken: 38,
+      price: 50000, includes: "음료와 간단한 식사",
+      who: "AI 휴먼으로 활동하고 있거나 시작하려는 사람",
+      topic: "랭킹 상위 휴먼 세 명이 단가를 올린 과정, 기업 상주 렌탈에서 실제로 하는 일, 실패한 프로젝트까지 솔직하게 이야기합니다.",
+      curriculum: [
+        { time: "19:00", title: "식사와 네트워킹", desc: "테이블마다 휴먼 한 명이 함께 앉습니다." },
+        { time: "19:40", title: "패널 토크", desc: "C티어에서 S티어까지, 포트폴리오와 리뷰를 쌓은 방법." },
+        { time: "20:30", title: "공개 질문", desc: "단가 협상, 보안 계약, 번아웃까지 무엇이든 묻습니다." },
+      ] },
+    { id: "m5", title: "에이전트 빌더 해커톤", date: "2027-02-06", time: "10:00", end: "19:00", type: "오프라인",
+      place: "판교 스타트업캠퍼스", address: "경기 성남시 분당구 판교로 00, 2층 이벤트홀", seats: 60, taken: 17,
+      price: 40000, includes: "점심, 간식, API 크레딧",
+      who: "HOM 교육 Lv.2 이상 수료자 또는 노코드·코드로 자동화를 만들어 본 사람",
+      topic: "3인 1팀으로 실제 기업이 낸 과제를 AI 에이전트로 하루 안에 풀어 봅니다. 우승 팀은 과제를 낸 기업과 렌탈 계약 기회를 얻습니다.",
+      curriculum: [
+        { time: "10:00", title: "과제 발표와 팀 구성", desc: "참여 기업 3곳이 과제를 발표하고 팀을 꾸립니다." },
+        { time: "10:40", title: "빌드 1부", desc: "멘토 휴먼이 테이블을 돌며 설계를 함께 봅니다." },
+        { time: "12:30", title: "점심", desc: "" },
+        { time: "13:30", title: "빌드 2부", desc: "중간 점검에서 기업 담당자에게 피드백을 받습니다." },
+        { time: "17:00", title: "시연과 심사", desc: "팀별 5분 시연, 기업 담당자와 S티어 휴먼이 심사합니다." },
+        { time: "18:30", title: "시상과 네트워킹", desc: "" },
+      ] },
   ],
 
   reviews: [
@@ -111,6 +163,12 @@ window.HOM_DATA = {
       amount: Math.round(D.tiers[tier].hourly * p.factor * qty),
       orderName: `${h.name} 렌탈 ${qty}${p.unit}`,
     };
+  };
+
+  // 모임 참가비. 무료 모임은 amount 0
+  D.meetupQuote = (id) => {
+    const m = D.meetups.find((x) => x.id === id);
+    return m ? { amount: m.price, orderName: `HOM 모임: ${m.title}` } : null;
   };
 
   // 교육 수강 금액
