@@ -4,534 +4,345 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>인생게임</title>
-<meta name="claude:search" content="2~4명이 주사위를 굴려 진로, 취업, 결혼, 내 집 마련, 은퇴까지 인생을 달리는 보드게임입니다. 컴퓨터 플레이어와 함께할 수 있고 돈과 행복 점수로 승부를 가립니다. 지그재그 칸 보드와 주사위, 선택 카드로 구성된 인생 보드게임.">
+<meta name="claude:search" content="유년기부터 노년까지 생애 단계마다 나라면 어떤 선택을 했는지 고르는 인생 시뮬레이션입니다. 모든 선택을 마치면 도전·관계·계획·성취 네 가지 성향을 분석해 16가지 인생 유형 중 하나를 알려줍니다. 하루의 하늘이 새벽에서 밤으로 바뀌듯 진행되는 성격 유형 테스트, 심리 테스트.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Gowun+Dodum&display=swap" rel="stylesheet">
 <style>
-  :root {
-    --bg: #f6f1e7; --ink: #2b2620; --muted: #7a6f60; --line: #d9cfbd; --card: #fffdf8;
-    --school: #cfe3f7; --pay: #c9ecc4; --event: #fbe2b6; --happy: #f8cbd8; --invest: #e1d4f5;
-    --kid: #ffe7a1; --change: #c8ece8; --stop: #2b2620;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
-         background: var(--bg); color: var(--ink); }
-  h1 { font-size: 22px; margin: 0; letter-spacing: -0.5px; }
-  button { font: inherit; cursor: pointer; border: 1px solid var(--ink); background: var(--ink); color: #fff;
-           border-radius: 10px; padding: 10px 16px; }
-  button.ghost { background: transparent; color: var(--ink); }
-  button:disabled { opacity: .4; cursor: default; }
-  .wrap { max-width: 1200px; margin: 0 auto; padding: 16px; }
-  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-  .game { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; }
-  @media (max-width: 900px) { .game { grid-template-columns: 1fr; } }
+:root{color-scheme:light dark;--bg:light-dark(#fbf8f3,#14131a);--card:light-dark(#ffffff,#1f1d27);--ink:light-dark(#1d1a22,#f1eef6);--muted:light-dark(#6c6574,#a9a2b4);--line:light-dark(#e7e0d6,#34303f);--accent:#ff6b3d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Gowun Batang",serif;line-height:1.15;margin:0;word-break:keep-all}
+p{word-break:keep-all}
+button,input{font:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 
-  /* board */
-  .board { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; background: var(--card);
-           border: 1px solid var(--line); border-radius: 14px; padding: 8px; }
-  .tile { position: relative; aspect-ratio: 1 / 1; border-radius: 8px; padding: 4px; font-size: 11px;
-          line-height: 1.15; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
-  .tile .n { font-size: 9px; color: rgba(0,0,0,.45); }
-  .tile .lb { font-weight: 600; word-break: keep-all; }
-  .tile.stop { background: var(--stop); color: #fff; }
-  .tile.stop .n { color: rgba(255,255,255,.5); }
-  .tile .tokens { display: flex; flex-wrap: wrap; gap: 2px; min-height: 12px; }
-  .tok { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
-  .tile.active { outline: 3px solid #e4572e; outline-offset: -1px; }
-  @media (max-width: 600px) { .tile { font-size: 9px; padding: 2px; } .tok { width: 9px; height: 9px; } }
+/* sky */
+.sky{position:relative;height:42vh;min-height:240px;max-height:420px;overflow:hidden;color:#fff}
+.sky svg{position:absolute;inset:0;width:100%;height:100%}
+.sky stop,.sky .hill,.sky .sun,.sky .glow{transition:all 1.1s ease}
+.sky .cap{position:absolute;left:0;right:0;bottom:0;padding:16px;max-width:760px;margin:0 auto;text-shadow:0 1px 8px rgba(0,0,0,.3)}
+.sky .age{font-size:15px;opacity:.95}
+.sky h1{font-size:clamp(32px,6vw,50px)}
+.tag{display:inline-block;font-size:13px;padding:2px 10px;border-radius:99px;background:rgba(255,255,255,.25);margin-left:6px;vertical-align:middle}
 
-  /* side */
-  .side { display: flex; flex-direction: column; gap: 12px; }
-  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
-  .player { display: grid; grid-template-columns: 14px 1fr auto; gap: 8px; align-items: center; padding: 8px;
-            border-radius: 10px; }
-  .player.turn { background: #f1e9da; }
-  .player .dot { width: 14px; height: 14px; border-radius: 50%; }
-  .player .name { font-weight: 700; }
-  .player .meta { font-size: 12px; color: var(--muted); }
-  .player .money { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
-  .player .money.neg { color: #c0392b; }
-  .player .hp { font-size: 12px; text-align: right; color: #c2185b; }
-  .dice-row { display: flex; gap: 12px; align-items: center; }
-  .die { width: 56px; height: 56px; border-radius: 12px; background: #fff; border: 2px solid var(--ink);
-         display: grid; place-items: center; font-size: 28px; font-weight: 800; }
-  .die.roll { animation: shake .35s linear infinite; }
-  @keyframes shake { 0%{transform:rotate(0)} 25%{transform:rotate(12deg)} 75%{transform:rotate(-12deg)} 100%{transform:rotate(0)} }
-  .event-card { min-height: 64px; font-size: 14px; }
-  .event-card .t { font-weight: 700; margin-bottom: 4px; }
-  .delta { font-weight: 700; }
-  .delta.up { color: #2e7d32; } .delta.down { color: #c0392b; } .delta.hp { color: #c2185b; }
-  .log { max-height: 220px; overflow-y: auto; font-size: 12px; color: var(--muted); display: flex; flex-direction: column-reverse; gap: 3px; }
-  .legend { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; margin-top: 8px; }
-  .legend span { padding: 2px 6px; border-radius: 6px; }
+main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+.prog{display:flex;gap:4px;margin-bottom:18px}
+.prog i{flex:1;height:6px;border-radius:3px;background:var(--line)}
+.prog i.on{background:var(--accent)}
+.q{font-size:clamp(20px,3.4vw,25px);margin:0 0 16px}
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:12px;align-items:center;text-align:left;width:100%;min-height:56px;padding:14px 16px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);transition:transform .15s,border-color .15s}
+.opt:hover{border-color:var(--accent);transform:translateY(-1px)}
+.opt b{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--line);font-size:14px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px;flex-wrap:wrap}
+.ghost{background:none;border:0;color:var(--muted);padding:10px 4px;min-height:44px}
+.main{background:var(--ink);color:var(--bg);border:0;border-radius:12px;padding:12px 22px;min-height:48px;font-weight:700}
+.muted{color:var(--muted);font-size:15px}
 
-  /* modal */
-  .modal-bg { position: fixed; inset: 0; background: rgba(30,25,20,.45); display: none; place-items: center; z-index: 10; padding: 16px; }
-  .modal-bg.show { display: grid; }
-  .modal { background: var(--card); border-radius: 16px; padding: 20px; width: min(520px, 100%); max-height: 90vh; overflow-y: auto; }
-  .modal h2 { margin: 0 0 6px; font-size: 19px; }
-  .modal p { margin: 0 0 14px; color: var(--muted); }
-  .opts { display: flex; flex-direction: column; gap: 8px; }
-  .opt { text-align: left; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
-  .opt:hover:not(:disabled) { border-color: var(--ink); }
-  .opt .d { font-size: 12px; color: var(--muted); margin-top: 2px; }
+/* intro */
+.field{display:grid;gap:6px;margin:14px 0}
+.field input{font-size:16px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+.stages{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 4px}
+.stages span{font-size:13px;padding:3px 10px;border-radius:99px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.3)}
 
-  /* setup */
-  .setup { max-width: 480px; margin: 40px auto; }
-  .setup .row { display: grid; grid-template-columns: 14px 1fr auto; gap: 10px; align-items: center; margin: 8px 0; }
-  .setup input[type=text] { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; width: 100%; }
-  .seg { display: flex; gap: 6px; margin: 8px 0 16px; }
-  .seg button { flex: 1; }
-  .rules { font-size: 13px; color: var(--muted); line-height: 1.6; }
-  table.result { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
-  table.result th, table.result td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: right; }
-  table.result th:first-child, table.result td:first-child { text-align: left; }
+/* result */
+.type{font-size:clamp(36px,7vw,52px)}
+.one{font-size:19px;margin:8px 0 0}
+.axes{display:grid;gap:14px;margin:24px 0}
+.axis .lb{display:flex;justify-content:space-between;font-size:15px;margin-bottom:4px}
+.axis .lb b{color:var(--accent)}
+.bar{position:relative;height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;background:var(--accent);border-radius:6px}
+.bar:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--bg)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:20px 0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.box h3{font-size:17px;margin-bottom:6px}
+.box p{margin:0;font-size:16px}
+.life{list-style:none;padding:0;margin:12px 0 0 6px;border-left:3px solid var(--line)}
+.life li{position:relative;padding:0 0 14px 18px}
+.life li:before{content:"";position:absolute;left:-8px;top:6px;width:13px;height:13px;border-radius:50%;background:var(--c)}
+.life .st{font-size:14px;color:var(--muted)}
+.life .fut{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:0 6px;margin-left:4px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>🎲 인생게임</h1>
-    <button class="ghost" id="restartBtn" style="display:none">새 게임</button>
-  </header>
-
-  <!-- setup screen -->
-  <div id="setup" class="panel setup">
-    <h2 style="margin-top:0">게임 설정</h2>
-    <div>인원</div>
-    <div class="seg" id="countSeg"></div>
-    <div id="playerRows"></div>
-    <button id="startBtn" style="width:100%; margin-top:12px">게임 시작</button>
-    <div class="rules" style="margin-top:16px">
-      <b>규칙</b><br>
-      · 주사위를 굴려 칸을 이동해요. 검은 칸(진로·결혼·내 집·은퇴)에서는 반드시 멈춰요.<br>
-      · <b>월급날</b>은 지나가기만 해도 월급을 받아요. 자녀가 있으면 양육비가 빠져요.<br>
-      · 모두 은퇴하면 게임 끝! <b>점수 = 현금 + 집 판매가 + 행복 × 300</b> (단위: 만원)
-    </div>
-  </div>
-
-  <!-- game screen -->
-  <div id="game" class="game" style="display:none">
-    <div>
-      <div class="board" id="board"></div>
-      <div class="legend">
-        <span style="background:var(--school)">학창시절</span>
-        <span style="background:var(--pay)">월급날</span>
-        <span style="background:var(--event)">이벤트</span>
-        <span style="background:var(--happy)">행복</span>
-        <span style="background:var(--invest)">투자</span>
-        <span style="background:var(--kid)">가족</span>
-        <span style="background:var(--change)">이직</span>
-        <span style="background:var(--stop);color:#fff">필수 정지</span>
-      </div>
-    </div>
-    <div class="side">
-      <div class="panel" id="players"></div>
-      <div class="panel">
-        <div class="dice-row">
-          <div class="die" id="die">?</div>
-          <div style="flex:1">
-            <div id="turnLabel" style="font-weight:700; margin-bottom:6px"></div>
-            <button id="rollBtn" style="width:100%">주사위 굴리기</button>
-          </div>
-        </div>
-      </div>
-      <div class="panel event-card" id="eventCard"><div class="t">인생이 시작됩니다</div>첫 번째 플레이어부터 주사위를 굴리세요.</div>
-      <div class="panel"><div style="font-weight:700; margin-bottom:6px">기록</div><div class="log" id="log"></div></div>
-    </div>
-  </div>
+<div class="sky" id="sky">
+  <svg viewBox="0 0 1000 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+        <stop id="s1" offset="0"/><stop id="s2" offset="1"/>
+      </linearGradient>
+      <radialGradient id="gl"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="1000" height="400" fill="url(#g)"/>
+    <g id="stars"></g>
+    <path d="M60 330 Q500 -40 940 330" fill="none" stroke="#fff" stroke-opacity=".25" stroke-dasharray="4 10" stroke-width="2"/>
+    <circle class="glow" id="glow" r="90" fill="url(#gl)"/>
+    <circle class="sun" id="sun" r="30"/>
+    <path class="hill" id="h1" d="M0 330 C180 270 320 300 480 320 S800 270 1000 300 V400 H0Z"/>
+    <path class="hill" id="h2" d="M0 360 C220 320 420 350 600 345 S860 320 1000 350 V400 H0Z"/>
+  </svg>
+  <div class="cap" id="cap"></div>
 </div>
-
-<div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
+<main id="main"></main>
 
 <script>
-// ───────────────────────── data ─────────────────────────
-const COLORS = ['#e4572e', '#2f80ed', '#27ae60', '#9b51e0'];
-const BOT_NAMES = ['컴퓨터 김', '컴퓨터 이', '컴퓨터 박'];
+{
+const STAGES = [
+  { name: '유년기', ages: '0–7세', from: 0, sky: ['#e98aa3', '#ffd9c2'], sun: '#fff3d6', hill: ['#c98aa8', '#a86d8f'] },
+  { name: '초등학생', ages: '8–13세', from: 8, sky: ['#f0b23e', '#fff1c9'], sun: '#fff8e1', hill: ['#9fc46b', '#7aa653'] },
+  { name: '청소년기', ages: '14–19세', from: 14, sky: ['#3fa3e6', '#bfe6ff'], sun: '#fffbe6', hill: ['#5ea36a', '#3f8a52'] },
+  { name: '20대', ages: '20–29세', from: 20, sky: ['#2f8fe0', '#9fd6ff'], sun: '#ffffff', hill: ['#3f9a5f', '#2b7a48'] },
+  { name: '30대', ages: '30–39세', from: 30, sky: ['#3a7fd0', '#ffe2a8'], sun: '#fff4cc', hill: ['#4b8a55', '#336d40'] },
+  { name: '40대', ages: '40–49세', from: 40, sky: ['#e0852c', '#ffd38a'], sun: '#fff0c2', hill: ['#8a7a3f', '#6b5d2d'] },
+  { name: '50대', ages: '50–59세', from: 50, sky: ['#d9543a', '#ffaf6b'], sun: '#ffe0b0', hill: ['#6b3f4a', '#4f2c3a'] },
+  { name: '노년기', ages: '60세 이후', from: 60, sky: ['#5b3a86', '#e27b7b'], sun: '#ffc8a0', hill: ['#3a2b55', '#271d3d'] },
+];
+const NIGHT = { sky: ['#0f1433', '#2c2a5a'], sun: '#fdf3c4', hill: ['#1a1a33', '#101024'] };
 
-// tile codes: S start, E event, H happy, J part-time, G graduation(stop), P payday, I invest,
-// C job change, K family, M marriage(stop), R house(stop), F retire(stop)
-const LAYOUT = 'SEHEEJEHEE GPEHIPEHPC EHPEMKEPIE KPHEPREKPE IHPCEEPHKE PIEHPEEPF'.replace(/ /g, '');
-const TILE_INFO = {
-  S: { label: '출발', bg: 'var(--stop)', stop: true },
-  E: { label: '이벤트', bg: 'var(--event)' },
-  H: { label: '행복', bg: 'var(--happy)' },
-  J: { label: '아르바이트', bg: 'var(--pay)' },
-  G: { label: '졸업 · 취업', bg: 'var(--stop)', stop: true },
-  P: { label: '월급날', bg: 'var(--pay)' },
-  I: { label: '투자 기회', bg: 'var(--invest)' },
-  C: { label: '이직 기회', bg: 'var(--change)' },
-  K: { label: '가족', bg: 'var(--kid)' },
-  M: { label: '결혼', bg: 'var(--stop)', stop: true },
-  R: { label: '내 집 마련', bg: 'var(--stop)', stop: true },
-  F: { label: '은퇴', bg: 'var(--stop)', stop: true },
+// axes: a 도전(+)/안정(-), b 함께(+)/홀로(-), c 계획(+)/즉흥(-), d 성취(+)/여유(-)
+const AX = { a: ['도전', '안정'], b: ['함께', '홀로'], c: ['계획', '즉흥'], d: ['성취', '여유'] };
+
+const Q = [
+  [0, '놀이터에 도착한 꼬마 나는?', [
+    ['미끄럼틀을 거꾸로 올라가 본다', { a: 2 }],
+    ['친구들을 모아 술래잡기 대장이 된다', { b: 2, a: 1 }],
+    ['구석에서 혼자 모래성을 정성껏 쌓는다', { b: -2, c: 1 }],
+    ['그네에 앉아 구름 모양을 구경한다', { d: -2, c: -1 }]]],
+  [0, '어른들이 “커서 뭐가 될래?” 하고 물으면', [
+    ['우주비행사! 대통령! 제일 큰 꿈을 말한다', { d: 2, a: 1 }],
+    ['엄마 아빠처럼 될래', { a: -2, b: 1 }],
+    ['물어볼 때마다 대답이 바뀐다', { c: -2 }],
+    ['그냥 행복한 사람', { d: -2 }]]],
+  [1, '방학 숙제는…', [
+    ['방학 첫 주에 끝내 놓는다', { c: 2, d: 1 }],
+    ['개학 전날 밤 몰아서 한다', { c: -2 }],
+    ['친구 집에 모여 같이 한다', { b: 2 }],
+    ['숙제보단 동네 탐험과 곤충 채집', { a: 1, d: -1 }]]],
+  [1, '반 장기자랑 시간이 왔다', [
+    ['손 번쩍! 무대 맨 앞으로 나간다', { a: 2, b: 1 }],
+    ['친구들 무대를 기획하고 연습시킨다', { c: 2, b: 1 }],
+    ['자리에서 열심히 박수 치며 응원한다', { a: -1, d: -1 }],
+    ['조용히 빠져서 읽던 책을 마저 읽는다', { b: -2 }]]],
+  [2, '시험 기간의 나', [
+    ['과목별 계획표부터 짠다', { c: 2, d: 1 }],
+    ['전날 밤 벼락치기가 체질', { c: -2 }],
+    ['친구들과 스터디 그룹을 만든다', { b: 2 }],
+    ['시험보다 좋아하는 일에 빠져 있다', { d: -2, a: 1 }]]],
+  [2, '진로를 정해야 할 때', [
+    ['안전하고 검증된 길을 택한다', { a: -2, c: 1 }],
+    ['좋아하는 일에 올인한다', { a: 2, d: -1 }],
+    ['부모님, 선생님과 충분히 상의한다', { b: 2 }],
+    ['일단 이것저것 해보며 찾는다', { c: -2, a: 1 }]]],
+  [2, '친한 친구와 크게 다퉜다', [
+    ['자존심은 접고 먼저 사과한다', { b: 2 }],
+    ['시간이 해결해 줄 거라 믿고 기다린다', { c: -1, b: -1 }],
+    ['누가 맞는지 차근차근 따져 본다', { c: 1, d: 1 }],
+    ['이참에 새로운 친구들을 사귄다', { a: 1, b: -1 }]]],
+  [3, '첫 월급이 들어왔다', [
+    ['절반 이상 적금부터 든다', { a: -2, c: 1 }],
+    ['그동안 꿈꾸던 여행을 떠난다', { d: -2, a: 1 }],
+    ['강의, 책, 장비… 나에게 투자한다', { d: 2 }],
+    ['부모님 선물과 친구들 한턱', { b: 2 }]]],
+  [3, '첫 직장을 고른다면', [
+    ['이름 있는 안정적인 대기업', { a: -2, d: 1 }],
+    ['성장 가능성 큰 스타트업, 혹은 창업', { a: 2, d: 1 }],
+    ['칼퇴 보장, 워라밸 좋은 곳', { d: -2 }],
+    ['좋은 사람들이 있는 곳', { b: 2 }]]],
+  [3, '연애할 때의 나', [
+    ['한 사람과 오래, 깊게', { b: 1, a: -1 }],
+    ['운명이다 싶으면 바로 직진', { c: -2, a: 1 }],
+    ['솔직히 지금은 일이 먼저', { d: 2, b: -1 }],
+    ['혼자인 시간이 더 편하다', { b: -2 }]]],
+  [4, '연봉은 높지만 불확실한 이직 제안이 왔다', [
+    ['기회는 왔을 때 잡는다, 간다', { a: 2, d: 1 }],
+    ['지금 자리가 낫다, 남는다', { a: -2 }],
+    ['가족과 동료에게 먼저 물어본다', { b: 2 }],
+    ['조건을 표로 만들어 꼼꼼히 비교한다', { c: 2 }]]],
+  [4, '오랜만의 자유로운 주말', [
+    ['자격증 공부나 부업을 한다', { d: 2, c: 1 }],
+    ['가족, 친구들과 시간을 보낸다', { b: 2 }],
+    ['아침에 문득 떠나는 즉흥 여행', { c: -2, a: 1 }],
+    ['집에서 아무것도 안 하고 푹 쉰다', { d: -2, b: -1 }]]],
+  [4, '내 집 마련을 고민할 때', [
+    ['10년 저축 계획을 세운다', { c: 2, a: -1 }],
+    ['지금이 기회, 과감하게 산다', { a: 2 }],
+    ['집보다 경험에 돈을 쓰겠다', { d: -2, c: -1 }],
+    ['가족 가까운 동네로 간다', { b: 2, a: -1 }]]],
+  [5, '회사에서 중요한 갈림길', [
+    ['승진을 위해 한 번 더 달린다', { d: 2 }],
+    ['팀원들을 챙기는 리더가 된다', { b: 2 }],
+    ['전혀 새로운 분야에 도전한다', { a: 2 }],
+    ['정시 퇴근, 저녁엔 내 취미', { d: -2 }]]],
+  [5, '건강검진 결과에 경고가 떴다', [
+    ['식단과 운동 계획을 철저히 세운다', { c: 2 }],
+    ['인생 뭐 있나, 즐겁게 산다', { c: -2, d: -1 }],
+    ['가족과 함께 운동을 시작한다', { b: 2 }],
+    ['내친김에 마라톤 완주에 도전한다', { a: 2, d: 1 }]]],
+  [6, '제2의 인생을 생각할 때', [
+    ['오래 품었던 사업을 시작한다', { a: 2, d: 1 }],
+    ['지금 하는 일을 잘 마무리한다', { a: -2, c: 1 }],
+    ['봉사와 공동체 활동에 시간을 쓴다', { b: 2, d: -1 }],
+    ['배우고 싶던 악기, 그림을 시작한다', { d: -2, a: 1 }]]],
+  [6, '후배나 자녀에게 꼭 해주고 싶은 말', [
+    ['꿈은 크게 가져라', { d: 2, a: 1 }],
+    ['무리하지 마라, 몸이 먼저다', { a: -1, d: -2 }],
+    ['결국 남는 건 사람이다', { b: 2 }],
+    ['미리 계획하고 준비해라', { c: 2 }]]],
+  [7, '은퇴 후 나의 하루', [
+    ['손주, 친구들과 북적북적', { b: 2 }],
+    ['배낭 메고 세계 여행', { a: 2, c: -1 }],
+    ['내 인생을 글로 써서 책을 낸다', { d: 1, b: -1, c: 1 }],
+    ['텃밭 가꾸며 느긋하게', { d: -2, a: -1 }]]],
+  [7, '인생을 돌아보며 가장 뿌듯한 것은', [
+    ['이루고 싶은 걸 이뤄냈다', { d: 2 }],
+    ['좋은 사람들이 곁에 있다', { b: 2 }],
+    ['후회 없이 도전해 봤다', { a: 2 }],
+    ['차근차근 계획대로 살아왔다', { c: 2 }]]],
+];
+
+// key = a b c d, 1 = 첫 번째 성향 (도전·함께·계획·성취)
+// [이름, 한 줄, 설명, 빛나는 점, 조심할 점, 잘 맞는 유형]
+const TYPES = {
+  '1111': ['개척하는 리더', '사람들을 이끌고 큰 길을 내는 사람', '목표를 세우면 사람을 모으고, 계획을 짜고, 끝까지 밀어붙입니다. 당신이 지나간 자리에는 길이 남아요.', '추진력과 리더십, 큰 그림을 현실로 만드는 힘', '모두가 당신 속도로 달릴 수는 없어요. 가끔 뒤를 돌아봐 주세요.', '0010'],
+  '1110': ['모험을 설계하는 여행가', '함께 떠날 사람과 지도를 챙기는 사람', '새로운 경험을 사랑하지만 무작정은 아니에요. 사람들과 함께할 멋진 모험을 꼼꼼히 준비합니다.', '즐거움을 계획으로 바꾸는 능력, 함께하는 사람을 신나게 함', '계획이 틀어지면 스트레스가 커요. 여백도 여행의 일부예요.', '0101'],
+  '1101': ['불꽃 같은 승부사', '순간을 잡아 판을 뒤집는 사람', '기회가 보이면 망설이지 않고, 사람들을 끌어들여 승부를 냅니다. 위기에 더 빛나는 타입이에요.', '순발력, 배짱, 사람을 끌어당기는 에너지', '이긴 뒤의 정리가 약할 수 있어요. 불꽃 다음엔 숯불도 필요해요.', '0010'],
+  '1100': ['모두의 축제 메이커', '어디서든 잔치를 여는 사람', '즉흥적이고 다정하며 늘 새로운 재미를 찾습니다. 당신 곁에 있으면 평범한 날도 특별해져요.', '분위기를 바꾸는 힘, 넓은 인간관계, 유연함', '흥이 다하면 금방 다음 것으로 떠나요. 한 가지를 오래 지켜보는 연습도 좋아요.', '0011'],
+  '1011': ['고독한 전략가', '혼자 판을 읽고 수를 두는 사람', '남들이 보지 못한 길을 혼자 설계하고 묵묵히 이뤄냅니다. 결과로 말하는 타입이에요.', '분석력, 독립심, 장기전에 강한 집중력', '혼자 다 짊어지려 하지 마세요. 도움을 청하는 것도 전략이에요.', '0100'],
+  '1010': ['자유로운 탐험 설계자', '자기만의 세계를 조용히 넓혀 가는 사람', '새로운 걸 좋아하지만 내 방식, 내 속도가 중요합니다. 계획한 자유를 누리는 사람이에요.', '자기 주도성, 호기심, 균형 감각', '세상과 연결이 느슨해질 수 있어요. 발견한 것을 나눠 보세요.', '0111'],
+  '1001': ['직진하는 개척자', '길이 없으면 만들며 가는 사람', '생각보다 몸이 먼저 움직이고, 혼자서도 끝을 봅니다. 남들이 망설일 때 이미 출발해 있어요.', '실행력, 회복력, 두려움 없는 시작', '속도에 비해 방향 점검이 늦을 수 있어요. 가끔 지도를 펴 보세요.', '0110'],
+  '1000': ['바람 같은 방랑자', '어디에도 매이지 않고 흘러가는 사람', '정해진 틀보다 지금 이 순간의 끌림을 따릅니다. 인생을 여행처럼 사는 사람이에요.', '자유로움, 적응력, 삶을 즐길 줄 아는 감각', '돌아갈 곳 하나쯤은 만들어 두세요. 바람에도 쉴 나무가 필요해요.', '0111'],
+  '0111': ['든든한 버팀목', '모두가 기대는 큰 나무 같은 사람', '책임감 있게 계획을 세우고, 주변 사람들과 함께 꾸준히 성과를 쌓습니다. 조직과 가족의 기둥이에요.', '신뢰, 책임감, 꾸준함', '버팀목도 쉬어야 해요. 내 행복을 순서에서 밀어내지 마세요.', '1000'],
+  '0110': ['따뜻한 울타리', '소중한 사람들의 일상을 지키는 사람', '큰 모험보다 함께하는 평온한 일상을 소중히 여기고, 그 일상을 정성껏 가꿉니다.', '배려, 세심함, 편안한 분위기를 만드는 힘', '남을 챙기느라 내 꿈을 미루기 쉬워요. 나를 위한 계획도 하나 세워 보세요.', '1001'],
+  '0101': ['현장의 해결사', '문제가 생기면 제일 먼저 달려오는 사람', '익숙한 자리에서 사람들과 부대끼며 그때그때 문제를 척척 해결합니다. 손이 빠르고 마음이 넓어요.', '임기응변, 성실함, 팀워크', '늘 급한 불만 끄다 보면 지칠 수 있어요. 미리 준비하는 습관이 힘이 돼요.', '1010'],
+  '0100': ['다정한 이웃', '함께 있으면 마음이 편해지는 사람', '욕심내기보다 지금 곁의 사람들과 즐겁게 사는 것을 택합니다. 당신 주변엔 늘 웃음이 있어요.', '공감 능력, 편안함, 소소한 행복을 아는 지혜', '거절을 어려워할 수 있어요. 다정함에도 경계선이 필요해요.', '1011'],
+  '0011': ['묵묵한 장인', '한 우물을 깊게 파는 사람', '화려하진 않아도 계획대로 차곡차곡, 혼자서 깊은 실력을 쌓습니다. 시간이 지날수록 빛나는 타입이에요.', '전문성, 인내, 꼼꼼함', '세상이 변할 때 늦게 알아챌 수 있어요. 가끔 창문을 열어 보세요.', '1100'],
+  '0010': ['단단한 정원사', '자기만의 정원을 차분히 가꾸는 사람', '정돈된 일상과 나만의 속도를 사랑합니다. 작은 것들을 꾸준히 돌보며 단단한 행복을 만들어요.', '안정감, 자기 관리, 흔들리지 않는 마음', '변화가 두려워 기회를 놓칠 수 있어요. 새 씨앗 하나쯤은 심어 보세요.', '1101'],
+  '0001': ['조용한 실력자', '드러나지 않지만 결과로 증명하는 사람', '혼자 묵묵히, 상황에 맞게 유연하게 움직이며 해낼 일을 해냅니다. 알고 보면 모두가 믿는 사람이에요.', '침착함, 유연성, 실속', '알아주지 않아도 괜찮다고 넘기기 쉬워요. 당신의 성과를 말해도 돼요.', '1100'],
+  '0000': ['느긋한 관찰자', '세상을 천천히, 깊게 바라보는 사람', '서두르지 않고 흘러가는 대로, 혼자만의 시간 속에서 삶의 작은 결을 즐깁니다.', '여유, 깊은 사색, 흔들리지 않는 평온', '흘러가다 중요한 순간을 놓칠 수 있어요. 꼭 잡고 싶은 것 하나는 정해 두세요.', '1111'],
 };
-const GRAD = LAYOUT.indexOf('G'), MARRY = LAYOUT.indexOf('M'), HOUSE = LAYOUT.indexOf('R'), END = LAYOUT.length - 1;
 
-const CAREERS_DEGREE = [
-  { name: '의사', pay: 1300 }, { name: '변호사', pay: 1150 }, { name: '개발자', pay: 950 },
-  { name: '연구원', pay: 800 }, { name: '회계사', pay: 900 }, { name: '교사', pay: 650 },
-  { name: '건축가', pay: 850 }, { name: '기자', pay: 700 },
-];
-const CAREERS_NODEGREE = [
-  { name: '요리사', pay: 600 }, { name: '유튜버', pay: 0, wild: true }, { name: '자영업 사장님', pay: 700 },
-  { name: '공무원', pay: 550 }, { name: '운동선수', pay: 750 }, { name: '바리스타', pay: 450 },
-  { name: '전기기사', pay: 650 }, { name: '웹툰 작가', pay: 0, wild: true },
-];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let S = { screen: 'intro', name: '', age: '', i: 0, ans: [] };
+const save = () => window.claude?.hot?.snapshot(() => S);
 
-const EVENTS = {
-  school: [
-    ['반장 선거에서 당선!', 0, 3], ['수학여행에서 평생 친구를 사귐', 0, 4], ['용돈을 모아 게임기를 샀다', -50, 2],
-    ['장학금을 받았다', 300, 1], ['휴대폰 액정이 깨졌다', -40, -1], ['첫사랑에게 고백했다가 차였다', 0, -2],
-    ['교내 과학 대회 1등', 200, 2], ['동아리 공연 대성공', 0, 3], ['수능 공부로 지쳤다', 0, -2],
-    ['세뱃돈 대박', 150, 1],
-  ],
-  adult: [
-    ['회사에서 보너스를 받았다', 800, 1], ['교통사고로 병원비 지출', -600, -2], ['유럽 여행을 다녀왔다', -700, 5],
-    ['로또 4등 당첨', 100, 1], ['자동차를 샀다', -1500, 3], ['친구 결혼식 축의금', -50, 1],
-    ['부업이 대박났다', 1200, 2], ['노트북이 고장났다', -200, -1], ['마라톤 완주!', 0, 4],
-    ['중고거래로 짭짤한 수익', 150, 1], ['이사 비용 지출', -400, -1], ['승진 축하 회식', 0, 2],
-    ['전세 사기를 당할 뻔했다', -300, -3], ['자격증 취득', -100, 2],
-  ],
-  later: [
-    ['가족 여행을 떠났다', -900, 6], ['건강검진에서 이상 발견, 치료비', -1200, -3], ['오래된 적금 만기', 1500, 1],
-    ['부모님께 효도 선물', -500, 4], ['물려받은 땅값이 올랐다', 2500, 1], ['지붕 수리비', -700, -1],
-    ['취미로 시작한 그림이 팔렸다', 600, 3], ['동창회에서 옛 친구들과 재회', -100, 4], ['보이스피싱 피해', -800, -3],
-    ['책을 출간했다', 900, 4], ['반려견이 아프다', -400, -2], ['봉사활동으로 보람 찾기', 0, 5],
-  ],
-};
-const HAPPY = [
-  ['좋아하는 가수 콘서트', -100, 4], ['맛집 탐방', -50, 3], ['캠핑 여행', -150, 4], ['새로운 취미 시작', -80, 3],
-  ['고양이를 입양했다', -200, 5], ['동네 산책 중 무지개를 봤다', 0, 2], ['감사 일기를 쓰기 시작', 0, 3],
-];
-const HOUSES = [
-  { name: '전세 유지', price: 0, desc: '집은 사지 않아요. 돈은 지키지만 마음은 불안.', hp: 0 },
-  { name: '도심 오피스텔', price: 6000, desc: '작지만 출퇴근이 편해요.', hp: 2 },
-  { name: '전원주택', price: 12000, desc: '마당 있는 집. 행복 +6', hp: 6 },
-  { name: '신축 아파트', price: 20000, desc: '비싸지만 나중에 값이 많이 오를 수도!', hp: 3, growth: true },
-];
+$('stars').innerHTML = Array.from({ length: 60 }, () =>
+  `<circle cx="${Math.random() * 1000}" cy="${Math.random() * 260}" r="${Math.random() * 1.6 + .4}" fill="#fff" opacity="${Math.random() * .7 + .3}"/>`).join('');
+$('stars').style.transition = 'opacity 1.2s';
 
-// ───────────────────────── helpers ─────────────────────────
-const $ = s => document.querySelector(s);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const rnd = n => Math.floor(Math.random() * n);
-const pick = a => a[rnd(a.length)];
-const won = v => (v < 0 ? '-' : '') + Math.abs(v).toLocaleString('ko-KR') + '만';
-const stageOf = pos => pos < GRAD ? 'school' : pos < HOUSE ? 'adult' : 'later';
-const fmtDelta = (m, h) => [
-  m ? `<span class="delta ${m > 0 ? 'up' : 'down'}">${m > 0 ? '+' : ''}${won(m)}</span>` : '',
-  h ? `<span class="delta hp">${h > 0 ? '♥+' : '♥'}${h}</span>` : '',
-].filter(Boolean).join(' ');
-
-// ───────────────────────── state ─────────────────────────
-let players = [], turn = 0, retiredCount = 0, busy = false, setupCount = 2;
-const setupRows = [
-  { name: '나', bot: false }, { name: BOT_NAMES[0], bot: true },
-  { name: BOT_NAMES[1], bot: true }, { name: BOT_NAMES[2], bot: true },
-];
-
-// ───────────────────────── setup UI ─────────────────────────
-function renderSetup() {
-  $('#countSeg').innerHTML = [2, 3, 4].map(n =>
-    `<button class="${n === setupCount ? '' : 'ghost'}" data-n="${n}">${n}명</button>`).join('');
-  $('#countSeg').querySelectorAll('button').forEach(b => b.onclick = () => { setupCount = +b.dataset.n; renderSetup(); });
-  $('#playerRows').innerHTML = setupRows.slice(0, setupCount).map((r, i) => `
-    <div class="row">
-      <div class="dot" style="width:14px;height:14px;border-radius:50%;background:${COLORS[i]}"></div>
-      <input type="text" value="${r.name}" data-i="${i}" maxlength="10">
-      <label style="font-size:13px;white-space:nowrap"><input type="checkbox" data-i="${i}" ${r.bot ? 'checked' : ''}> 컴퓨터</label>
-    </div>`).join('');
-  $('#playerRows').querySelectorAll('input[type=text]').forEach(el => el.oninput = () => setupRows[el.dataset.i].name = el.value);
-  $('#playerRows').querySelectorAll('input[type=checkbox]').forEach(el => el.onchange = () => setupRows[el.dataset.i].bot = el.checked);
+function paint(look, t, night) {
+  $('s1').style.stopColor = look.sky[0];
+  $('s2').style.stopColor = look.sky[1];
+  $('h1').style.fill = look.hill[0];
+  $('h2').style.fill = look.hill[1];
+  const x = 60 + 880 * t, y = 330 - 330 * Math.sin(Math.PI * t);
+  for (const el of [$('sun'), $('glow')]) { el.setAttribute('cx', x); el.setAttribute('cy', y); }
+  $('sun').style.fill = look.sun;
+  $('sun').setAttribute('r', night ? 22 : 30);
+  $('stars').style.opacity = night ? 1 : 0;
 }
 
-$('#startBtn').onclick = startGame;
-$('#restartBtn').onclick = () => location.reload();
-$('#rollBtn').onclick = () => takeTurn();
+const age = () => parseInt(S.age, 10);
+const isFuture = st => !isNaN(age()) && STAGES[st].from > age();
 
-async function startGame() {
-  players = setupRows.slice(0, setupCount).map((r, i) => ({
-    id: i, name: r.name.trim() || `플레이어${i + 1}`, bot: r.bot, color: COLORS[i],
-    pos: 0, money: 1000, happy: 0, edu: null, job: null, married: false, kids: 0,
-    house: null, retired: false, retireBonus: 0,
-  }));
-  $('#setup').style.display = 'none';
-  $('#game').style.display = '';
-  $('#restartBtn').style.display = '';
-  renderBoard(); renderPlayers();
-  busy = true; $('#rollBtn').disabled = true;
-  for (const p of players) await chooseEducation(p);
-  busy = false;
-  nextTurnUI();
+function intro() {
+  paint(STAGES[0], .03, false);
+  $('cap').innerHTML = `<div class="age">새벽부터 밤까지, 하루 같은 한평생</div><h1>인생게임</h1>`;
+  $('main').innerHTML = `
+    <p style="margin-top:0">유년기부터 노년까지, 인생의 장면마다 <b>내가 실제로 했던 선택</b>을 골라 보세요.
+    ${Q.length}번의 선택이 끝나면 당신이 어떤 유형의 사람인지 알려드려요.</p>
+    <div class="stages">${STAGES.map(s => `<span style="background:${s.sky[0]}">${s.name}</span>`).join('')}</div>
+    <label class="field">이름 (선택)<input id="nm" maxlength="12" placeholder="예: 민지" value="${esc(S.name)}"></label>
+    <label class="field">지금 나이 (선택)<input id="ag" type="number" inputmode="numeric" min="1" max="120" placeholder="예: 32" value="${esc(S.age)}">
+      <span class="muted">아직 살아보지 않은 시기는 “앞으로의 나”를 상상해서 골라요.</span></label>
+    <div class="row"><span></span><button class="main" id="go">인생 시작하기</button></div>`;
+  $('nm').oninput = e => { S.name = e.target.value; save(); };
+  $('ag').oninput = e => { S.age = e.target.value; save(); };
+  $('go').onclick = () => { S.screen = 'q'; S.i = 0; S.ans = []; save(); question(); window.scrollTo({ top: 0 }); };
 }
 
-// ───────────────────────── rendering ─────────────────────────
-function tileGridPos(i) {
-  const r = Math.floor(i / 10), c = i % 10;
-  return { row: r + 1, col: (r % 2 === 0 ? c : 9 - c) + 1 };
-}
-function renderBoard() {
-  const board = $('#board');
-  board.style.gridTemplateRows = `repeat(${Math.ceil(LAYOUT.length / 10)}, auto)`;
-  board.innerHTML = [...LAYOUT].map((code, i) => {
-    const info = TILE_INFO[code], g = tileGridPos(i);
-    let bg = info.bg;
-    if (code === 'E' && i < GRAD) bg = 'var(--school)';
-    return `<div class="tile ${info.stop ? 'stop' : ''}" id="t${i}" style="grid-row:${g.row};grid-column:${g.col};background:${bg}">
-      <div class="n">${i}</div><div class="lb">${info.label}</div><div class="tokens"></div></div>`;
-  }).join('');
-  renderTokens();
-}
-function renderTokens() {
-  document.querySelectorAll('.tile .tokens').forEach(t => t.innerHTML = '');
-  document.querySelectorAll('.tile.active').forEach(t => t.classList.remove('active'));
-  players.forEach(p => {
-    $(`#t${p.pos} .tokens`).insertAdjacentHTML('beforeend', `<div class="tok" style="background:${p.color}" title="${p.name}"></div>`);
+function question() {
+  const [st, text, opts] = Q[S.i];
+  const stage = STAGES[st];
+  paint(stage, .05 + .9 * (S.i / (Q.length - 1)), false);
+  const fut = isFuture(st);
+  $('cap').innerHTML = `<div class="age">${stage.ages}${fut ? '<span class="tag">앞으로의 나</span>' : ''}</div><h1>${stage.name}</h1>`;
+  $('main').innerHTML = `
+    <div class="prog">${Q.map((_, k) => `<i class="${k <= S.i ? 'on' : ''}"></i>`).join('')}</div>
+    <h2 class="q">${fut ? '(상상해 보세요) ' : ''}${text}</h2>
+    <div class="opts">${opts.map((o, k) => `<button class="opt" data-k="${k}"><b>${'ABCD'[k]}</b><span>${o[0]}</span></button>`).join('')}</div>
+    <div class="row"><button class="ghost" id="back">${S.i ? '← 이전 선택' : '← 처음으로'}</button><span class="muted">${S.i + 1} / ${Q.length}</span></div>`;
+  document.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+    S.ans[S.i] = +b.dataset.k;
+    if (S.i < Q.length - 1) { S.i++; save(); question(); }
+    else { S.screen = 'result'; save(); result(); }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   });
-  const cur = players[turn];
-  if (cur && !cur.retired) $(`#t${cur.pos}`).classList.add('active');
-}
-function renderPlayers() {
-  $('#players').innerHTML = players.map((p, i) => {
-    const tags = [p.job ? p.job.name : (p.edu === 'college' ? '대학생' : '학생'),
-      p.married ? '기혼' : null, p.kids ? `자녀 ${p.kids}` : null, p.house && p.house.price ? p.house.name : null,
-      p.retired ? '은퇴' : null].filter(Boolean).join(' · ');
-    return `<div class="player ${i === turn && !p.retired ? 'turn' : ''}">
-      <div class="dot" style="background:${p.color}"></div>
-      <div><div class="name">${p.name}${p.bot ? ' 🤖' : ''}</div><div class="meta">${tags}</div></div>
-      <div><div class="money ${p.money < 0 ? 'neg' : ''}">${won(p.money)}</div><div class="hp">♥ ${p.happy}</div></div>
-    </div>`;
-  }).join('');
-}
-function log(html) { $('#log').insertAdjacentHTML('afterbegin', `<div>${html}</div>`); }
-function showEvent(p, title, body, m = 0, h = 0) {
-  $('#eventCard').innerHTML = `<div class="t" style="color:${p.color}">${p.name} · ${title}</div>${body} ${fmtDelta(m, h)}`;
-}
-function apply(p, title, text, m = 0, h = 0) {
-  p.money += m; p.happy += h;
-  showEvent(p, title, text, m, h);
-  log(`<b style="color:${p.color}">${p.name}</b> ${text} ${fmtDelta(m, h)}`);
-  renderPlayers();
+  $('back').onclick = () => {
+    if (S.i) { S.i--; question(); } else { S.screen = 'intro'; intro(); }
+    save();
+  };
 }
 
-// modal choice. options: [{label, desc, disabled}] → resolves to index
-function ask(p, title, desc, options, botPick) {
-  return new Promise(resolve => {
-    $('#modal').innerHTML = `<h2><span style="color:${p.color}">${p.name}</span> · ${title}</h2><p>${desc}</p>
-      <div class="opts">${options.map((o, i) =>
-        `<button class="opt" data-i="${i}" ${o.disabled || p.bot ? 'disabled' : ''}><b>${o.label}</b>${o.desc ? `<div class="d">${o.desc}</div>` : ''}</button>`).join('')}</div>`;
-    $('#modalBg').classList.add('show');
-    const done = i => { $('#modalBg').classList.remove('show'); resolve(i); };
-    if (p.bot) {
-      const i = botPick();
-      setTimeout(() => {
-        const btn = $(`#modal .opt[data-i="${i}"]`);
-        btn.style.borderColor = p.color; btn.style.borderWidth = '3px';
-        setTimeout(() => done(i), 700);
-      }, 700);
-    } else {
-      $('#modal').querySelectorAll('.opt').forEach(b => b.onclick = () => done(+b.dataset.i));
-    }
+function scores() {
+  const sc = { a: 0, b: 0, c: 0, d: 0 }, mx = { a: 0, b: 0, c: 0, d: 0 };
+  Q.forEach(([, , opts], k) => {
+    for (const ax in sc) mx[ax] += Math.max(...opts.map(o => Math.abs(o[1][ax] || 0)));
+    const eff = opts[S.ans[k]][1];
+    for (const ax in eff) sc[ax] += eff[ax];
   });
+  return { sc, mx };
 }
 
-// ───────────────────────── turn flow ─────────────────────────
-function nextTurnUI() {
-  renderPlayers(); renderTokens();
-  const p = players[turn];
-  $('#turnLabel').innerHTML = `<span style="color:${p.color}">${p.name}</span>의 차례`;
-  $('#rollBtn').disabled = p.bot;
-  $('#rollBtn').textContent = p.bot ? '컴퓨터가 굴리는 중…' : '주사위 굴리기';
-  if (p.bot) setTimeout(takeTurn, 900);
+function result() {
+  const { sc, mx } = scores();
+  const key = ['a', 'b', 'c', 'd'].map(x => sc[x] >= 0 ? 1 : 0).join('');
+  const [name, one, desc, good, care, match] = TYPES[key];
+  const nm = S.name.trim();
+  const who = nm ? esc(nm) + '님' : '당신';
+  paint(NIGHT, .82, true);
+  $('cap').innerHTML = `<div class="age">${who}의 인생 유형은</div><h1 class="type">${name}</h1>`;
+  const axes = Object.keys(AX).map(x => {
+    const pct = Math.max(2, Math.round(Math.abs(sc[x]) / mx[x] * 50));
+    const pos = sc[x] >= 0;
+    return `<div class="axis"><div class="lb"><span>${pos ? `<b>${AX[x][0]}</b>` : AX[x][0]}</span><span>${!pos ? `<b>${AX[x][1]}</b>` : AX[x][1]}</span></div>
+      <div class="bar"><i style="${pos ? `right:50%;width:${pct}%` : `left:50%;width:${pct}%`}"></i></div></div>`;
+  }).join('');
+  const life = STAGES.map((stage, st) => {
+    const picks = Q.map((q, k) => [q, k]).filter(([q]) => q[0] === st).map(([q, k]) => q[2][S.ans[k]][0]);
+    return `<li style="--c:${stage.sky[0]}"><div class="st">${stage.name} · ${stage.ages}${isFuture(st) ? '<span class="fut">앞으로</span>' : ''}</div>${picks.join(' · ')}</li>`;
+  }).join('');
+  $('main').innerHTML = `
+    <p class="one"><b>${one}</b></p>
+    <p>${desc}</p>
+    <div class="axes">${axes}</div>
+    <div class="cols">
+      <div class="box"><h3>빛나는 점</h3><p>${good}</p></div>
+      <div class="box"><h3>조심할 점</h3><p>${care}</p></div>
+      <div class="box"><h3>잘 맞는 유형</h3><p>${TYPES[match][0]}<br><span class="muted">${TYPES[match][1]}</span></p></div>
+    </div>
+    <h2 style="font-size:24px;margin-top:28px">${who}이 걸어온 인생</h2>
+    <ul class="life">${life}</ul>
+    <div class="row"><button class="ghost" id="again">↺ 다시 살아보기</button><button class="main" id="copy">결과 복사하기</button></div>`;
+  $('again').onclick = () => { S = { screen: 'intro', name: S.name, age: S.age, i: 0, ans: [] }; save(); intro(); window.scrollTo({ top: 0 }); };
+  $('copy').onclick = async () => {
+    const txt = `[인생게임] ${nm || '나'}의 인생 유형: ${name}\n${one}\n${desc}`;
+    try { await navigator.clipboard.writeText(txt); $('copy').textContent = '복사됨!'; }
+    catch { $('copy').textContent = '복사할 수 없어요'; }
+    setTimeout(() => { $('copy').textContent = '결과 복사하기'; }, 1600);
+  };
 }
 
-async function rollDie() {
-  const die = $('#die');
-  die.classList.add('roll');
-  for (let i = 0; i < 8; i++) { die.textContent = 1 + rnd(6); await sleep(60); }
-  die.classList.remove('roll');
-  const v = 1 + rnd(6);
-  die.textContent = v;
-  return v;
+function start(d) {
+  if (d && d.screen) S = d;
+  if (S.screen === 'q') question(); else if (S.screen === 'result') result(); else intro();
 }
-
-async function takeTurn() {
-  if (busy) return;
-  busy = true; $('#rollBtn').disabled = true;
-  const p = players[turn];
-  const steps = await rollDie();
-  log(`<b style="color:${p.color}">${p.name}</b> 🎲 ${steps}`);
-  await move(p, steps);
-  await landOn(p);
-  renderPlayers();
-  busy = false;
-  if (retiredCount === players.length) return endGame();
-  do { turn = (turn + 1) % players.length; } while (players[turn].retired);
-  nextTurnUI();
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 }
-
-async function move(p, steps) {
-  for (let s = 0; s < steps && p.pos < END; s++) {
-    p.pos++;
-    renderTokens();
-    await sleep(220);
-    const code = LAYOUT[p.pos];
-    if (code === 'P' && s < steps - 1) payday(p, true);  // passing payday
-    if (TILE_INFO[code].stop) break;
-  }
-}
-
-function payday(p, passing) {
-  if (!p.job) { apply(p, '월급날', '아직 직업이 없어 월급이 없어요'); return; }
-  const pay = p.job.wild ? 100 + rnd(18) * 100 : p.job.pay;
-  const kidCost = p.kids * 80;
-  apply(p, '월급날', `${passing ? '지나가며 ' : ''}월급 ${won(pay)}${kidCost ? ` (양육비 -${won(kidCost)})` : ''}`, pay - kidCost);
-}
-
-async function landOn(p) {
-  const code = LAYOUT[p.pos];
-  switch (code) {
-    case 'E': { const [t, m, h] = pick(EVENTS[stageOf(p.pos)]); apply(p, '이벤트', t, m, h); break; }
-    case 'H': { const [t, m, h] = pick(HAPPY); apply(p, '행복', t, m, h); break; }
-    case 'J': apply(p, '아르바이트', '방학 아르바이트로 용돈 벌기', 200, 0); break;
-    case 'P': payday(p, false); break;
-    case 'G': await graduation(p); break;
-    case 'I': await invest(p); break;
-    case 'C': await jobChange(p); break;
-    case 'K': family(p); break;
-    case 'M': await marriage(p); break;
-    case 'R': await buyHouse(p); break;
-    case 'F': retire(p); break;
-  }
-  await sleep(p.bot ? 500 : 200);
-}
-
-// ───────────────────────── tile actions ─────────────────────────
-async function chooseEducation(p) {
-  turn = p.id; renderPlayers(); renderTokens();
-  const i = await ask(p, '진로 선택', '인생의 첫 갈림길! 어떤 길로 갈까요?', [
-    { label: '🎓 대학 진학', desc: '학자금 대출 -4,000만. 졸업 때 고연봉 직업을 고를 수 있어요.' },
-    { label: '💼 바로 취업', desc: '지금 바로 직업을 얻어요. 연봉은 낮거나 들쭉날쭉.' },
-  ], () => rnd(2));
-  if (i === 0) {
-    p.edu = 'college';
-    apply(p, '진로 선택', '대학 진학! 학자금 대출', -4000, 0);
-  } else {
-    p.edu = 'work';
-    const opts = drawCareers(CAREERS_NODEGREE, 2);
-    const j = await ask(p, '첫 직업', '두 직업 중 하나를 고르세요.', opts.map(careerOpt), () => bestCareer(opts));
-    p.job = opts[j];
-    apply(p, '진로 선택', `바로 취업! ${p.job.name}(이)가 되었다`, 0, 1);
-  }
-  turn = 0;
-}
-
-function drawCareers(pool, n) {
-  const a = [...pool].sort(() => Math.random() - .5);
-  return a.slice(0, n);
-}
-const careerOpt = c => ({ label: c.name, desc: c.wild ? '월급 100만 ~ 1,800만 (매번 랜덤!)' : `월급 ${won(c.pay)}` });
-const expPay = c => c.wild ? 950 : c.pay;
-const bestCareer = opts => opts.reduce((b, c, i) => expPay(c) > expPay(opts[b]) ? i : b, 0);
-
-async function graduation(p) {
-  if (p.edu === 'college') {
-    const opts = drawCareers(CAREERS_DEGREE, 3);
-    const j = await ask(p, '졸업 · 취업', '대학을 졸업했어요! 직업을 고르세요.', opts.map(careerOpt), () => bestCareer(opts));
-    p.job = opts[j];
-    apply(p, '졸업 · 취업', `졸업 후 ${p.job.name}(으)로 취업`, 0, 3);
-  } else {
-    apply(p, '성인식', `성인이 되었다! 그동안 모은 경력 보너스`, 800, 2);
-  }
-}
-
-async function invest(p) {
-  const amount = 1000;
-  const i = await ask(p, '투자 기회', `${won(amount)}을 투자해볼까요? 주사위 1~3: 전액 손실 · 4~5: 2배 · 6: 5배`, [
-    { label: '📈 투자한다', desc: `-${won(amount)}` }, { label: '🙅 안 한다' },
-  ], () => (p.money > 2500 && Math.random() < .6 ? 0 : 1));
-  if (i === 1) { apply(p, '투자 기회', '투자를 패스했다'); return; }
-  const v = await rollDie();
-  const mult = v <= 3 ? 0 : v <= 5 ? 2 : 5;
-  apply(p, '투자 결과', `🎲 ${v} → ${mult ? `${mult}배 수익!` : '전액 손실…'}`, amount * mult - amount, mult ? 2 : -2);
-}
-
-async function jobChange(p) {
-  if (!p.job) { apply(p, '이직 기회', '아직 직업이 없어 넘어가요'); return; }
-  const pool = (p.edu === 'college' ? CAREERS_DEGREE : CAREERS_NODEGREE).filter(c => c.name !== p.job.name);
-  const offer = pick(pool);
-  const i = await ask(p, '이직 기회', `${offer.name} 자리에서 스카우트 제안이 왔어요. 지금은 ${p.job.name}(${p.job.wild ? '랜덤' : won(p.job.pay)}).`, [
-    { label: `🤝 ${offer.name}(으)로 이직`, desc: careerOpt(offer).desc }, { label: '🏢 지금 회사에 남는다' },
-  ], () => (expPay(offer) > expPay(p.job) ? 0 : 1));
-  if (i === 0) { const old = p.job.name; p.job = offer; apply(p, '이직', `${old} → ${offer.name} 이직 성공`, 0, 1); }
-  else apply(p, '이직 기회', '지금 회사에 남기로 했다');
-}
-
-function family(p) {
-  if (p.married) {
-    const twins = Math.random() < .15 ? 2 : 1;
-    p.kids += twins;
-    apply(p, '가족', twins === 2 ? '쌍둥이가 태어났다! 👶👶' : '아이가 태어났다! 👶', -300 * twins, 5 * twins);
-  } else {
-    const [t, m, h] = pick([['조카와 놀이공원', -100, 3], ['반려동물과 함께하는 하루', -50, 3], ['친구들과 홈파티', -80, 2]]);
-    apply(p, '가족', t, m, h);
-  }
-}
-
-async function marriage(p) {
-  const others = players.filter(o => o !== p);
-  const i = await ask(p, '결혼', '인생의 동반자를 만났어요. 어떻게 할까요?', [
-    { label: '💍 결혼한다', desc: `결혼식 -1,500만, 행복 +10, 다른 플레이어 축의금 각 200만. 이후 자녀가 생길 수 있어요.` },
-    { label: '🧳 혼자만의 삶을 즐긴다', desc: '세계 여행 -500만, 행복 +6' },
-  ], () => (Math.random() < .75 ? 0 : 1));
-  if (i === 0) {
-    p.married = true;
-    others.forEach(o => { o.money -= 200; });
-    apply(p, '결혼', `결혼했다! 축의금 ${won(200 * others.length)} 포함`, -1500 + 200 * others.length, 10);
-  } else {
-    apply(p, '결혼', '혼자만의 삶을 선택, 세계 여행을 떠났다', -500, 6);
-  }
-}
-
-async function buyHouse(p) {
-  const i = await ask(p, '내 집 마련', `현재 현금 ${won(p.money)}. 부족한 돈은 대출(마이너스 현금)로 처리돼요. 집은 은퇴할 때 시세로 팔아요.`,
-    HOUSES.map(h => ({ label: `${h.name}${h.price ? ` · ${won(h.price)}` : ''}`, desc: h.desc })),
-    () => { const ok = HOUSES.map((h, k) => k).filter(k => HOUSES[k].price <= p.money + 4000); return ok.length ? ok[ok.length - 1] : 0; });
-  const h = HOUSES[i];
-  p.house = h;
-  apply(p, '내 집 마련', h.price ? `${h.name} 구입!` : '전세로 계속 살기로 했다', -h.price, h.hp);
-}
-
-function retire(p) {
-  const bonus = [4000, 2500, 1500, 500][retiredCount];
-  p.retired = true; retiredCount++;
-  p.retireBonus = bonus;
-  apply(p, '은퇴', `${retiredCount}번째로 은퇴! 퇴직 보너스`, bonus, 5);
-}
-
-// ───────────────────────── end ─────────────────────────
-function endGame() {
-  const rows = players.map(p => {
-    let sale = 0;
-    if (p.house && p.house.price) {
-      const rate = p.house.growth ? 0.7 + Math.random() * 1.0 : 0.85 + Math.random() * 0.4;
-      sale = Math.round(p.house.price * rate / 100) * 100;
-    }
-    const score = p.money + sale + p.happy * 300;
-    return { p, sale, score };
-  }).sort((a, b) => b.score - a.score);
-  $('#modal').innerHTML = `<h2>🏆 ${rows[0].p.name}의 인생이 가장 빛났어요!</h2>
-    <p>모두 은퇴했습니다. 집은 은퇴 시점 시세로 팔았어요.</p>
-    <table class="result"><tr><th>플레이어</th><th>현금</th><th>집 판매</th><th>행복</th><th>점수</th></tr>
-    ${rows.map((r, i) => `<tr><td>${['🥇', '🥈', '🥉', '4'][i]} <b style="color:${r.p.color}">${r.p.name}</b><br>
-      <small style="color:var(--muted)">${r.p.job ? r.p.job.name : ''}${r.p.married ? ' · 기혼' : ''}${r.p.kids ? ` · 자녀 ${r.p.kids}` : ''}</small></td>
-      <td>${won(r.p.money)}</td><td>${r.sale ? won(r.sale) : '-'}</td><td>♥${r.p.happy}</td><td><b>${won(r.score)}</b></td></tr>`).join('')}
-    </table>
-    <div style="margin-top:16px; text-align:right"><button onclick="location.reload()">다시 하기</button></div>`;
-  $('#modalBg').classList.add('show');
-  $('#turnLabel').textContent = '게임 종료';
-  $('#rollBtn').disabled = true;
-}
-
-renderSetup();
 </script>
 </body>
 </html>
