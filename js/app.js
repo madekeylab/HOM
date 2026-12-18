@@ -107,7 +107,7 @@ async function saveResult(R) {
   const T = TYPES[R.key], c = COUNTRIES[S.ci];
   try {
     await fb.db.collection('users').doc(user.uid).collection('results').add({
-      type: T[0], key: R.key, country: c[0], age: S.age, paid: !!S.paid,
+      type: T[0], key: R.key, mbti: R.mbti.code, country: c[0], age: S.age, paid: !!S.paid,
       createdAt: window.firebase.firestore.FieldValue.serverTimestamp(),
     });
   } catch { /* 기록 저장 실패는 게임 진행을 막지 않아요 */ }
@@ -352,7 +352,24 @@ function analyze() {
     const avg = win.reduce((s, h) => s + h[2], 0) / win.length;
     if (!prime || avg > prime[1]) prime = [S.hist[i][0], avg];
   }
-  return { sc, mx, key, lean, best, worst, prime, enough: S.ans.length >= 4 };
+  return { sc, mx, key, lean, best, worst, prime, mbti: mbti(), enough: S.ans.length >= 4 };
+}
+
+// MBTI 스타일 추정: 각 질문에서 고른 보기가 그 질문 보기들의 평균보다 어느 쪽으로 기울었는지 더해요
+function mbti() {
+  const axes = MBTI_AXES.map(([A, B, an, bn]) => {
+    let d = 0, mx = 0, last = 0;
+    S.ans.forEach(({ q, k }) => {
+      const v = MBTI_MAP[q].map(o => (o.includes(A) ? 1 : 0) - (o.includes(B) ? 1 : 0));
+      const mean = v.reduce((x, y) => x + y, 0) / v.length;
+      d += v[k] - mean; mx += Math.max(...v.map(x => Math.abs(x - mean)));
+      if (v[k] - mean) last = v[k] - mean;
+    });
+    const first = d > 0 || (d === 0 && last >= 0);
+    const p = mx ? Math.round(50 + Math.abs(d) / mx * 50) : 50;
+    return { A, B, an, bn, first, p };
+  });
+  return { code: axes.map(x => x.first ? x.A : x.B).join(''), axes };
 }
 
 // ── 결과 화면 ─────────────────────────────────────────
@@ -439,6 +456,15 @@ function reportHTML(R, T, X) {
     </section>
     <section class="sec"><h2>성향 분석</h2><div class="axes">${axes}</div></section>
     <section class="sec">
+      <h2>MBTI 스타일 성향</h2>
+      <div class="mbti"><span class="code">${R.mbti.code}</span><div><b>${MBTI_TYPES[R.mbti.code][0]}</b><p>${MBTI_TYPES[R.mbti.code][1]}</p></div></div>
+      <div class="axes">${R.mbti.axes.map(x => {
+        const w = Math.max(2, (x.p - 50));
+        return `<div class="axis"><div class="lb"><span>${x.first ? `<b>${x.A} ${x.an} ${x.p}%</b>` : `${x.A} ${x.an}`}</span><span>${x.first ? `${x.B} ${x.bn}` : `<b>${x.B} ${x.bn} ${x.p}%</b>`}</span></div>
+          <div class="axbar"><i style="${x.first ? `right:50%;width:${w}%` : `left:50%;width:${w}%`}"></i></div></div>`; }).join('')}</div>
+      <p class="note">공식 MBTI® 검사가 아니에요. 시뮬레이션에서 고른 선택으로 추정한 참고용 결과예요.</p>
+    </section>
+    <section class="sec">
       <h2>인생 그래프</h2>
       <svg class="chart" id="chart" role="img" aria-label="나이에 따른 건강, 행복, 형편, 관계 변화"></svg>
     </section>
@@ -485,7 +511,7 @@ function paySheet(R) {
     ${PAYMENT_TEST_MODE ? '<span class="testbadge">테스트 모드 · 실제로 돈이 나가지 않아요</span>' : ''}
     <h2>전체 결과 열기</h2>
     <div class="price">${won(PRICE)}</div>
-    <ul class="incl"><li>내 사진으로 만든 LIFE TYPE 포스터 (저장·공유)</li><li>시뮬레이션을 통한 내 성향 상세 분석</li><li>인생 그래프와 하이라이트</li><li>일·사랑·스트레스 유형과 궁합</li></ul>
+    <ul class="incl"><li>내 사진으로 만든 LIFE TYPE 포스터 (저장·공유)</li><li>시뮬레이션을 통한 내 성향 상세 분석</li><li>MBTI 스타일 성향 추정</li><li>인생 그래프와 하이라이트</li><li>일·사랑·스트레스 유형과 궁합</li></ul>
     <div class="opts">
       <button class="btn blue" id="paynow">${PAYMENT_TEST_MODE ? '테스트 결제 완료하기' : '결제하기'}</button>
       <button class="ghost" id="paycancel">다음에 할게요</button>
@@ -610,7 +636,7 @@ async function makePoster(T) {
   ctx.save(); rr(cx, cy, cw, ch, 26); ctx.clip(); ctx.drawImage(fg, cx, cy); ctx.restore();
   // 5. 손글씨와 유형 이름
   ctx.fillStyle = '#fff'; ctx.textAlign = 'left';
-  ctx.font = '34px Anton'; ctx.fillText('LIFE TYPE', 46, H - 120);
+  ctx.font = '34px Anton'; ctx.fillText(`LIFE TYPE · ${analyze().mbti.code}`, 46, H - 120);
   ctx.font = '58px "Black Han Sans"'; ctx.fillText(T[0], 46, H - 58);
 }
 
