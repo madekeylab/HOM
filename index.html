@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>인생게임</title>
+<meta name="claude:search" content="2~4명이 주사위를 굴려 진로, 취업, 결혼, 내 집 마련, 은퇴까지 인생을 달리는 보드게임입니다. 컴퓨터 플레이어와 함께할 수 있고 돈과 행복 점수로 승부를 가립니다. 지그재그 칸 보드와 주사위, 선택 카드로 구성된 인생 보드게임.">
 <style>
   :root {
     --bg: #f6f1e7; --ink: #2b2620; --muted: #7a6f60; --line: #d9cfbd; --card: #fffdf8;
@@ -243,7 +244,7 @@ function renderSetup() {
 }
 
 $('#startBtn').onclick = startGame;
-$('#restartBtn').onclick = () => { if (confirm('지금 게임을 끝내고 새로 시작할까요?')) location.reload(); };
+$('#restartBtn').onclick = () => location.reload();
 $('#rollBtn').onclick = () => takeTurn();
 
 async function startGame() {
