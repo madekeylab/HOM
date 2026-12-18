@@ -899,7 +899,7 @@ function typeCards(mine) {
     const axes = ['a', 'b', 'c', 'd'].map((x, i) => AX[x][k[i] === '1' ? 0 : 1]);
     return `<article class="tcard${me ? ' mine' : ''}" style="--tc:${TYPE_COLORS[k]}">
       ${me ? '<span class="ribbon">★ 나의 유형</span>' : ''}
-      <div class="art" aria-hidden="true">${strands(14, 300, 180)}<span class="obj">${icon}</span><span class="chr">${chr}</span></div>
+      <div class="art"><img src="assets/types/${k}.webp" alt="${obj}${josa(obj, "을", "를")} 든 ${name} 일러스트" loading="lazy"><span class="obj">${icon} ${obj}</span></div>
       <div class="tbody">
         <h3>${name}</h3>
         <p class="line">${line}</p>
