@@ -158,10 +158,11 @@ function intro() {
             <div class="fields">
               <input id="nm" maxlength="12" placeholder="이름 (예: 김민지)" value="${esc(S.name)}" aria-label="이름">
               <input id="en" maxlength="14" placeholder="포스터에 들어갈 영문 이름" value="${esc(S.en)}" aria-label="영문 이름" autocapitalize="characters">
+              <input id="myage" type="number" inputmode="numeric" min="5" max="110" placeholder="지금 내 나이 (예: 27)" value="${S.myAge || ''}" aria-label="지금 내 나이">
             </div>
           </div>
           <button class="btn blue go" id="go">태어나기 <span aria-hidden="true">→</span></button>
-          <small class="hint">성은 빼고 이름만 영문으로 들어가요 · 사진은 이 기기 안에서만 쓰여요</small>
+          <small class="hint">성은 빼고 이름만 영문으로 들어가요 · 나이는 인생 그래프에 '지금 나'를 표시하는 데 써요 · 사진은 이 기기 안에서만 쓰여요</small>
         </div>
         <div id="hist" class="hist"></div>`}
       </div>
@@ -175,7 +176,11 @@ function intro() {
   };
   $('en').oninput = e => { S.en = e.target.value.replace(/[^A-Za-z ]/g, ''); S.enTouched = !!S.en; e.target.value = S.en; save(); };
   $('file').onchange = e => { const f = e.target.files[0]; if (f) loadPhoto(f); };
-  $('go').onclick = born;
+  $('myage').oninput = e => { const v = parseInt(e.target.value, 10); S.myAge = v >= 5 && v <= 110 ? v : null; save(); };
+  $('go').onclick = () => {
+    if (!S.myAge) { toast('지금 나이를 입력해 주세요 (5–110세)'); $('myage').focus(); return; }
+    born();
+  };
   document.querySelectorAll('.sexsel [data-s]').forEach(b => b.onclick = () => {
     if (S.sex === b.dataset.s) return;
     S.sex = b.dataset.s; save();
@@ -371,6 +376,8 @@ function tick() {
   if (p) ask(p.q, p.age); else run();
 }
 
+// 질문 속 {상대}를 성별에 맞게 바꿔요
+const fillQ = t => t.replace(/\{상대\}/g, S.sex === 'm' ? '여자' : '남자');
 function ask(qi, age) {
   stop();
   const [, text, opts, emo] = Q[qi];
@@ -378,8 +385,8 @@ function ask(qi, age) {
     ${strands(30, 600, 300)}
     <div class="giant" aria-hidden="true">${age}</div>
     <span class="stage">${emo} ${age}세 · ${stageName(age)}</span>
-    <h2>${text}</h2>
-    <div class="opts">${opts.map((o, k) => `<button class="opt" data-k="${k}">${o[0]}</button>`).join('')}</div>`;
+    <h2>${fillQ(text)}</h2>
+    <div class="opts">${opts.map((o, k) => `<button class="opt" data-k="${k}">${fillQ(o[0])}</button>`).join('')}</div>`;
   $('sheet').classList.add('show');
   $('card').querySelectorAll('.opt').forEach(b => b.onclick = () => {
     const k = +b.dataset.k, eff = opts[k][1];
@@ -387,7 +394,7 @@ function ask(qi, age) {
     const dl = { r: (eff.b || 0) * 2, j: 1 - (eff.d || 0), m: (eff.d || 0) * 3 + (eff.a > 0 ? rnd(15) - 6 : 1), h: (eff.d > 0 ? -2 : 1) + (eff.c > 0 ? 1 : 0) };
     applyDelta(dl);
     const note = choiceEffects(qi, k);
-    addLog([age, opts[k][0], dl, true, note.text]);
+    addLog([age, fillQ(opts[k][0]), dl, true, note.text]);
     note.logs.forEach(addLog);
     S.album.push({ age, q: qi, k });
     $('sheet').classList.remove('show');
@@ -620,11 +627,11 @@ async function drawScene(cv, it) {
   ctx.beginPath(); ctx.roundRect ? ctx.roundRect(24, H - 196, W - 48, 172, 26) : ctx.rect(24, H - 196, W - 48, 172); ctx.fill();
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#6f6570';
   ctx.font = '24px "Gowun Dodum",sans-serif';
-  let cap = `${it.age}세 · ${stageName(it.age)} · ${qtext}`;
+  let cap = `${it.age}세 · ${stageName(it.age)} · ${fillQ(qtext)}`;
   while (ctx.measureText(cap).width > W - 220 && cap.length > 4) cap = cap.slice(0, -2) + '…';
   ctx.fillText(cap, 48, H - 150);
   ctx.fillStyle = '#2f3047'; ctx.font = '38px "Black Han Sans",sans-serif';
-  const words = opt[0].split(' '), lines = ['']; 
+  const words = fillQ(opt[0]).split(' '), lines = ['']; 
   words.forEach(w => { const t = lines[lines.length - 1] ? lines[lines.length - 1] + ' ' + w : w; if (ctx.measureText(t).width > W - 96 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = t; });
   lines.slice(0, 2).forEach((l, i) => ctx.fillText(l, 48, H - 96 + i * 46));
   ctx.font = '22px Anton'; ctx.fillStyle = '#8ea7de'; ctx.textAlign = 'right';
@@ -688,21 +695,38 @@ function analyze() {
   return { sc, mx, key, lean, best, worst, prime, mbti: mbti(), enough: S.ans.length >= 4 };
 }
 
-// MBTI 스타일 추정: 각 질문에서 고른 보기가 그 질문 보기들의 평균보다 어느 쪽으로 기울었는지 더해요
+// MBTI 스타일 추정
+// 1) 질문마다 고른 보기가 그 질문 보기들의 평균에서 어느 쪽으로 벗어났는지(편차)를 더해요 → 보기 구성 때문에 생기는 쏠림을 없애요
+// 2) 선호 명확도 = |편차 합| ÷ 가능한 최대 편차. 공식 MBTI의 선호 명확도처럼 '얼마나 일관되게 한쪽을 골랐나'이지 능력의 크기가 아니에요
+// 3) 일관성 = 그 축이 갈린 문항 중 최종 방향과 같은 쪽을 고른 비율, 근거 = 방향을 가장 크게 움직인 선택
+const CLARITY = [[.2, '약간'], [.45, '보통'], [.7, '분명'], [2, '매우 분명']];
 function mbti() {
+  const ageOf = q => (S.album.find(a => a.q === q) || S.plan?.find(p => p.q === q) || {}).age;
   const axes = MBTI_AXES.map(([A, B, an, bn]) => {
     let d = 0, mx = 0, last = 0;
+    const items = [];
     S.ans.forEach(({ q, k }) => {
       const v = Q[q][2].map(([, , o]) => (o.includes(A) ? 1 : 0) - (o.includes(B) ? 1 : 0));
-      const mean = v.reduce((x, y) => x + y, 0) / v.length;
-      d += v[k] - mean; mx += Math.max(...v.map(x => Math.abs(x - mean)));
-      if (v[k] - mean) last = v[k] - mean;
+      const mean = v.reduce((x, y) => x + y, 0) / v.length, m = Math.max(...v.map(x => Math.abs(x - mean)));
+      if (!m) return;
+      const dev = v[k] - mean;
+      d += dev; mx += m;
+      if (dev) last = dev;
+      items.push({ q, k, dev, age: ageOf(q), text: fillQ(Q[q][2][k][0]) });
     });
-    const first = d > 0 || (d === 0 && last >= 0);
-    const p = mx ? Math.round(50 + Math.abs(d) / mx * 50) : 50;
-    return { A, B, an, bn, first, p };
+    const first = d > 0 || (d === 0 && last >= 0), sg = first ? 1 : -1;
+    const ci = mx ? Math.abs(d) / mx : 0, p = Math.round(50 + ci * 50);
+    const moved = items.filter(it => it.dev), agree = moved.filter(it => Math.sign(it.dev) === sg).length;
+    const cons = moved.length ? agree / moved.length : 0;
+    const ev = moved.filter(it => Math.sign(it.dev) === sg).sort((x, y) => Math.abs(y.dev) - Math.abs(x.dev)).slice(0, 2);
+    const against = moved.filter(it => Math.sign(it.dev) !== sg).sort((x, y) => Math.abs(y.dev) - Math.abs(x.dev))[0];
+    const clarity = CLARITY.find(([t]) => ci < t)[1];
+    return { A, B, an, bn, first, p, ci, clarity, n: items.length, moved: moved.length, agree, cons, ev, against };
   });
-  return { code: axes.map(x => x.first ? x.A : x.B).join(''), axes };
+  const code = axes.map(x => x.first ? x.A : x.B).join('');
+  const minN = Math.min(...axes.map(x => x.n)), avgCons = axes.reduce((a, x) => a + x.cons, 0) / 4;
+  const rel = minN >= 6 && avgCons >= .7 ? '높음' : minN >= 4 && avgCons >= .55 ? '보통' : '낮음';
+  return { code, axes, minN, avgCons, rel, items: S.ans.length };
 }
 
 // ── 결과 화면 ─────────────────────────────────────────
@@ -721,8 +745,8 @@ function result() {
         <div class="res-txt">
           <div class="who">${c[0]}에서 ${S.age}년을 살다 간 ${nm}의 LIFE TYPE은</div>
           <h1 class="giant">${R.enough ? T[0] : '짧은 꿈'}</h1>
-          ${R.enough ? `<div class="typechip" style="--tc:${TYPE_COLORS[R.key]}"><span>LIFE TYPE · ${R.mbti.code}</span><b>${T[0]}</b></div>
-          <div class="kw">${X.kw.map(k => `<span>#${k}</span>`).join('')}</div>` : ''}
+          ${R.enough ? `<div class="typechip" style="--tc:${TYPE_COLORS[R.key]}"><span>LIFE TYPE × MBTI</span><b>${T[0]} · ${R.mbti.code}</b></div>
+          <div class="kw">${tagsHTML(R.key)}</div>` : ''}
           <div class="sign">${R.enough ? '이게 나야' : '다음 생에서 다시 만나'}</div>
         </div>
       </div>
@@ -787,8 +811,8 @@ function reportHTML(R, T, X) {
       </div>
     </section>
     <section class="sec">
-      <h2>${T[0]}${josa(T[0], '은', '는')} 어떤 사람일까</h2>
-      <div class="kw">${X.kw.map(k => `<span>#${k}</span>`).join('')}</div>
+      <h2>${T[0]} · ${R.mbti.code}${josa(R.mbti.code, '은', '는')} 어떤 사람일까</h2>
+      <div class="kw">${tagsHTML(R.key)}</div>
       <div class="intro-txt">${D.intro.map(p => `<p>${p}</p>`).join('')}</div>
       <div class="cols two">
         <div class="box good"><h3>✨ 빛나는 점</h3><p class="muted" style="margin:0 0 8px">${T[3]}</p>
@@ -798,20 +822,13 @@ function reportHTML(R, T, X) {
       </div>
     </section>
     <section class="sec"><h2>성향 분석</h2><div class="axes">${axes}</div></section>
-    <section class="sec">
-      <h2>MBTI 스타일 성향</h2>
-      <div class="mbti"><span class="code">${R.mbti.code}</span><div><b>${MBTI_TYPES[R.mbti.code][0]}</b><p>${MBTI_TYPES[R.mbti.code][1]}</p></div></div>
-      <div class="axes">${R.mbti.axes.map(x => {
-        const w = Math.max(2, (x.p - 50));
-        return `<div class="axis"><div class="lb"><span>${x.first ? `<b>${x.A} ${x.an} ${x.p}%</b>` : `${x.A} ${x.an}`}</span><span>${x.first ? `${x.B} ${x.bn}` : `<b>${x.B} ${x.bn} ${x.p}%</b>`}</span></div>
-          <div class="axbar"><i style="${x.first ? `right:50%;width:${w}%` : `left:50%;width:${w}%`}"></i></div></div>`; }).join('')}</div>
-      <p class="note">공식 MBTI® 검사가 아니에요. 시뮬레이션에서 고른 선택으로 추정한 참고용 결과예요.</p>
-    </section>
+${mbtiHTML(R)}
     <section class="sec">
       <h2>인생 그래프</h2>
-      <svg class="chart" id="chart" role="img" aria-label="나이에 따른 건강, 행복, 형편, 관계 변화"></svg>
-    </section>
-${lifeReport(R)}
+      <p class="muted" style="margin-top:0">점선은 지금 ${nm}의 나이(${S.myAge || '-'}세)예요. 시뮬레이션 속 인생에서 지금 내 나이대가 어디쯤인지 보여줘요.</p>
+      <svg class="chart" id="chart" role="img" aria-label="나이에 따른 건강, 행복, 형편, 관계 변화와 지금 내 나이 표시"></svg>
+      ${ageCompare()}
+    </section>${lifeReport(R)}
     <section class="sec">
       <h2>인생 하이라이트</h2>
       <div class="cols">
@@ -914,10 +931,85 @@ function drawWealth() {
   g += `<text x="4" y="${y(hi) + 10}">${man(hi)}</text>`;
   if (lo < 0) g += `<text x="4" y="${y(lo)}">${man(lo)}</text>`;
   const pts = S.wh.map(w => `${x(w[0]).toFixed(1)},${y(w[1]).toFixed(1)}`).join(' ');
+  g += nowMark(x, Tp, H, B, maxA);
   g += `<polygon points="${x(0)},${y(0)} ${pts} ${x(S.wh[S.wh.length - 1][0])},${y(0)}" fill="var(--tc,#ffd6a5)" opacity=".55"/>`;
   g += `<polyline points="${pts}" fill="none" stroke="var(--navy)" stroke-width="2.5" stroke-linejoin="round"/>`;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
   svg.innerHTML = g;
+}
+
+const tagsHTML = k => (TYPE_TAGS[k] || EXTRA[k].kw).map(t => `<span>#${t}</span>`).join('');
+
+function mbtiHTML(R) {
+  const M = R.mbti, D = MBTI_DETAIL[M.code], N = MBTI_TYPES[M.code];
+  const role = ['주기능', '부기능', '3차 기능', '열등 기능'];
+  const q = t => `‘${esc(t)}’`;
+  const axes = M.axes.map(x => {
+    const w = Math.max(2, x.p - 50), W = x.first ? x.A : x.B, wn = x.first ? x.an : x.bn;
+    const ev = x.ev.map(e => `<li><span>${e.age ?? '-'}세</span>${q(e.text)}</li>`).join('');
+    return `<div class="axis mx">
+      <div class="lb"><span>${x.first ? `<b>${x.A} ${x.an} ${x.p}%</b>` : `${x.A} ${x.an}`}</span><span>${x.first ? `${x.B} ${x.bn}` : `<b>${x.B} ${x.bn} ${x.p}%</b>`}</span></div>
+      <div class="axbar"><i style="${x.first ? `right:50%;width:${w}%` : `left:50%;width:${w}%`}"></i></div>
+      <div class="mstat"><span>선호 명확도 <b>${x.clarity}</b></span><span>일관성 <b>${Math.round(x.cons * 100)}%</b> (${x.moved}문항 중 ${x.agree})</span><span>측정 문항 <b>${x.n}개</b></span></div>
+      ${ev ? `<p class="muted" style="margin:6px 0 2px">${W}(${wn}) 쪽으로 기울게 한 선택</p><ul class="tl ev">${ev}</ul>` : ''}
+      ${x.against ? `<p class="muted small">반대로 기운 선택도 있었어요: ${x.against.age ?? '-'}세 ${q(x.against.text)}</p>` : ''}
+    </div>`;
+  }).join('');
+  return `
+    <section class="sec">
+      <h2>MBTI 스타일 정밀 분석</h2>
+      <div class="mbti"><span class="code">${M.code}</span><div><b>${TYPES[R.key][0]} · ${M.code} · ${N[0]}</b><p>${N[1]}</p></div></div>
+      <p>${D.core}</p>
+      <div class="rel rel-${M.rel === '높음' ? 'hi' : M.rel === '보통' ? 'mid' : 'lo'}">
+        <span>결과 신뢰도 <b>${M.rel}</b></span><span>응답 ${M.items}개</span><span>축마다 최소 ${M.minN}문항</span><span>평균 일관성 ${Math.round(M.avgCons * 100)}%</span>
+      </div>
+      <h3>인지 기능 순서</h3>
+      <div class="fnstack">${D.fn.map((f, i) => `<div class="fn"><small>${role[i]}</small><b>${f}</b><span>${FN_NAMES[f][0]}</span><p>${FN_NAMES[f][1]}</p></div>`).join('')}</div>
+      <h3>네 가지 선호 지표</h3>
+      <div class="axes">${axes}</div>
+      <div class="cols two">
+        <div class="box good"><h3>💪 강점</h3><ul class="plist">${D.st.map(t => `<li><b>${t}</b></li>`).join('')}</ul></div>
+        <div class="box care"><h3>🌀 약점</h3><ul class="plist">${D.wk.map(t => `<li><b>${t}</b></li>`).join('')}</ul></div>
+      </div>
+      <h3>어울리는 일</h3>
+      <div class="kw">${D.jobs.map(t => `<span>${t}</span>`).join('')}</div>
+      <div class="cols">
+        <div class="box"><h3>사랑할 때</h3><p>${D.love}</p></div>
+        <div class="box"><h3>스트레스 받으면</h3><p>${D.stress}</p></div>
+        <div class="box"><h3>성장 포인트</h3><p>${D.grow}</p></div>
+      </div>
+      <p class="note">어떻게 계산했나요? 질문마다 고른 보기가 그 질문 보기들의 평균에서 어느 쪽으로 벗어났는지 더해 보기 구성의 쏠림을 없앴어요.
+        <b>선호 명확도</b>는 한쪽을 얼마나 일관되게 골랐는지이지, 그 능력이 얼마나 뛰어난지가 아니에요. 인지 기능 순서는 유형 역동(주기능·부기능·3차·열등) 이론을 따랐어요.
+        공식 MBTI® 검사가 아니고 검증된 심리검사도 아니에요. 재미와 자기 이해를 위한 참고용이에요. 신뢰도가 '낮음'이면 다시 태어나 한 번 더 해 보면 더 정확해져요.</p>
+    </section>`;
+}
+
+// 지금 내 나이 때, 시뮬레이션 속 나는 어땠을까
+function ageCompare() {
+  if (!S.myAge) return '';
+  const a = Math.min(S.myAge, S.age), h = S.hist.filter(x => x[0] <= a).pop() || S.hist[0];
+  const w = (S.wh.filter(x => x[0] <= a).pop() || [0, 0])[1];
+  const job = S.career.filter(([x]) => x <= a).pop();
+  const picks = S.album.filter(x => x.age <= a), lastPick = picks[picks.length - 1];
+  const lived = S.myAge <= S.age;
+  const pctLife = Math.round(S.myAge / S.age * 100);
+  return `<div class="agecmp">
+    <h3>📍 지금 나 ${S.myAge}세 ${lived ? `— 이 인생의 ${pctLife}% 지점` : `— 이 인생은 ${S.age}세에 끝났어요`}</h3>
+    <p class="muted" style="margin:0 0 10px">${lived ? `${S.myAge}세의 ${esc(nameOf())}${josa(nameOf(), '은', '는')} ${stageName(S.myAge)} 시기를 지나고 있어요. 이 시뮬레이션에서는 앞으로 ${S.age - S.myAge}년이 더 남아 있었어요.` : `시뮬레이션 속 나는 지금 내 나이까지 살지 못했어요. 마지막 ${S.age}세의 모습이에요.`}</p>
+    <div class="cols">
+      <div class="box"><h3>행복 · 건강</h3><span class="big-n">${Math.round(h[2])} · ${Math.round(h[1])}</span><p>관계 ${Math.round(h[4])} · 형편 ${Math.round(h[3])}</p></div>
+      <div class="box"><h3>자산</h3><span class="big-n">${man(w)}</span><p>${w > 0 ? '모아 둔 돈' : w < 0 ? '갚아야 할 빚' : '아직 모은 돈이 없어요'}</p></div>
+      <div class="box"><h3>하던 일</h3><span class="big-n" style="font-size:24px">${job ? esc(job[1]) : '학생 · 준비 중'}</span><p>${job ? `${job[0]}세부터` : '아직 일을 시작하기 전'}</p></div>
+    </div>
+    ${lastPick ? `<p style="margin:10px 0 0">그때까지 고른 선택 <b>${picks.length}개</b> · 가장 최근 선택: ${lastPick.age}세 ‘${esc(fillQ(Q[lastPick.q][2][lastPick.k][0]))}’</p>` : ''}
+  </div>`;
+}
+// 그래프에 '지금 나' 세로선
+function nowMark(x, Tp, H, B, maxA) {
+  if (!S.myAge) return '';
+  const a = Math.min(S.myAge, maxA), X = x(a), end = X > (x(maxA) + x(0)) / 2;
+  return `<line x1="${X}" y1="${Tp}" x2="${X}" y2="${H - B}" stroke="#d4a72c" stroke-width="2.5" stroke-dasharray="6 4"/>
+    <text x="${X + (end ? -6 : 6)}" y="${H - B - 8}" text-anchor="${end ? 'end' : 'start'}" style="fill:#9a7212;font-weight:700;paint-order:stroke;stroke:var(--paper);stroke-width:4px">지금 나 ${S.myAge}세${S.myAge > maxA ? ' ▶' : ''}</text>`;
 }
 
 function birthOdds() {
@@ -943,7 +1035,6 @@ function typeCards(mine) {
   const keys = Object.keys(TYPES);
   return [mine, ...keys.filter(k => k !== mine)].map(k => {
     const [name, line] = TYPES[k], [chr, icon, obj, mean] = TYPE_ART[k], me = k === mine;
-    const axes = ['a', 'b', 'c', 'd'].map((x, i) => AX[x][k[i] === '1' ? 0 : 1]);
     return `<article class="tcard${me ? ' mine' : ''}" style="--tc:${TYPE_COLORS[k]}">
       ${me ? '<span class="ribbon">★ 나의 유형</span>' : ''}
       <div class="art"><img src="${typeImg(k)}" alt="${obj}${josa(obj, "을", "를")} 든 ${name} 일러스트" loading="lazy"><span class="obj">${icon} ${obj}</span></div>
@@ -951,7 +1042,7 @@ function typeCards(mine) {
         <h3>${name}</h3>
         <p class="line">${line}</p>
         <p class="sym"><b>상징 물건 · ${obj}</b><br>${mean}</p>
-        <div class="tags">${[...new Set([...EXTRA[k].kw, ...axes])].map(t => `<span>#${t}</span>`).join('')}</div>
+        <div class="tags">${tagsHTML(k)}</div>
       </div>
     </article>`;
   }).join('');
@@ -965,7 +1056,7 @@ function paySheet(R) {
     ${PAYMENT_TEST_MODE ? '<span class="testbadge">테스트 모드 · 실제로 돈이 나가지 않아요</span>' : ''}
     <h2>전체 결과 열기</h2>
     <div class="price">${won(PRICE)}</div>
-    <ul class="incl"><li>내 사진으로 만든 LIFE TYPE 포스터 (저장·공유)</li><li>시뮬레이션을 통한 내 성향 상세 분석</li><li>MBTI 스타일 성향 추정</li><li>자산 관리 · 진로와 적성 · 기술 · 인맥 리포트</li><li>LIFE TYPE 16가지 유형 카드</li><li>인생 앨범 (선택한 장면 이미지 저장)</li><li>인생 그래프와 하이라이트</li><li>일·사랑·스트레스 유형과 궁합</li></ul>
+    <ul class="incl"><li>내 사진으로 만든 LIFE TYPE 포스터 (저장·공유)</li><li>시뮬레이션을 통한 내 성향 상세 분석</li><li>MBTI 스타일 분석: 인지기능 4단계 · 선호 명확도 · 응답 일관성 · 선택 근거</li><li>지금 내 나이가 인생 그래프의 어디쯤인지</li><li>유형별 키워드 10개</li><li>자산 관리 · 진로와 적성 · 기술 · 인맥 리포트</li><li>LIFE TYPE 16가지 유형 카드</li><li>인생 앨범 (선택한 장면 이미지 저장)</li><li>인생 그래프와 하이라이트</li><li>일·사랑·스트레스 유형과 궁합</li></ul>
     <div class="opts">
       <button class="btn blue" id="paynow">${PAYMENT_TEST_MODE ? '테스트 결제 완료하기' : '결제하기'}</button>
       <button class="ghost" id="paycancel">다음에 할게요</button>
@@ -1017,6 +1108,7 @@ function drawChart() {
     g += `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"/>`;
     labels.push([y(last[i]) + 4, name, col]);
   });
+  g += nowMark(x, Tp, H, B, maxA);
   labels.sort((p, q) => p[0] - q[0]).forEach((l, k, a) => { if (k && l[0] - a[k - 1][0] < 15) l[0] = a[k - 1][0] + 15; });
   labels.forEach(([ly, name, col]) => { g += `<text x="${x(last[0]) + 6}" y="${ly}" style="fill:${col};font-weight:700">${name}</text>`; });
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -1100,21 +1192,22 @@ async function makePoster(T) {
   // 5. 유형별 파스텔 배지
   const R = analyze(), tc = TYPE_COLORS[R.key];
   ctx.textAlign = 'left';
-  ctx.font = '36px Anton'; const l1 = `LIFE TYPE · ${R.mbti.code}`, w1 = ctx.measureText(l1).width;
-  ctx.font = '62px "Black Han Sans"'; const w2 = ctx.measureText(T[0]).width;
+  ctx.font = '36px Anton'; const l1 = 'LIFE TYPE × MBTI', w1 = ctx.measureText(l1).width;
+  const l2 = `${T[0]} ${R.mbti.code}`;
+  ctx.font = '62px "Black Han Sans"'; const w2 = ctx.measureText(l2).width;
   const pw = Math.max(w1, w2) + 76, ph = 168, px = 40, py = H - ph - 40;
   ctx.save(); ctx.shadowColor = 'rgba(47,48,71,.35)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8;
   ctx.fillStyle = tc; rr(px, py, pw, ph, 36); ctx.fill(); ctx.restore();
   ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.85)'; rr(px, py, pw, ph, 36); ctx.stroke();
   ctx.fillStyle = '#2f3047';
   ctx.font = '36px Anton'; ctx.fillText(l1, px + 38, py + 62);
-  ctx.font = '62px "Black Han Sans"'; ctx.fillText(T[0], px + 38, py + 136);
+  ctx.font = '62px "Black Han Sans"'; ctx.fillText(l2, px + 38, py + 136);
 }
 
 function posterBlob() { return new Promise(ok => $('pc').toBlob(ok, 'image/png')); }
 
 function renderShare(T) {
-  const text = `내 LIFE TYPE은 「${T[0]}」 — ${T[1]}. 너는 어떤 인생을 살게 될까?`;
+  const text = `내 LIFE TYPE은 「${T[0]} · ${analyze().mbti.code}」 — ${T[1]}. 너는 어떤 인생을 살게 될까?`;
   const u = encodeURIComponent(SHARE_URL), t = encodeURIComponent(text);
   const ic = (bg, fg, path, fill) => `<span class="ico" style="background:${bg};color:${fg}"><svg viewBox="0 0 24 24" aria-hidden="true" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}><path d="${path}"/></svg></span>`;
   const BUBBLE = 'M12 4C7 4 3 7.2 3 11.2c0 2.6 1.7 4.9 4.3 6.2l-.8 3c-.1.4.3.6.6.4l3.6-2.4c.4 0 .9.1 1.3.1 5 0 9-3.2 9-7.3S17 4 12 4z';
