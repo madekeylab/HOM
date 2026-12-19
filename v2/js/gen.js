@@ -27,9 +27,16 @@ const AIGEN = (() => {
     if (age < 60) return `a ${f ? 'woman' : 'man'} in ${f ? 'her' : 'his'} ${dec}s`;
     return `an elderly ${f ? 'woman' : 'man'} in ${f ? 'her' : 'his'} ${dec}s with gray hair`;
   }
+  // 고른 선택지 문구의 핵심 키워드를 먼저, 모자라면 질문 문구에서 채워요 (최대 5개)
+  function keys(it) {
+    const q = Q[it.q], pick = keywordsOf(q[2][it.k][0], 5);
+    const more = keywordsOf(q[1], 5).filter(x => !pick.some(p => p.en === x.en || p.ko.includes(x.ko) || x.ko.includes(p.ko)));
+    return pick.concat(more).slice(0, 5);
+  }
   function prompt(it, ctx) {
     const [scene, acts] = QE[it.q] || ['', []];
-    return `${STYLE}, ${subject(it.age, ctx.sex)} ${acts[it.k] || ''}, ${scene}, set in ${ctx.country}, ${FRAME}`;
+    const kw = keys(it).map(k => k.en).join(', ');
+    return `${STYLE}, ${subject(it.age, ctx.sex)} ${acts[it.k] || ''}, ${scene}, key elements in the picture: ${kw}, set in ${ctx.country}, ${FRAME}`;
   }
 
   async function dataUrlToBlob(u) { return (await fetch(u)).blob(); }
@@ -143,6 +150,7 @@ const AIGEN = (() => {
     on(f) { listeners.add(f); return () => listeners.delete(f); },
     clear() { queue.length = 0; jobs.forEach(j => j.url && URL.revokeObjectURL(j.url)); jobs.clear(); faceOff = ''; },
     prompt,
+    keys,
     _face: byFace,
   };
 })();

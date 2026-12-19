@@ -1067,7 +1067,7 @@ function renderAI() {
   $('aistat').innerHTML = `<b>AI 그림 ${done} / ${S.album.length}장</b>${face ? ` · 내 얼굴 반영 ${face}장` : ''}${busy ? ' · <span class="spin" aria-hidden="true"></span> 그리는 중이에요. 이 화면을 열어 두면 차례로 채워져요' : ''}${fail && !busy ? ` · AI 서버에 연결하지 못한 ${fail}장은 기본 그림으로 보여 줘요 <button class="ghost sm" id="airetry">모두 다시 그리기</button>` : ''}${S.photo && S.aiok && !busy && done > face ? `<br><span class="muted">${AIGEN.faceOff() ? AIGEN.faceOff() + ' ' : '무료 한도를 아끼려고 인생 시기마다 첫 장면에만 얼굴을 넣었어요. '}얼굴이 없는 ${done - face}장은</span> <button class="ghost sm" id="aiface">내 얼굴로 다시 그리기</button>` : ''}`;
   g.innerHTML = S.album.map((it, i) => {
     const j = st[i], ch = esc(fillQ(Q[it.q][2][it.k][0]));
-    const cap = `<figcaption><b>${it.age}세</b>${ch}</figcaption>`;
+    const cap = `<figcaption><b>${it.age}세</b>${ch}<span class="aikw">${AIGEN.keys(it).map(k => `#${k.ko}`).join(' ')}</span></figcaption>`;
     if (j.st === 'ok') return `<figure class="aicard"><button data-i="${i}" aria-label="${it.age}세 장면 크게 보기"><img src="${j.url}" alt="${it.age}세, ${esc(fillQ(Q[it.q][1]))} · ${ch} 장면 그림"><span class="tag">${j.face ? '내 얼굴' : '일러스트'}</span></button>${cap}</figure>`;
     if (j.st === 'fail') return `<figure class="aicard"><button data-c="${i}" aria-label="${it.age}세 기본 장면 크게 보기"><canvas></canvas><span class="tag">기본 그림</span></button>${cap}</figure>`;
     return `<figure class="aicard"><div class="ph"><span class="spin" aria-hidden="true"></span>${j.st === 'run' ? '그리는 중…' : '차례를 기다려요'}</div>${cap}</figure>`;
