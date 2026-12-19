@@ -83,7 +83,7 @@ const AIGEN = (() => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   async function byText(p, seed) {
     const u = `https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=${W}&height=${H}&seed=${seed}&nologo=true`;
-    for (let tries = 0; tries < 6; tries++) {
+    for (let tries = 0; tries < 10; tries++) {
       const wait = lastText + 46000 - Date.now();
       if (wait > 0) await sleep(wait);
       lastText = Date.now();
