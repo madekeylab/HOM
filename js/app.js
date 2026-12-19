@@ -940,31 +940,61 @@ function drawWealth() {
 
 const tagsHTML = k => (TYPE_TAGS[k] || EXTRA[k].kw).map(t => `<span>#${t}</span>`).join('');
 
+// 성향 글자별 풀이
+const MB_WORD = {
+  E: ['외향', '사람들 속에서 에너지를 얻고, 생각을 말하면서 정리하는'], I: ['내향', '혼자만의 시간에서 힘을 채우고, 충분히 생각한 뒤 움직이는'],
+  S: ['감각', '눈앞의 현실과 직접 겪은 경험을 믿는'], N: ['직관', '보이지 않는 가능성과 큰 그림을 먼저 보는'],
+  T: ['사고', '논리와 원칙을 기준으로 판단하는'], F: ['감정', '사람의 마음과 내 가치를 기준으로 판단하는'],
+  J: ['판단', '미리 정하고 계획대로 끝맺는 것이 편한'], P: ['인식', '열어 두고 상황에 맞춰 움직이는 것이 편한']
+};
+const FN_WORD = { S: '감각', N: '직관', T: '사고', F: '감정' };
 function mbtiHTML(R) {
-  const M = R.mbti, D = MBTI_DETAIL[M.code], N = MBTI_TYPES[M.code];
+  const M = R.mbti, D = MBTI_DETAIL[M.code], N = MBTI_TYPES[M.code], c = M.code;
   const role = ['주기능', '부기능', '3차 기능', '열등 기능'];
   const q = t => `‘${esc(t)}’`;
   const axes = M.axes.map(x => {
-    const w = Math.max(2, x.p - 50), W = x.first ? x.A : x.B, wn = x.first ? x.an : x.bn;
-    const ev = x.ev.map(e => `<li><span>${e.age ?? '-'}세</span>${q(e.text)}</li>`).join('');
+    const w = Math.max(2, x.p - 50), W = x.first ? x.A : x.B, O = x.first ? x.B : x.A;
+    const evs = x.ev.map(e => `${e.age ?? '-'}세에 ${q(e.text)}`);
+    const lead = {
+      '약간': `${W}(${MB_WORD[W][0]})와 ${O}(${MB_WORD[O][0]}) 사이에서 거의 반반이었어요. 상황에 따라 양쪽을 오가는 편이지만, 조금 더 자주 ${MB_WORD[W][1]} 쪽을 골랐어요.`,
+      '보통': `${W}(${MB_WORD[W][0]}) 쪽이 어느 정도 드러났어요. 대체로 ${MB_WORD[W][1]} 사람이에요.`,
+      '분명': `${W}(${MB_WORD[W][0]}) 쪽이 분명하게 나타났어요. 인생의 여러 시기에서 꾸준히 ${MB_WORD[W][1]} 선택을 했어요.`,
+      '매우 분명': `${W}(${MB_WORD[W][0]}) 쪽이 아주 일관되게 나타났어요. 어느 나이에서든 ${MB_WORD[W][1]} 모습이 흔들리지 않았어요.`
+    }[x.clarity];
+    const ev = evs.length ? ` ${evs.join(', ')}를 고른 순간이 대표적이에요.` : '';
+    const ag = x.against ? ` 다만 ${x.against.age ?? '-'}세에 ${q(x.against.text)}를 고른 것처럼, ${MB_WORD[O][1]} 면도 함께 갖고 있어요.` : '';
     return `<div class="axis mx">
       <div class="lb"><span>${x.first ? `<b>${x.A} ${x.an} ${x.p}%</b>` : `${x.A} ${x.an}`}</span><span>${x.first ? `${x.B} ${x.bn}` : `<b>${x.B} ${x.bn} ${x.p}%</b>`}</span></div>
       <div class="axbar"><i style="${x.first ? `right:50%;width:${w}%` : `left:50%;width:${w}%`}"></i></div>
-      <div class="mstat"><span>선호 명확도 <b>${x.clarity}</b></span><span>일관성 <b>${Math.round(x.cons * 100)}%</b> (${x.moved}문항 중 ${x.agree})</span><span>측정 문항 <b>${x.n}개</b></span></div>
-      ${ev ? `<p class="muted" style="margin:6px 0 2px">${W}(${wn}) 쪽으로 기울게 한 선택</p><ul class="tl ev">${ev}</ul>` : ''}
-      ${x.against ? `<p class="muted small">반대로 기운 선택도 있었어요: ${x.against.age ?? '-'}세 ${q(x.against.text)}</p>` : ''}
+      <p>${lead}${ev}${ag}</p>
     </div>`;
   }).join('');
+  // 전체 요약도 문장으로 (영문 글자 뒤 조사: N(엔)만 '은')
+  const lj = a => /N$/.test(a[a.length - 1]) ? '은' : '는';
+  const clear = M.axes.filter(x => x.clarity === '분명' || x.clarity === '매우 분명').map(x => x.first ? x.A : x.B);
+  const soft = M.axes.filter(x => x.clarity === '약간').map(x => x.first ? x.A : x.B);
+  const summary = (clear.length ? `${c} 네 글자 중 <b>${clear.join('·')}</b>${lj(clear)} 인생 내내 뚜렷하게 드러난 ${esc(nameOf())}의 중심이에요. ` : '')
+    + (soft.length ? `<b>${soft.join('·')}</b>${lj(soft)} 반대쪽과 거의 비슷하게 나와서, 그날의 상황이나 함께 있는 사람에 따라 다르게 나타날 수 있어요. 한 번 더 태어나 보면 이 글자가 바뀌는지 확인해 볼 수 있어요.`
+      : clear.length === 4 ? '네 가지 모두 한쪽으로 또렷하게 기울어, 자기 색이 분명한 사람이에요.' : '양쪽을 모두 쓸 줄 아는 균형 잡힌 사람이에요.');
+  // 인지 기능을 코드에서 어떻게 읽는지
+  const [ei, , , jp] = c, ext = D.fn.find(f => f[1] === 'e');
+  const how = `${c}의 마지막 글자 <b>${jp}</b>는 바깥 세상을 대할 때 ${jp === 'J' ? '판단 기능(사고·감정)' : '인식 기능(감각·직관)'}을 쓴다는 뜻이라, 외향으로 쓰는 기능은 <b>${ext}</b>(외향 ${FN_WORD[ext[0]]})예요.
+    첫 글자 <b>${ei}</b>는 ${ei === 'E' ? '그 외향 기능이 가장 중심(주기능)이라는 뜻' : '중심이 안쪽에 있다는 뜻이라, 내향 기능이 주기능이고 외향 기능은 부기능'}이에요.
+    그래서 ${c}의 순서는 <b>${D.fn.join(' → ')}</b>예요. 기능 이름의 대문자는 무엇을 하는지(S 감각, N 직관, T 사고, F 감정), 소문자 e/i는 그 힘을 바깥(외향)과 안쪽(내향) 중 어디에 쓰는지를 나타내요.
+    그러니 MBTI 첫 글자 E/I와 기능의 e/i는 같은 말이 아니에요. ${ei === 'E' ? `${c}${josa(c, '은', '는')} 외향형이지만 부기능 ${D.fn[1]}처럼 안으로 쓰는 힘도 함께 가져요.` : `${c}${josa(c, '은', '는')} 내향형이지만 부기능 ${D.fn[1]}처럼 바깥으로 쓰는 힘도 함께 가져요.`}`;
   return `
     <section class="sec">
       <h2>MBTI 스타일 정밀 분석</h2>
-      <div class="mbti"><span class="code">${M.code}</span><div><b>${TYPES[R.key][0]} · ${M.code} · ${N[0]}</b><p>${N[1]}</p></div></div>
-      <p>${D.core}</p>
-      <div class="rel rel-${M.rel === '높음' ? 'hi' : M.rel === '보통' ? 'mid' : 'lo'}">
-        <span>결과 신뢰도 <b>${M.rel}</b></span><span>응답 ${M.items}개</span><span>축마다 최소 ${M.minN}문항</span><span>평균 일관성 ${Math.round(M.avgCons * 100)}%</span>
+      <div class="mbti">
+        <span class="code">${c}</span>
+        <b>${TYPES[R.key][0]} · ${c} · ${N[0]}</b>
+        <p>${N[1]}</p>
       </div>
+      <p>${D.core}</p>
+      <p>${summary}</p>
       <h3>인지 기능 순서</h3>
       <div class="fnstack">${D.fn.map((f, i) => `<div class="fn"><small>${role[i]}</small><b>${f}</b><span>${FN_NAMES[f][0]}</span><p>${FN_NAMES[f][1]}</p></div>`).join('')}</div>
+      <p class="note" style="margin-top:0">${how}</p>
       <h3>네 가지 선호 지표</h3>
       <div class="axes">${axes}</div>
       <div class="cols two">
@@ -978,9 +1008,8 @@ function mbtiHTML(R) {
         <div class="box"><h3>스트레스 받으면</h3><p>${D.stress}</p></div>
         <div class="box"><h3>성장 포인트</h3><p>${D.grow}</p></div>
       </div>
-      <p class="note">어떻게 계산했나요? 질문마다 고른 보기가 그 질문 보기들의 평균에서 어느 쪽으로 벗어났는지 더해 보기 구성의 쏠림을 없앴어요.
-        <b>선호 명확도</b>는 한쪽을 얼마나 일관되게 골랐는지이지, 그 능력이 얼마나 뛰어난지가 아니에요. 인지 기능 순서는 유형 역동(주기능·부기능·3차·열등) 이론을 따랐어요.
-        공식 MBTI® 검사가 아니고 검증된 심리검사도 아니에요. 재미와 자기 이해를 위한 참고용이에요. 신뢰도가 '낮음'이면 다시 태어나 한 번 더 해 보면 더 정확해져요.</p>
+      <p class="note">인생의 각 시기에서 고른 선택을 모아, 보기 구성 때문에 생기는 쏠림을 빼고 어느 쪽을 얼마나 일관되게 골랐는지로 계산했어요. 퍼센트는 능력의 크기가 아니라 그쪽을 얼마나 꾸준히 골랐는지예요.
+        공식 MBTI® 검사나 검증된 심리검사가 아니라, 재미와 자기 이해를 위한 참고용이에요.</p>
     </section>`;
 }
 
