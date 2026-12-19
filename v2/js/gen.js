@@ -2,7 +2,8 @@
 // 1순위: Hugging Face 무료 공간 PuLID-FLUX — 올린 사진의 얼굴을 유지한 채 그려요 (사용자 브라우저에서 바로 호출, 키 없음)
 // 2순위: Pollinations 무료 API — 얼굴 없이 장면만 그려요 (사진이 없거나, 동의하지 않았거나, 무료 한도를 다 썼을 때)
 const AIGEN = (() => {
-  const ROOT = 'https://yanze-pulid-flux.hf.space';   // Hugging Face 무료 공간 yanze/PuLID-FLUX
+  const SPACE = 'yanze/PuLID-FLUX';   // Hugging Face 무료 공간
+  const CLIENT_URL = 'https://cdn.jsdelivr.net/npm/@gradio/client@1.19.1/dist/browser.js';
   const STYLE = 'soft pastel anime illustration, delicate pencil sketch texture, mauve and blush color palette, warm cinematic light, detailed background, high quality';
   const NEG = 'bad quality, worst quality, text, letters, watermark, signature, deformed hands, extra fingers, extra limbs, nsfw';
   const W = 640, H = 832, FACE_TIMEOUT = 150000;
@@ -31,45 +32,73 @@ const AIGEN = (() => {
 
   async function dataUrlToBlob(u) { return (await fetch(u)).blob(); }
   // 받은 그림을 내 주소(blob:)로 옮겨 두면 캔버스에 그려 저장할 수 있어요
-  async function toLocal(url) {
-    const r = await fetch(url);
+  async function toLocal(url, tries = 1) {
+    let r;
+    // 결과 파일은 그림을 만든 서버(복제본)에만 있어요. 다른 복제본에 닿으면 403이라 몇 번 다시 받아요
+    for (let i = 0; i < tries; i++) { r = await fetch(url, { cache: 'no-store' }); if (r.ok || r.status !== 403) break; }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const b = await r.blob();
     if (!b.type.startsWith('image/')) throw new Error('not image');
     return URL.createObjectURL(b);
   }
 
-  // gradio 공식 클라이언트는 쿠키를 함께 보내 다른 사이트(CORS) 검사에 걸려요 → HTTP API를 직접 불러요
+  // gradio 공식 클라이언트는 쿠키를 함께 보내 다른 사이트(CORS) 검사에 걸려요 → 같은 대기열(queue) 방식을 직접 불러요
+  // gradio 공식 클라이언트를 써요. 다만 쿠키까지 보내면(credentials) 다른 사이트 호출(CORS)이 막혀서, hf.space 요청은 쿠키 없이 보내요
+  let lib = null, app = null;
+  async function client() {
+    if (!lib) {
+      if (typeof window !== 'undefined' && !window.__hfNoCred) {
+        window.__hfNoCred = true;
+        const of = window.fetch.bind(window);
+        window.fetch = (u, o) => {
+          const url = typeof u === 'string' ? u : (u && u.url) || String(u);
+          if (o && o.credentials === 'include' && /\.hf\.space|huggingface\.co/.test(url)) o = { ...o, credentials: 'omit' };
+          return of(u, o);
+        };
+      }
+      lib = await import(globalThis.__GRADIO_URL || CLIENT_URL);
+    }
+    if (!app) app = await lib.Client.connect(SPACE);
+    return app;
+  }
   async function byFace(p, photo) {
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), FACE_TIMEOUT);
-    try {
-      const fd = new FormData();
-      fd.append('files', await dataUrlToBlob(photo), 'face.jpg');
-      const up = await fetch(`${ROOT}/gradio_api/upload`, { method: 'POST', body: fd, signal: ctl.signal });
-      if (!up.ok) throw new Error('upload ' + up.status);
-      const [path] = await up.json();
-      const img = { path, meta: { _type: 'gradio.FileData' } };
-      const call = await fetch(`${ROOT}/gradio_api/call/generate_image`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
-        body: JSON.stringify({ data: [p, img, 0, 4, '-1', 1, W, H, 16, 1, NEG, 1, 128] })
-      });
-      if (!call.ok) throw new Error('call ' + call.status);
-      const { event_id } = await call.json();
-      // 결과는 서버가 보내는 이벤트 스트림(event: complete / error)으로 와요
-      const res = await fetch(`${ROOT}/gradio_api/call/generate_image/${event_id}`, { signal: ctl.signal });
-      const text = await res.text();
-      const blocks = text.split(/\n\n+/).map(b => ({ ev: (b.match(/^event: *(.+)$/m) || [])[1], data: (b.match(/^data: *(.*)$/m) || [])[1] }));
-      const done = blocks.find(b => b.ev === 'complete');
-      if (!done) { const er = blocks.find(b => b.ev === 'error'); throw new Error((er && er.data) || 'no result'); }
-      const out = JSON.parse(done.data)[0];
-      const url = out?.url || (out?.path && `${ROOT}/gradio_api/file=${out.path}`);
+    let timer;
+    const work = (async () => {
+      const a = await client();
+      const res = await a.predict('/generate_image', [p, lib.handle_file(await dataUrlToBlob(photo)), 0, 4, '-1', 1, W, H, 16, 1, NEG, 1, 128]);
+      const out = res.data?.[0], url = out?.url;
       if (!url) throw new Error('no image');
-      return await toLocal(url);
+      return toLocal(url, 12);
+    })();
+    try {
+      return await Promise.race([work, new Promise((_, no) => { timer = setTimeout(() => no(new Error('timeout')), FACE_TIMEOUT); })]);
+    } catch (e) {
+      app = null;   // 다음 그림은 새로 연결해요
+      throw new Error(e?.message || e?.original_msg || (typeof e === 'object' ? JSON.stringify(e).slice(0, 200) : String(e)));
     } finally { clearTimeout(timer); }
   }
+
+  // Pollinations 무료: 네트워크마다 45초에 1장. 간격을 지키고, 한도에 걸리면 기다렸다 다시 해요
+  let lastText = 0;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
   async function byText(p, seed) {
-    const u = `https://image.pollinations.ai/prompt/${encodeURIComponent(p + ', ' + NEG.replace(/,/g, ' no'))}?width=${W}&height=${H}&seed=${seed}&nologo=true&model=flux`;
-    return toLocal(u);
+    const u = `https://image.pollinations.ai/prompt/${encodeURIComponent(p)}?width=${W}&height=${H}&seed=${seed}&nologo=true`;
+    for (let tries = 0; tries < 6; tries++) {
+      const wait = lastText + 46000 - Date.now();
+      if (wait > 0) await sleep(wait);
+      lastText = Date.now();
+      const r = await fetch(u);
+      if (r.status === 402 || r.status === 429) {
+        const t = await r.text(), s = +((t.match(/after (\d+)s/) || [])[1] || 45);
+        lastText = Date.now() + s * 1000 - 46000 + 1500;
+        continue;
+      }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const b = await r.blob();
+      if (!b.type.startsWith('image/')) throw new Error('not image');
+      return URL.createObjectURL(b);
+    }
+    throw new Error('busy');
   }
 
   async function pump() {
@@ -82,10 +111,10 @@ const AIGEN = (() => {
       const p = prompt(it, ctx), seed = (it.age * 131 + it.q * 17 + it.k) % 100000;
       try {
         if (ctx.photo && ctx.face && !faceOff) {
-          try { j.url = await byFace(p, ctx.photo); j.face = true; }
+          try { j.url = await byFace(p, ctx.photo).catch(e => { if (/quota|GPU|limit|exceeded|404/i.test(e.message)) throw e; return byFace(p, ctx.photo); }); j.face = true; }
           catch (e) {
             // 무료 GPU 한도·대기 초과 등: 이번 판의 나머지는 얼굴 없이 그려요
-            faceOff = /quota|GPU|limit|exceeded/i.test(e.message) ? '무료 AI의 오늘 사용 한도를 다 써서' : '얼굴 그림 서버가 바빠서';
+            faceOff = /quota|GPU|limit|exceeded|404/i.test(e.message) ? '무료 AI의 오늘 사용 한도를 다 써서' : '얼굴 그림 서버가 바빠서';
             j.url = await byText(p, seed); j.face = false; j.note = faceOff;
           }
         } else { j.url = await byText(p, seed); j.face = false; }
@@ -112,5 +141,6 @@ const AIGEN = (() => {
     on(f) { listeners.add(f); return () => listeners.delete(f); },
     clear() { queue.length = 0; jobs.forEach(j => j.url && URL.revokeObjectURL(j.url)); jobs.clear(); faceOff = ''; },
     prompt,
+    _face: byFace,
   };
 })();
