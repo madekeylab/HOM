@@ -990,16 +990,16 @@ function mbtiHTML(R) {
       </div>
       <p>${D.core}</p>
       <p>${summary}</p>
-      <h3>인지 기능 순서</h3>
+      <h3 class="sub">인지 기능 순서</h3>
       <div class="fnstack">${D.fn.map((f, i) => `<div class="fn"><small>${role[i]}</small><b>${f}</b><span>${FN_NAMES[f][0]}</span><p>${FN_NAMES[f][1]}</p></div>`).join('')}</div>
       <p class="note" style="margin-top:0">${how}</p>
-      <h3>네 가지 선호 지표</h3>
+      <h3 class="sub">네 가지 선호 지표</h3>
       <div class="axes">${axes}</div>
       <div class="cols two">
         <div class="box good"><h3>💪 강점</h3><ul class="plist">${D.st.map(t => `<li><b>${t}</b></li>`).join('')}</ul></div>
         <div class="box care"><h3>🌀 약점</h3><ul class="plist">${D.wk.map(t => `<li><b>${t}</b></li>`).join('')}</ul></div>
       </div>
-      <h3>어울리는 일</h3>
+      <h3 class="sub">어울리는 일</h3>
       <div class="kw">${D.jobs.map(t => `<span>${t}</span>`).join('')}</div>
       <div class="cols">
         <div class="box"><h3>사랑할 때</h3><p>${D.love}</p></div>

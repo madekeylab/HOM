@@ -4,9 +4,11 @@
 const AIGEN = (() => {
   const SPACE = 'yanze/PuLID-FLUX';   // Hugging Face 무료 공간
   const CLIENT_URL = 'https://cdn.jsdelivr.net/npm/@gradio/client@1.19.1/dist/browser.js';
-  const STYLE = 'soft pastel anime illustration, delicate pencil sketch texture, mauve and blush color palette, warm cinematic light, detailed background, high quality';
+  const STYLE = 'soft pastel anime illustration, delicate pencil sketch texture, mauve and blush color palette, warm cinematic light, high quality';
+  // 얼굴만 크게 나오지 않도록: 전신·넓은 구도, 장소와 소품을 또렷하게
+  const FRAME = 'medium-wide shot, full body visible, the surrounding place and props clearly drawn with rich detail, storytelling composition, the person is part of the scene';
   const NEG = 'bad quality, worst quality, text, letters, watermark, signature, deformed hands, extra fingers, extra limbs, nsfw';
-  const W = 640, H = 832, FACE_TIMEOUT = 150000;
+  const W = 640, H = 832, FW = 576, FH = 752, FACE_TIMEOUT = 150000;   // 얼굴 그림은 조금 작게 그려 무료 한도를 아껴요
   const jobs = new Map();      // key → { st: 'wait'|'run'|'ok'|'fail', url, face, note }
   const queue = [];
   let faceOff = '', running = false, listeners = new Set();
@@ -27,7 +29,7 @@ const AIGEN = (() => {
   }
   function prompt(it, ctx) {
     const [scene, acts] = QE[it.q] || ['', []];
-    return `${STYLE}, ${subject(it.age, ctx.sex)}, ${scene}, ${acts[it.k] || ''}, set in ${ctx.country}`;
+    return `${STYLE}, ${subject(it.age, ctx.sex)} ${acts[it.k] || ''}, ${scene}, set in ${ctx.country}, ${FRAME}`;
   }
 
   async function dataUrlToBlob(u) { return (await fetch(u)).blob(); }
@@ -65,7 +67,7 @@ const AIGEN = (() => {
     let timer;
     const work = (async () => {
       const a = await client();
-      const res = await a.predict('/generate_image', [p, lib.handle_file(await dataUrlToBlob(photo)), 0, 4, '-1', 1, W, H, 16, 1, NEG, 1, 128]);
+      const res = await a.predict('/generate_image', [p, lib.handle_file(await dataUrlToBlob(photo)), 0, 4, '-1', 1, FW, FH, 14, 1, NEG, 1, 128]);
       const out = res.data?.[0], url = out?.url;
       if (!url) throw new Error('no image');
       return toLocal(url, 12);

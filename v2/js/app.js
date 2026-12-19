@@ -145,7 +145,7 @@ function intro() {
     <section class="band intro-band">${strands(40)}
       <div class="giant" aria-hidden="true">LIFE TYPE</div>
       <div class="wrap">
-        <span class="v2badge">v2 · AI 인생 앨범</span>
+        <div class="vlinks"><span class="v2badge">v2 · AI 인생 앨범</span><a class="v1link" href="../">← v1 기본 버전으로 가기</a></div>
         <h1>오늘 태어나는 ${BIRTHS_PER_DAY.toLocaleString('ko-KR')}명 중 한 명, 그게 나야</h1>
         <p>어느 나라, 어떤 집에서 태어날지는 아무도 몰라요. 인생의 고비마다 고른 선택이 쌓여 <b>내가 어떤 사람인지</b> 알려주고,
           내 사진으로 <b>나만의 LIFE TYPE 포스터</b>를 만들어 줘요.</p>
@@ -1003,16 +1003,16 @@ function mbtiHTML(R) {
       </div>
       <p>${D.core}</p>
       <p>${summary}</p>
-      <h3>인지 기능 순서</h3>
+      <h3 class="sub">인지 기능 순서</h3>
       <div class="fnstack">${D.fn.map((f, i) => `<div class="fn"><small>${role[i]}</small><b>${f}</b><span>${FN_NAMES[f][0]}</span><p>${FN_NAMES[f][1]}</p></div>`).join('')}</div>
       <p class="note" style="margin-top:0">${how}</p>
-      <h3>네 가지 선호 지표</h3>
+      <h3 class="sub">네 가지 선호 지표</h3>
       <div class="axes">${axes}</div>
       <div class="cols two">
         <div class="box good"><h3>💪 강점</h3><ul class="plist">${D.st.map(t => `<li><b>${t}</b></li>`).join('')}</ul></div>
         <div class="box care"><h3>🌀 약점</h3><ul class="plist">${D.wk.map(t => `<li><b>${t}</b></li>`).join('')}</ul></div>
       </div>
-      <h3>어울리는 일</h3>
+      <h3 class="sub">어울리는 일</h3>
       <div class="kw">${D.jobs.map(t => `<span>${t}</span>`).join('')}</div>
       <div class="cols">
         <div class="box"><h3>사랑할 때</h3><p>${D.love}</p></div>
@@ -1054,7 +1054,9 @@ function nowMark(x, Tp, H, B, maxA) {
 
 // ── AI 인생 앨범 ─────────────────────────────────────
 const aiCtx = () => ({ photo: S.photo, face: !!S.aiok, sex: S.sex, country: COUNTRY_EN[S.ci] || 'the world' });
-function aiEnqueue(it) { AIGEN.enqueue(it, aiCtx()); }
+// 얼굴 그림은 무료 한도가 하루 몇 장뿐이라, 인생 시기(유년기·청소년기…)마다 첫 장면에 먼저 써요
+const faceSlot = it => !S.album.some(x => x !== it && x.age < it.age && stageName(x.age) === stageName(it.age));
+function aiEnqueue(it) { AIGEN.enqueue(it, { ...aiCtx(), face: !!S.aiok && faceSlot(it) }); }
 let aiT = null;
 function renderAI() {
   const g = $('aigrid');
@@ -1062,7 +1064,7 @@ function renderAI() {
   const st = S.album.map(it => AIGEN.get(it) || { st: 'wait' });
   const done = st.filter(j => j.st === 'ok').length, face = st.filter(j => j.face).length;
   const busy = st.filter(j => j.st === 'wait' || j.st === 'run').length, fail = st.filter(j => j.st === 'fail').length;
-  $('aistat').innerHTML = `<b>AI 그림 ${done} / ${S.album.length}장</b>${face ? ` · 내 얼굴 반영 ${face}장` : ''}${busy ? ' · <span class="spin" aria-hidden="true"></span> 그리는 중이에요. 이 화면을 열어 두면 차례로 채워져요' : ''}${fail && !busy ? ` · AI 서버에 연결하지 못한 ${fail}장은 기본 그림으로 보여 줘요 <button class="ghost sm" id="airetry">모두 다시 그리기</button>` : ''}${AIGEN.faceOff() && S.photo && S.aiok ? `<br><span class="muted">${AIGEN.faceOff()} 나머지는 얼굴 없이 그렸어요.</span> <button class="ghost sm" id="aiface">내 얼굴로 다시 시도</button>` : ''}`;
+  $('aistat').innerHTML = `<b>AI 그림 ${done} / ${S.album.length}장</b>${face ? ` · 내 얼굴 반영 ${face}장` : ''}${busy ? ' · <span class="spin" aria-hidden="true"></span> 그리는 중이에요. 이 화면을 열어 두면 차례로 채워져요' : ''}${fail && !busy ? ` · AI 서버에 연결하지 못한 ${fail}장은 기본 그림으로 보여 줘요 <button class="ghost sm" id="airetry">모두 다시 그리기</button>` : ''}${S.photo && S.aiok && !busy && done > face ? `<br><span class="muted">${AIGEN.faceOff() ? AIGEN.faceOff() + ' ' : '무료 한도를 아끼려고 인생 시기마다 첫 장면에만 얼굴을 넣었어요. '}얼굴이 없는 ${done - face}장은</span> <button class="ghost sm" id="aiface">내 얼굴로 다시 그리기</button>` : ''}`;
   g.innerHTML = S.album.map((it, i) => {
     const j = st[i], ch = esc(fillQ(Q[it.q][2][it.k][0]));
     const cap = `<figcaption><b>${it.age}세</b>${ch}</figcaption>`;
