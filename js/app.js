@@ -58,7 +58,8 @@ function romanize(w) {
   return out.replace(/[^A-Za-z]/g, '');
 }
 const autoEn = full => { const g = givenName(full); const r = /[\uac00-\ud7a3]/.test(g) ? romanize(g) : g.replace(/[^A-Za-z]/g, ''); return r ? r[0].toUpperCase() + r.slice(1).toLowerCase() : ''; };
-const enName = () => (S.en || '').replace(/[^A-Za-z]/g, '').toUpperCase() || 'ME';
+// 포스터 이름: 입력한 이름에서 성을 빼고 자동으로 영문 변환
+const enName = () => (autoEn(S.name || '') || '').replace(/[^A-Za-z]/g, '').toUpperCase() || 'ME';
 
 // 머리카락 같은 연필 선
 function strands(n = 46, w = 1000, h = 320) {
@@ -157,12 +158,11 @@ function intro() {
             </label>
             <div class="fields">
               <input id="nm" maxlength="12" placeholder="이름 (예: 김민지)" value="${esc(S.name)}" aria-label="이름">
-              <input id="en" maxlength="14" placeholder="포스터에 들어갈 영문 이름" value="${esc(S.en)}" aria-label="영문 이름" autocapitalize="characters">
               <input id="myage" type="number" inputmode="numeric" min="5" max="110" placeholder="지금 내 나이 (예: 27)" value="${S.myAge || ''}" aria-label="지금 내 나이">
             </div>
           </div>
           <button class="btn blue go" id="go">태어나기 <span aria-hidden="true">→</span></button>
-          <small class="hint">성은 빼고 이름만 영문으로 들어가요 · 나이는 인생 그래프에 '지금 나'를 표시하는 데 써요 · 사진은 이 기기 안에서만 쓰여요</small>
+          <small class="hint">포스터에는 성을 빼고 이름만 영문으로 들어가요 · 나이는 인생 그래프에 '지금 나'를 표시하는 데 써요 · 사진은 이 기기 안에서만 쓰여요</small>
         </div>
         <div id="hist" class="hist"></div>`}
       </div>
@@ -171,10 +171,8 @@ function intro() {
   if (user) { $('logout').onclick = () => fb.auth.signOut(); loadHistory(); }
   $('nm').oninput = e => {
     S.name = e.target.value;
-    if (!S.enTouched) { S.en = autoEn(S.name); $('en').value = S.en; }
     save();
   };
-  $('en').oninput = e => { S.en = e.target.value.replace(/[^A-Za-z ]/g, ''); S.enTouched = !!S.en; e.target.value = S.en; save(); };
   $('file').onchange = e => { const f = e.target.files[0]; if (f) loadPhoto(f); };
   $('myage').oninput = e => { const v = parseInt(e.target.value, 10); S.myAge = v >= 5 && v <= 110 ? v : null; save(); };
   $('go').onclick = () => {
@@ -1288,7 +1286,7 @@ function kakaoShare(T, text) {
 }
 
 function restart() {
-  S = { screen: 'intro', name: S.name, en: S.en, enTouched: S.enTouched, photo: S.photo, sex: S.sex };
+  S = { screen: 'intro', name: S.name, photo: S.photo, sex: S.sex };
   heroKey = null;
   avatarCv = null;
   save(); intro(); window.scrollTo({ top: 0 });
