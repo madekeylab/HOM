@@ -145,7 +145,7 @@ function intro() {
     <section class="band intro-band">${strands(40)}
       <div class="giant" aria-hidden="true">LIFE TYPE</div>
       <div class="wrap">
-        <div class="vlinks"><span class="v2badge">v2 · AI 인생 앨범</span><a class="v1link" href="../">← v1 기본 버전으로 가기</a></div>
+        <div class="vlinks"><span class="v2badge">v2 · AI 인생 앨범</span></div>
         <h1>오늘 태어나는 ${BIRTHS_PER_DAY.toLocaleString('ko-KR')}명 중 한 명, 그게 나야</h1>
         <p>어느 나라, 어떤 집에서 태어날지는 아무도 몰라요. 인생의 고비마다 고른 선택이 쌓여 <b>내가 어떤 사람인지</b> 알려주고,
           내 사진으로 <b>나만의 LIFE TYPE 포스터</b>를 만들어 줘요.</p>
