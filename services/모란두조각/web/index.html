@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>모란두조각</title>
 <meta name="claude:search" content="모란 골목을 귀여운 공룡 캐릭터 키룡이로 걸어 다니며 가게를 탐방하는 아이소메트릭 3D 지도 게임 프로토타입. 가게에 도착하면 상세 정보와 이벤트가 뜨고, 스탬프를 모아 데이트 코스를 링크로 공유할 수 있다. 3D와 2D 지도 전환, 가게 등록과 점주 승인, 사진 피드를 지원한다. 위치 기반 스탬프 투어, 동네 가게 탐방 게임.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -97,6 +97,9 @@ input[type=text],input[type=number],select,textarea{display:block;width:100%;mar
 textarea{min-height:72px;resize:vertical}
 .stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:10px;margin-top:10px}
 .stamp{aspect-ratio:1;border-radius:50%;border:3px dashed #d9ccb8;display:grid;place-items:center;text-align:center;font-size:11px;color:#b3a593;padding:6px;line-height:1.2;overflow:hidden}
+.stamp.virt{border:3px dashed #b9ad9f;color:#8a7f74;background:#fff;font:13px/1.15 Jua,sans-serif}
+.post .del{float:right;font-size:12px;color:var(--sub);text-decoration:underline}
+#loading .btn{margin-top:14px}
 .stamp.got{border:3px solid var(--coral);color:var(--coral);background:#fff;font:13px/1.15 Jua,sans-serif;transform:rotate(-8deg)}
 .steps{list-style:none;margin:10px 0 0;padding:0;counter-reset:s}
 .steps li{counter-increment:s;display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
@@ -115,10 +118,18 @@ textarea{min-height:72px;resize:vertical}
 #loading p{color:var(--sub)}
 #loading .bar{width:220px;height:12px;border-radius:9px;background:#e6dccb;margin:12px auto 0;overflow:hidden}
 #loading .bar i{display:block;height:100%;width:5%;background:var(--kiryong);border-radius:9px;transition:width .3s}
-@media (max-width:600px){.logo small{display:none}.logo b{font-size:22px}.pill span{display:none}.pill{padding:0 12px}nav button{width:64px;height:60px;font-size:12px}#pad{width:120px;height:120px}}
+@media (max-width:600px){.logo small{display:none}.logo b{font-size:22px}.pill span{display:none}.pill{padding:0 12px}nav button{width:64px;height:60px;font-size:12px}#pad{width:120px;height:120px}#near{bottom:calc(226px + env(safe-area-inset-bottom))}.logo>div{display:none}#credit .lg{display:none}#credit .sm{display:inline}}
+#credit .sm{display:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script src="config.js"></script>
+<script>
+setTimeout(function () {
+  var l = document.getElementById('loading'); if (!l || window.__mdjReady) return;
+  l.querySelector('p').textContent = '지도를 불러오는 데 너무 오래 걸려요. 네트워크를 확인하고 다시 시도해 주세요.';
+  if (!l.querySelector('button')) { var b = document.createElement('button'); b.className = 'btn coral'; b.textContent = '다시 시도'; b.onclick = function () { location.reload(); }; l.firstElementChild.appendChild(b); }
+}, 25000);
+</script>
 </head>
 <body>
 <div id="loading"><div><b>모란두조각</b><p>모란 골목을 그리는 중이에요</p><div class="bar"><i id="lbar"></i></div></div></div>
@@ -134,8 +145,8 @@ textarea{min-height:72px;resize:vertical}
     <button id="v3" aria-pressed="true">3D</button><button id="v2" aria-pressed="false">2D</button>
   </div>
   <button class="pill" id="rot" aria-label="시점 회전"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
-  <button class="pill" id="gps"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span>내 위치</span></button>
-  <button class="pill" id="gmap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>구글맵</span></button>
+  <button class="pill" id="gps" aria-label="내 위치"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span>내 위치</span></button>
+  <button class="pill" id="gmap" aria-label="구글맵"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>구글맵</span></button>
 </header>
 
 <div id="toasts" aria-live="polite"></div>
@@ -155,7 +166,7 @@ textarea{min-height:72px;resize:vertical}
   <button id="bReg"><svg viewBox="0 0 24 24" fill="none" stroke="#3b332f" stroke-width="2.2" stroke-linecap="round"><path d="M4 10l2-5h12l2 5M5 10v9h14v-9M4 10h16M12 13v4M10 15h4"/></svg>가게 등록</button>
   <button id="bOwner"><svg viewBox="0 0 24 24" fill="none" stroke="#3b332f" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></svg>점주</button>
 </nav>
-<div id="credit">지도 © OpenStreetMap contributors · Overture Maps · 밝은 판석 길은 추정 골목 · 이벤트는 테스트용</div>
+<div id="credit"><span class="lg">지도 © OpenStreetMap contributors · Overture Maps · 밝은 판석 길은 위성 사진으로 추정한 골목(실제와 다를 수 있음) · 이벤트는 모두 테스트용</span><span class="sm">© OSM · Overture · 추정 골목·테스트 이벤트 포함</span></div>
 
 <div class="sheet" id="sheet"><div class="box" id="box" role="dialog" aria-modal="true"></div></div>
 
@@ -166,22 +177,41 @@ const CFG = window.MDJ_CONFIG || {};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const now = () => Date.now();
-const ARRIVE = 12, EVENT_R = 90, SPEED = 8;
+const ARRIVE = 16, EVENT_R = 90, SPEED = 8, GPS_ACC = 35; // ARRIVE: 도착 팝업·도장 반경(m), GPS_ACC: 인증 도장에 필요한 GPS 정확도(m)
+const MOBILE = matchMedia('(pointer:coarse)').matches || innerWidth < 700;
 
 /* ---------- 저장소 (이 브라우저에만 저장) ---------- */
 const KEY = 'moran2.v1';
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { S = {}; }
-S = Object.assign({stamps: [], feeds: {}, userShops: [], events: {}, menus: {}, courses: []}, S);
+S = Object.assign({stamps: [], feeds: {}, userShops: [], events: {}, menus: {}, courses: [], hidden: {}, resetAt: 0, locConsent: 0}, S);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch { toast('저장 공간이 가득 찼어요', '사진 수를 줄여 주세요'); return false; } };
 
 /* ---------- 지도 데이터 ---------- */
 const bar = $('lbar');
-const res = await fetch('moran.json');
-const total = +res.headers.get('content-length') || 40000;
-const reader = res.body.getReader(); const chunks = []; let got = 0;
-for (;;) { const {done, value} = await reader.read(); if (done) break; chunks.push(value); got += value.length; bar.style.width = Math.min(90, got / total * 90) + '%'; }
-const D = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
+let D;
+try {
+  const res = await fetch('moran.json');
+  if (!res.ok) throw Error('moran.json ' + res.status);
+  const total = +res.headers.get('content-length') || 180000;
+  const reader = res.body.getReader(); const chunks = []; let got = 0;
+  for (;;) { const {done, value} = await reader.read(); if (done) break; chunks.push(value); got += value.length; bar.style.width = Math.min(90, got / total * 90) + '%'; }
+  D = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
+} catch (err) {
+  const l = $('loading'); l.querySelector('p').textContent = '지도 데이터를 불러오지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.';
+  const b = document.createElement('button'); b.className = 'btn coral'; b.textContent = '다시 시도'; b.onclick = () => location.reload(); l.firstElementChild.appendChild(b);
+  window.__mdjReady = true; throw err;
+}
+// 예전 순서 id(s12…) → 영구 id. 저장된 도장·피드·코스와 예전 공유 링크를 살린다.
+const LEGACY = D.legacy || {};
+const mig = id => LEGACY[id] || id;
+if (!S.v2) {
+  S.stamps.forEach(t => t.id = mig(t.id));
+  for (const k of ['feeds', 'events', 'menus']) S[k] = Object.fromEntries(Object.entries(S[k]).map(([a, b]) => [mig(a), b]));
+  for (const k in S.events) S.events[k].forEach(e => e.shop = mig(e.shop));
+  S.courses.forEach(c => c.ids = c.ids.map(mig));
+  S.v2 = 1; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
+}
 const [LAT0, LON0] = D.origin, HALF = D.half;
 const KLAT = 110540, KLON = 111320 * Math.cos(LAT0 * Math.PI / 180);
 const toLL = (x, z) => [LAT0 - z / KLAT, LON0 + x / KLON];
@@ -198,13 +228,13 @@ for (const u of S.userShops) shops.push(u);
 // 테스트용 이벤트(실제 가게 행사 아님). 매번 지금 시각 기준으로 생성.
 const idOf = name => shops.find(s => s.name === name)?.id;
 const DEMO = [
-  {shop: idOf('명랑핫도그'), title: '마감 할인 30%', desc: '오늘 남은 메뉴 30% 할인', min: 25},
-  {shop: idOf('투썸플레이스'), title: '커플 음료 1+1', desc: '둘이 함께 오면 음료 하나 더', min: 55},
-  {shop: idOf('CGV 모란'), title: '스탬프 2배 데이', desc: '오늘 도장을 찍으면 2개 적립', min: 120},
-  {shop: idOf('모란시장'), title: '시장 골목 미션', desc: '시장 안쪽 가게 3곳 방문하면 경품 추첨', min: 90}
-].map((e, i) => ({...e, id: 'demo' + i, until: now() + e.min * 60000, demo: true}));
+  {shop: idOf('명랑핫도그'), title: '[테스트] 마감 할인 30%', desc: '오늘 남은 메뉴 30% 할인', min: 25},
+  {shop: idOf('투썸플레이스'), title: '[테스트] 커플 음료 1+1', desc: '둘이 함께 오면 음료 하나 더', min: 55},
+  {shop: idOf('CGV 모란'), title: '[테스트] 스탬프 2배 데이', desc: '오늘 도장을 찍으면 2개 적립', min: 120},
+  {shop: idOf('모란시장'), title: '[테스트] 시장 골목 미션', desc: '시장 안쪽 가게 3곳 방문하면 경품 추첨', min: 90}
+].filter(e => e.shop).map((e, i) => ({...e, id: 'demo' + i, until: now() + e.min * 60000, demo: true}));
 // 메이드키 상시 이벤트 (모란한조각과 같은 내용)
-DEMO.push({shop: 's0', id: 'maidkey-card', title: '조각 카드 만들기', desc: '메이드키에 방문해 원하는 사진을 올리면 정사각형 카드로 만들어 드려요.', until: now() + 365 * 864e5, always: true});
+DEMO.push({shop: 'maidkey', id: 'maidkey-card', title: '조각 카드 만들기', desc: '메이드키에 방문해 원하는 사진을 올리면 정사각형 카드로 만들어 드려요.', until: now() + 365 * 864e5, always: true});
 const events = id => [...DEMO.filter(e => e.shop === id), ...(S.events[id] || [])].filter(e => e.until > now());
 const left = (t, e) => {
   if (e?.always) return '상시 진행'; const m = Math.max(0, Math.round((t - now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분 남음` : `${m}분 남음`; };
@@ -212,7 +242,7 @@ const left = (t, e) => {
 /* ---------- 3D 기본 ---------- */
 const stage = $('stage');
 const renderer = new THREE.WebGLRenderer({antialias: true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1.5 : 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -226,7 +256,7 @@ const view = {h: 96, el: 35, yaw: 45, tEl: 35, tYaw: 45, tH: 96};
 scene.add(new THREE.HemisphereLight('#fff4e0', '#6f9a52', 1.5));
 const sun = new THREE.DirectionalLight('#ffe0b5', 2.6);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048);
 Object.assign(sun.shadow.camera, {left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 400});
 sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.4;
 scene.add(sun, sun.target);
@@ -444,20 +474,39 @@ const houses = [], towers = [];
 
 /* ---------- 도로 그래프 & 길찾기 ---------- */
 const nodes = [], adj = [];
-for (const r of D.roads) r.g.forEach((g, i) => { nodes[g] = r.p[i]; adj[g] ||= []; if (i) { const a = r.g[i - 1], L = Math.hypot(r.p[i][0] - r.p[i - 1][0], r.p[i][1] - r.p[i - 1][1]); adj[g].push([a, L]); adj[a].push([g, L]); } });
+// 간선: [이웃, 길이, 비용, 추정골목여부]. 추정 골목은 실제로 못 지나갈 수 있어 비용을 더 매긴다(양 끝이 큰길에 닿으면 1.3배, 한쪽만이면 2배).
+for (const r of D.roads) {
+  const k = r.t === 'alley' ? (r.c === 2 ? 1.3 : 2) : 1;
+  r.g.forEach((g, i) => { nodes[g] = r.p[i]; adj[g] ||= []; if (i) { const a = r.g[i - 1], L = Math.hypot(r.p[i][0] - r.p[i - 1][0], r.p[i][1] - r.p[i - 1][1]); adj[g].push([a, L, L * k, k > 1]); adj[a].push([g, L, L * k, k > 1]); } });
+}
 const nearestNode = (x, z) => { let b = -1, bd = 1e9; nodes.forEach((p, i) => { if (!p) return; const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < bd) { bd = d; b = i; } }); return b; };
+// 두 점 사이가 건물에 막히지 않았는지 (0.5m 간격 확인)
+function lineClear(ax, az, bx, bz) { const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / .5); for (let i = 1; i <= n; i++) if (cellAt(ax + (bx - ax) * i / n, az + (bz - az) * i / n) === 1) return false; return true; }
+// 막히기 직전까지 갈 수 있는 점
+function reach(ax, az, bx, bz) { const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / .5); let x = ax, z = az; for (let i = 1; i <= n; i++) { const px = ax + (bx - ax) * i / n, pz = az + (bz - az) * i / n; if (cellAt(px, pz) === 1) break; x = px; z = pz; } return [x, z]; }
+function heapPush(h, it) { h.push(it); let i = h.length - 1; while (i) { const p = (i - 1) >> 1; if (h[p][0] <= h[i][0]) break; [h[p], h[i]] = [h[i], h[p]]; i = p; } }
+function heapPop(h) { const top = h[0], last = h.pop(); if (h.length) { h[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < h.length && h[l][0] < h[m][0]) m = l; if (r < h.length && h[r][0] < h[m][0]) m = r; if (m === i) break; [h[m], h[i]] = [h[i], h[m]]; i = m; } } return top; }
+// 길 그래프만 따라가는 경로. 찾지 못하면 null (건물을 뚫는 직선으로 대신하지 않는다).
+// 결과 배열의 .alley 는 경로 중 추정 골목 길이(m)
 function route(fx, fz, tx, tz) {
+  if (Math.hypot(tx - fx, tz - fz) < 25 && lineClear(fx, fz, tx, tz)) { const o = [[tx, tz]]; o.alley = 0; return o; }
   const s = nearestNode(fx, fz), t = nearestNode(tx, tz);
-  const dist = new Map([[s, 0]]), prev = new Map(), open = [[0, s]], h = i => Math.hypot(nodes[i][0] - tx, nodes[i][1] - tz);
+  if (s < 0 || t < 0) return null;
+  const g = new Map([[s, 0]]), prev = new Map(), open = [[0, s]], h = i => Math.hypot(nodes[i][0] - tx, nodes[i][1] - tz), done = new Set();
   while (open.length) {
-    open.sort((a, b) => a[0] - b[0]); const [, u] = open.shift();
+    const [, u] = heapPop(open);
     if (u === t) break;
-    for (const [v, L] of adj[u]) { const nd = dist.get(u) + L; if (nd < (dist.get(v) ?? 1e9)) { dist.set(v, nd); prev.set(v, u); open.push([nd + h(v), v]); } }
+    if (done.has(u)) continue; done.add(u);
+    for (const [v, , c] of adj[u]) { const nd = g.get(u) + c; if (nd < (g.get(v) ?? 1e12)) { g.set(v, nd); prev.set(v, u); heapPush(open, [nd + h(v), v]); } }
   }
-  const out = [[tx, tz]]; let u = t;
-  if (u !== s && !prev.has(u)) return [[tx, tz]];
-  while (u !== undefined) { out.push(nodes[u]); u = prev.get(u); }
-  out.reverse(); return out;
+  if (t !== s && !prev.has(t)) return null;
+  const ids = []; for (let u = t; u !== undefined; u = prev.get(u)) ids.push(u);
+  ids.reverse();
+  const out = ids.map(i => nodes[i]); let alley = 0;
+  for (let i = 1; i < ids.length; i++) { const e = adj[ids[i - 1]].find(x => x[0] === ids[i]); if (e && e[3]) alley += e[1]; }
+  const [lx, lz] = out[out.length - 1];
+  if (lineClear(lx, lz, tx, tz)) out.push([tx, tz]); else { const r = reach(lx, lz, tx, tz); if (Math.hypot(r[0] - lx, r[1] - lz) > .8) out.push(r); }
+  out.alley = Math.round(alley); return out;
 }
 
 /* ---------- 키룡이 ---------- */
@@ -529,24 +578,32 @@ function signTex(s) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return [t, W / (H + 22)];
 }
+const RING_G = new THREE.RingGeometry(2.2, 3, 32), EVR_G = new THREE.RingGeometry(EVENT_R - 3, EVENT_R, 64), EVD_G = new THREE.CircleGeometry(EVENT_R, 64);
+const evSig = () => shops.map(s => s.id + ':' + events(s.id).length + (s.status || '')).join('|');
+let lastSig = '';
 function buildSigns() {
-  signs.clear(); rings.clear();
+  // 예전 표지판의 텍스처·재질을 해제해서 메모리가 계속 늘지 않게 한다 (지오메트리는 공유)
+  for (const o of [...signs.children, ...rings.children]) { o.material.map?.dispose(); o.material.dispose(); }
+  signs.clear(); rings.clear(); lastSig = evSig();
   for (const s of shops) {
     const [t, ar] = signTex(s);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: t, depthTest: false, transparent: true}));
-    sp.center.set(.5, 0); sp.renderOrder = 20; sp.userData = {shop: s, ar, base: 9 + (s.id.charCodeAt(1) % 3)};
+    sp.center.set(.5, 0); sp.renderOrder = 20; sp.userData = {shop: s, ar, base: 9 + (s.id.charCodeAt(s.id.length - 1) % 3)};
     sp.position.set(s.x, 0, s.z); signs.add(sp);
     const ev = events(s.id).length;
-    const ring = new THREE.Mesh(new THREE.RingGeometry(ev ? EVENT_R - 3 : 2.2, ev ? EVENT_R : 3, 64), new THREE.MeshBasicMaterial({color: ev ? '#f0866a' : CAT_COL[s.cat] || '#999', transparent: true, opacity: ev ? .35 : .9, depthWrite: false}));
+    const ring = new THREE.Mesh(ev ? EVR_G : RING_G, new THREE.MeshBasicMaterial({color: ev ? '#f0866a' : CAT_COL[s.cat] || '#999', transparent: true, opacity: ev ? .35 : .9, depthWrite: false}));
     ring.rotation.x = -Math.PI / 2; ring.position.set(s.x, .2, s.z); ring.userData.ev = ev; rings.add(ring);
-    if (ev) { const dot = new THREE.Mesh(new THREE.CircleGeometry(EVENT_R, 64), new THREE.MeshBasicMaterial({color: '#f0866a', transparent: true, opacity: .08, depthWrite: false})); dot.rotation.x = -Math.PI / 2; dot.position.set(s.x, .15, s.z); rings.add(dot); }
+    if (ev) { const dot = new THREE.Mesh(EVD_G, new THREE.MeshBasicMaterial({color: '#f0866a', transparent: true, opacity: .08, depthWrite: false})); dot.rotation.x = -Math.PI / 2; dot.position.set(s.x, .15, s.z); rings.add(dot); }
   }
 }
 buildSigns();
+// 이벤트가 끝나거나 새로 생기면 표지판을 다시 그린다
+setInterval(() => { if (evSig() !== lastSig) buildSigns(); }, 20000);
 
 /* ---------- 코스 안내선 ---------- */
 const dashT = canvasTex(64, 16, (g) => { g.fillStyle = '#f0866a'; g.beginPath(); g.roundRect(4, 2, 36, 12, 6); g.fill(); }, true);
 let pathMesh = null;
+const pathMat = new THREE.MeshBasicMaterial({map: dashT, transparent: true, side: THREE.DoubleSide, depthWrite: false});
 function drawPath(pts) {
   if (pathMesh) { scene.remove(pathMesh); pathMesh.geometry.dispose(); pathMesh = null; }
   if (!pts || pts.length < 2) return;
@@ -557,7 +614,7 @@ function drawPath(pts) {
     uv.push(u0, 1, u1, 1, u0, 0, u0, 0, u1, 1, u1, 0);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  pathMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({map: dashT, transparent: true, side: THREE.DoubleSide, depthWrite: false})); pathMesh.renderOrder = 3; scene.add(pathMesh);
+  pathMesh = new THREE.Mesh(g, pathMat); pathMesh.renderOrder = 3; scene.add(pathMesh);
 }
 
 /* ---------- 플레이어 ---------- */
@@ -572,20 +629,25 @@ for (let r = 0, done = false; r < 200 && !done; r += 1) for (let a = 0; a < 32 &
 hot?.snapshot?.(() => ({pos: [me.x, me.z]}));
 const keys = {};
 const KMAP = {ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right'};
-addEventListener('keydown', e => { if (e.target.closest('input,textarea,select')) return; if (KMAP[e.code]) { keys[KMAP[e.code]] = 1; me.path = []; e.preventDefault(); } if (e.code === 'KeyQ') rotate(-1); if (e.code === 'KeyE') rotate(1); if (e.code === 'Escape') closeSheet(); });
+addEventListener('keydown', e => { if (e.target.closest('input,textarea,select')) return; if (KMAP[e.code]) { e.preventDefault(); if (gpsLock()) return; keys[KMAP[e.code]] = 1; me.path = []; me.dest = null; } if (e.code === 'KeyQ') rotate(-1); if (e.code === 'KeyE') rotate(1); if (e.code === 'Escape') closeSheet(); });
 addEventListener('keyup', e => { if (KMAP[e.code]) keys[KMAP[e.code]] = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
 for (const b of document.querySelectorAll('#pad button')) {
   const k = b.dataset.k;
-  b.addEventListener('pointerdown', e => { keys[k] = 1; me.path = []; b.setPointerCapture(e.pointerId); e.preventDefault(); });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); if (gpsLock()) return; keys[k] = 1; me.path = []; me.dest = null; b.setPointerCapture(e.pointerId); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => keys[k] = 0);
 }
+const routeNote = (r) => { const L = pathLen([[me.x, me.z], ...r]); return `${Math.round(L)}m · 걸어서 약 ${Math.max(1, Math.round(L / 70))}분${r.alley > 20 ? ` · 추정 골목 ${r.alley}m 포함(실제로 막혀 있을 수 있어요)` : ''}`; };
+// 가상 탐방: 키룡이가 길을 따라 걸어간다. 실제 위치 모드: 안내선만 그린다.
 function walkTo(x, z, msg, dest) {
-  me.dest = dest || null;
   const r = route(me.x, me.z, x, z);
-  me.path = r.length > 1 ? r : [[x, z]];
-  if (msg) toast(msg, `${Math.round(pathLen([[me.x, me.z], ...me.path]))}m · 걸어서 약 ${Math.max(1, Math.round(pathLen([[me.x, me.z], ...me.path]) / 70))}분`);
+  if (!r) { toast('길을 찾지 못했어요', '큰길 가까이에서 다시 눌러 주세요'); return false; }
+  if (gpsLock()) { guide = {x, z, dest: dest || null, lx: me.x, lz: me.z}; drawPath([[me.x, me.z], ...r]); toast(msg || '길 안내를 시작해요', routeNote(r) + ' · 실제로 걸어가면 키룡이가 따라와요'); return true; }
+  me.dest = dest || null; me.path = r;
+  if (msg) toast(msg, routeNote(r));
+  return true;
 }
+let guide = null; // 실제 위치 모드의 길 안내
 const pathLen = p => p.reduce((a, q, i) => i ? a + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0);
 
 /* 클릭: 표지판 → 가게, 땅 → 이동 */
@@ -607,19 +669,47 @@ $('rot').onclick = () => rotate(1);
 function setMode(m) { view.mode = m; $('v3').ariaPressed = m === 3; $('v2').ariaPressed = m === 2; view.tEl = m === 3 ? 35 : 89.5; if (m === 2) { view.tYaw = Math.round(view.tYaw / 360) * 360; view.tH = Math.max(view.tH, 140); } else view.tH = Math.min(view.tH, 120); }
 $('v3').onclick = () => setMode(3); $('v2').onclick = () => setMode(2);
 
-/* ---------- GPS ---------- */
-let gpsWatch = null;
-$('gps').onclick = () => {
-  if (gpsWatch !== null) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; $('gps').classList.remove('on'); return toast('내 위치 따라가기를 껐어요', '방향키나 화면을 눌러 움직여요'); }
-  if (!navigator.geolocation) return toast('이 화면에서는 위치를 쓸 수 없어요', '배포된 앱 주소(https)에서 열면 실제 GPS로 움직여요');
+/* ---------- 실제 위치(GPS) 모드 ----------
+   가상 탐방: 방향키·화면 터치로 키룡이를 움직인다. 도장은 '가상 도장'.
+   실제 위치: 키룡이가 GPS 위치에 그대로 붙는다(길을 따라 걸어가지 않음). 정확도가 충분할 때만 '인증 도장'. */
+const gps = {watch: null, on: false, inside: false, x: 0, z: 0, lat: 0, lon: 0, acc: 1e9, ts: 0, warned: false};
+const gpsLock = () => gps.on && gps.inside;
+function stopGps(msg) {
+  if (gps.watch !== null) navigator.geolocation.clearWatch(gps.watch);
+  Object.assign(gps, {watch: null, on: false, inside: false}); guide = null; drawPath(null);
+  $('gps').classList.remove('on'); $('gps').ariaPressed = false;
+  if (msg) toast(msg, '가상 탐방 모드예요. 방향키나 화면을 눌러 움직여요');
+}
+function startGps() {
+  if (!navigator.geolocation || !isSecureContext) return toast('이 화면에서는 위치를 쓸 수 없어요', '배포된 앱 주소(https)에서 열면 실제 위치로 움직여요');
   let first = true;
-  gpsWatch = navigator.geolocation.watchPosition(p => {
+  gps.on = true; $('gps').classList.add('on'); $('gps').ariaPressed = true;
+  gps.watch = navigator.geolocation.watchPosition(p => {
     const [x, z] = toXZ(p.coords.latitude, p.coords.longitude);
-    $('gps').classList.add('on');
-    if (Math.abs(x) > HALF || Math.abs(z) > HALF) { if (first) toast('지금은 모란 밖에 있어요', `모란역까지 약 ${(Math.hypot(x, z) / 1000).toFixed(1)}km · 도착하면 키룡이가 따라와요`); first = false; return; }
-    if (first) toast('내 위치를 따라가요', '걸으면 키룡이가 같이 움직여요');
-    first = false; walkTo(x, z);
-  }, () => { gpsWatch = null; toast('위치 권한을 받지 못했어요', '미리보기 화면에서는 위치가 막혀 있어요. 배포 주소에서 열어 주세요'); }, {enableHighAccuracy: true, maximumAge: 3000});
+    Object.assign(gps, {lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy || 1e9, ts: now()});
+    if (Math.abs(x) > HALF || Math.abs(z) > HALF) { gps.inside = false; if (first) toast('지금은 모란 밖에 있어요', `모란역까지 약 ${(Math.hypot(x, z) / 1000).toFixed(1)}km · 그동안은 가상 탐방으로 둘러볼 수 있어요`); first = false; return; }
+    const was = gps.inside; gps.inside = true; gps.x = x; gps.z = z;
+    if (!was) { me.path = []; me.dest = null; for (const k in keys) keys[k] = 0; }
+    if (first) toast('실제 위치 모드', `정확도 약 ${Math.round(gps.acc)}m · 걸으면 키룡이가 같이 움직여요`);
+    if (gps.acc > GPS_ACC && !gps.warned) { gps.warned = true; toast('위치 정확도가 낮아요', `지금 약 ${Math.round(gps.acc)}m 오차 · ${GPS_ACC}m 안쪽이 되어야 인증 도장을 찍을 수 있어요`); }
+    first = false;
+  }, err => {
+    if (err.code === 1) stopGps('위치 권한을 받지 못했어요');
+    else if (!gps.warned) { gps.warned = true; toast('위치 신호를 잡는 중이에요', err.code === 3 ? '응답이 늦어요. 하늘이 보이는 곳에서 다시 시도해 주세요' : '실내나 지하에서는 위치가 잡히지 않을 수 있어요'); }
+  }, {enableHighAccuracy: true, maximumAge: 3000, timeout: 15000});
+}
+$('gps').onclick = () => {
+  if (gps.on) return stopGps('실제 위치 모드를 껐어요');
+  if (S.locConsent) return startGps();
+  openSheet(`${head('위치 정보 사용 안내', '실제 위치 모드를 켜기 전에 확인해 주세요')}
+    <p>실제 위치 모드에서는 휴대폰의 위치(GPS)로 키룡이를 움직이고, 가게 앞에 실제로 왔는지 확인해 <b>인증 도장</b>을 찍어요.</p>
+    <ul><li>위치는 이 기기 화면에서만 쓰고, 계속 저장하거나 보내지 않아요.</li>
+    <li>인증 도장을 찍을 때만 그 순간의 위치와 정확도를 madekey.kr 서버에 보내요(서버에 연결된 경우).</li>
+    <li>언제든 [내 위치] 버튼을 다시 눌러 끌 수 있어요.</li></ul>
+    <p class="note">시제품 안내문이에요. 정식 서비스 전에 위치기반서비스 사업 신고와 개인정보 처리방침을 갖출 예정이에요.</p>
+    <div class="row"><button class="btn coral" id="locOk">동의하고 켜기</button><button class="btn alt" id="locNo">취소</button></div>`);
+  $('locOk').onclick = () => { S.locConsent = now(); save(); closeSheet(); startGps(); };
+  $('locNo').onclick = closeSheet;
 };
 
 /* ---------- UI: 토스트 ---------- */
@@ -640,7 +730,11 @@ const head = (title, meta, extra = '') => `<div class="top"><div>${extra}<h2>${e
 const dist = s => Math.hypot(s.x - me.x, s.z - me.z);
 const gmLink = (lat, lon) => `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
 const svLink = (lat, lon) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`;
-const stamped = id => S.stamps.some(t => t.id === id);
+const stampOf = id => S.stamps.find(t => t.id === id);
+const stamped = id => !!stampOf(id);
+// 실제 방문 인증이 가능한가: 실제 위치 모드 + 정확도 충분 + 최근 15초 안의 위치 + 가게 반경 안
+const canVerify = s => gpsLock() && gps.acc <= GPS_ACC && now() - gps.ts < 15000 && Math.hypot(s.x - gps.x, s.z - gps.z) <= ARRIVE + Math.min(gps.acc, 20);
+const SRC_LABEL = {osm: 'OpenStreetMap 기준', ovt: 'Overture 장소 데이터 기준', own: '메이드키가 직접 알려 준 정보'};
 
 /* 가게 상세 */
 let openId = null, openTab = 'info';
@@ -648,8 +742,8 @@ function openShop(id, arrived) {
   const s = shopById(id); if (!s) return;
   if (openId !== id) openTab = arrived && events(id).length ? 'event' : 'info';
   openId = id;
-  const ev = events(id), d = dist(s), here = d <= ARRIVE + 4, feed = S.feeds[id] || [], menu = S.menus[id] || [];
-  const badges = (s.src === 'osm' ? '<span class="badge">지도 등록 가게</span>' : s.status === 'pending' ? '<span class="badge wait">고객 등록 · 점주 승인 대기</span>' : '<span class="badge ok">점주 승인 완료</span>') + (ev.length ? `<span class="badge ev">이벤트 ${ev.length}</span>` : '') + (stamped(id) ? '<span class="badge ok">도장 완료</span>' : '');
+  const ev = events(id), d = dist(s), here = d <= ARRIVE, st = stampOf(id), ver = canVerify(s), feed = (S.feeds[id] || []).filter(p => !S.hidden[p.sid || p.ts]), menu = S.menus[id] || [];
+  const badges = (s.src === 'osm' ? '<span class="badge">지도 등록 가게</span>' : s.status === 'pending' ? '<span class="badge wait">고객 등록 · 점주 승인 대기</span>' : '<span class="badge ok">점주 승인 완료</span>') + (ev.length ? `<span class="badge ev">이벤트 ${ev.length}</span>` : '') + (st ? (st.v ? '<span class="badge ok">인증 도장</span>' : '<span class="badge">가상 도장</span>') : '');
   const tabs = [['info', '정보'], ['event', `이벤트 ${ev.length || ''}`], ['menu', '메뉴'], ['feed', `피드 ${feed.length || ''}`]];
   let body = '';
   if (openTab === 'info') body = `
@@ -657,22 +751,23 @@ function openShop(id, arrived) {
     ${s.desc ? `<p>${esc(s.desc)}</p>` : ''}
     <p class="meta">${esc(s.cat)} · 지금 위치에서 ${Math.round(d)}m</p>
     <div class="row">
-      <button class="btn coral" id="doStamp" ${here && !stamped(id) && s.status !== 'pending' ? '' : 'disabled'}>${stamped(id) ? '도장 완료' : here ? '도장 찍기' : `도착하면 도장 (${Math.round(d)}m)`}</button>
+      <button class="btn coral" id="doStamp" ${here && (!st || (!st.v && ver)) && s.status !== 'pending' ? '' : 'disabled'}>${st?.v ? '인증 도장 완료' : st && ver ? '실제 방문 인증하기' : st ? '가상 도장 완료' : !here ? `도착하면 도장 (${Math.round(d)}m)` : ver ? '인증 도장 찍기' : '가상 도장 찍기'}</button>
       ${here ? '' : '<button class="btn" id="goHere">여기로 길찾기</button>'}
     </div>
     <div class="row">
       <a class="btn alt" href="${gmLink(s.lat, s.lon)}" target="_blank" rel="noopener">구글맵에서 보기</a>
       <a class="btn alt" href="${svLink(s.lat, s.lon)}" target="_blank" rel="noopener">거리뷰</a>
     </div>
-    <p class="note">위치 ${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}${s.src === 'osm' ? (s.d === 'osm' ? ' · OpenStreetMap 기준' : ' · Overture 장소 데이터 기준') : ''} · 폐업·이전 정보는 늦게 반영될 수 있어요</p>`;
+    ${here && !ver && !st?.v ? `<p class="note">${gpsLock() ? `위치 정확도(약 ${Math.round(gps.acc)}m)가 낮거나 가게에서 조금 떨어져 있어 가상 도장만 찍을 수 있어요.` : '가상 탐방 중이라 가상 도장이 찍혀요. 혜택·경품은 실제 위치 모드의 인증 도장만 인정돼요.'}</p>` : ''}
+    <p class="note">위치 ${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}${SRC_LABEL[s.d] ? ' · ' + SRC_LABEL[s.d] : ''} · 영업 여부·업종은 지도 데이터 기준이라 실제와 다를 수 있어요</p>`;
   if (openTab === 'event') body = ev.length ? ev.map(e => `<div class="evc"><span class="t">${left(e.until, e)}</span><br><b>${esc(e.title)}</b><p>${esc(e.desc)}</p>${e.demo ? '<p>테스트용 가상 이벤트예요. 실제 가게 행사가 아니에요.</p>' : ''}</div>`).join('') : '<div class="empty">지금 진행 중인 이벤트가 없어요</div>';
   if (openTab === 'menu') body = menu.length ? menu.map(m => `<div class="menu"><span>${esc(m.name)}</span><b>${esc(m.price)}</b></div>`).join('') : '<div class="empty">아직 점주가 메뉴를 올리지 않았어요<br>점주라면 아래 [점주] 메뉴에서 등록할 수 있어요</div>';
   if (openTab === 'feed') body = `
     <form id="postF"><label>사진 <input type="file" id="pImg" accept="image/*"></label>
     <label>후기 <textarea id="pTxt" maxlength="300" placeholder="오늘 데이트 어땠나요?"></textarea></label>
     <div class="row"><button class="btn coral" type="submit">피드에 올리기</button></div></form>
-    ${feed.length ? `<div class="feed">${feed.slice().reverse().map(p => `<div class="post">${p.img ? `<img src="${p.img.startsWith('data:image/') ? p.img : ''}" alt="">` : p.photo ? `<img src="${esc(API + '/api/photo/' + encodeURIComponent(p.photo))}" loading="lazy" alt="">` : ''}<p>${esc(p.txt)}</p><small>${new Date(p.ts).toLocaleString('ko-KR', {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</small></div>`).join('')}</div>` : '<div class="empty">첫 번째 사진과 후기를 남겨 주세요</div>'}
-    <p class="note">${srv.online ? 'madekey.kr 서버에 저장돼 모두에게 보여요.' : '지금은 이 기기에만 저장돼요. madekey.kr 주소에 올리면 서버에 저장돼요.'}</p>`;
+    ${feed.length ? `<div class="feed">${feed.slice().reverse().map(p => `<div class="post">${p.img ? `<img src="${p.img.startsWith('data:image/') ? p.img : ''}" alt="">` : p.photo ? `<img src="${esc(API + '/api/photo/' + encodeURIComponent(p.photo))}" loading="lazy" alt="">` : ''}<p>${esc(p.txt)}</p><button class="del" data-pid="${esc(p.sid || p.ts)}" data-mine="${p.mine ? 1 : ''}">${p.mine ? '삭제' : '숨기기·신고'}</button><small>${new Date(p.ts).toLocaleString('ko-KR', {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</small></div>`).join('')}</div>` : '<div class="empty">첫 번째 사진과 후기를 남겨 주세요</div>'}
+    <p class="note">${srv.online && serverShop(s) ? 'madekey.kr 서버에 저장돼 모두에게 보여요.' : srv.online ? '이 가게는 서버에 등록되지 않아 이 기기에만 저장돼요.' : '지금은 이 기기에만 저장돼요. madekey.kr 주소에 올리면 서버에 저장돼요.'}</p>`;
   openSheet(`${head(s.name, `${esc(s.cat)}${s.src === 'user' ? ' · 고객이 발견한 가게' : ''}`, arrived ? '<span class="arrive">도착!</span>' : '')}
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-t="${k}" aria-selected="${openTab === k}">${l}</button>`).join('')}</div>${body}`);
   box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { openTab = b.dataset.t; openShop(id); });
@@ -682,20 +777,36 @@ function openShop(id, arrived) {
     e.preventDefault();
     const f = $('pImg').files[0], txt = $('pTxt').value.trim();
     if (!f && !txt) return;
+    if (f && (!f.type.startsWith('image/') || f.size > 20e6)) return toast('올릴 수 없는 사진이에요', '20MB 이하의 사진 파일만 올릴 수 있어요');
     const img = f ? await shrink(f).catch(() => '') : '';
-    (S.feeds[id] ||= []).push({img, txt, ts: now()});
-    if (!save()) S.feeds[id].pop();
-    sendPost(s, txt, img).catch(() => toast('서버에 올리지 못했어요', '이 기기에는 저장했어요'));
+    if (f && !img) return toast('사진을 읽지 못했어요', '다른 사진으로 다시 시도해 주세요');
+    const entry = {img, txt, ts: now(), mine: 1};
+    (S.feeds[id] ||= []).push(entry);
+    if (!save()) { S.feeds[id].pop(); return; }
     openShop(id);
+    const r = await sendPost(s, txt, img).catch(() => ({ok: false, err: true}));
+    if (r.ok) { if (r.id) { entry.sid = r.id; save(); } toast('피드에 올렸어요', 'madekey.kr 서버에 저장돼 모두에게 보여요'); }
+    else if (r.err) toast('서버에 올리지 못했어요', '이 기기에는 저장했어요');
+    else toast('피드에 올렸어요', '지금은 이 기기에만 저장돼요');
+  });
+  box.querySelectorAll('[data-pid]').forEach(b => b.onclick = () => {
+    const pid = b.dataset.pid;
+    if (b.dataset.mine) { S.feeds[id] = (S.feeds[id] || []).filter(p => String(p.sid || p.ts) !== pid); toast('이 기기에서 삭제했어요', '서버에 올라간 글은 시제품에서 지울 수 없어요'); }
+    else { S.hidden[pid] = 1; toast('이 기기에서 숨겼어요', '정식 서비스에서는 운영자에게 신고가 접수돼요'); }
+    save(); openShop(id);
   });
 }
 function shrink(file) {
   return new Promise((ok, no) => { const im = new Image(); im.onload = () => { const k = Math.min(1, 560 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = im.width * k; c.height = im.height * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(im.src); ok(c.toDataURL('image/jpeg', .78)); }; im.onerror = no; im.src = URL.createObjectURL(file); });
 }
 function doStamp(s) {
-  if (stamped(s.id)) return;
-  S.stamps.push({id: s.id, ts: now()}); save(); updateStampCnt(); sendVisit(s);
-  toast(`${s.name} 도장 쾅!`, `지금까지 ${S.stamps.length}곳을 탐방했어요`);
+  const old = stampOf(s.id), v = canVerify(s);
+  if (old && (old.v || !v)) return;
+  const rec = {id: s.id, ts: now(), v: v ? 1 : 0};
+  if (old) Object.assign(old, rec); else S.stamps.push(rec);
+  if (!save()) { if (old) old.v = 0; else S.stamps.pop(); return; }
+  updateStampCnt(); if (v) sendVisit(s);
+  toast(v ? `${s.name} 인증 도장 쾅!` : `${s.name} 가상 도장 쾅!`, v ? `실제 방문이 확인됐어요 · 지금까지 ${S.stamps.length}곳` : '실제로 방문해 실제 위치 모드로 찍으면 인증 도장이 돼요');
   if (follow && follow.stops[follow.i] === s.id) nextStop();
   openShop(s.id);
 }
@@ -704,21 +815,25 @@ updateStampCnt();
 
 /* 스탬프 북 */
 const shareBase = () => CFG.shareBase || location.href.split('#')[0];
-const codeOf = ids => 'c-' + ids.filter(i => /^s\d+$/.test(i)).map(i => i.slice(1)).join('-');
+// 공유 코드: #c=<가게 id>,<가게 id>… (내 기기에만 있는 승인 대기 가게 'u…'는 빠진다)
+const shareable = id => !/^u\d+$/.test(id);
+const codeOf = ids => 'c=' + ids.filter(shareable).map(encodeURIComponent).join(',');
 $('bStamp').onclick = () => {
   const visited = S.stamps.map(t => shopById(t.id)).filter(Boolean);
   const osm = shops.filter(s => s.src === 'osm');
-  const code = codeOf(visited.map(s => s.id));
-  openSheet(`${head('스탬프 북', `모란 가게 ${osm.length}곳 중 ${S.stamps.filter(t => t.id[0] === 's').length}곳 탐방`)}
-    <div class="stamps">${osm.map(s => `<div class="stamp ${stamped(s.id) ? 'got' : ''}">${esc(s.name)}</div>`).join('')}</div>
-    <h3>내가 걸은 코스</h3>
+  const code = codeOf(visited.map(s => s.id)), dropped = visited.filter(s => !shareable(s.id)).length, nv = S.stamps.filter(t => t.v).length;
+  openSheet(`${head('스탬프 북', `모란 가게 ${osm.length}곳 중 ${osm.filter(s => stamped(s.id)).length}곳 탐방 · 인증 도장 ${nv}개`)}
+    <p class="note">진한 도장은 실제 방문 인증, 점선 도장은 가상 탐방 도장이에요.</p>
+    <div class="stamps">${osm.map(s => { const t = stampOf(s.id); return `<div class="stamp ${t ? (t.v ? 'got' : 'virt') : ''}">${esc(s.name)}</div>`; }).join('')}</div>
+    <h3>도장 찍은 순서로 만든 코스</h3>
     ${visited.length ? `<ol class="steps">${visited.map(s => `<li class="done">${esc(s.name)}</li>`).join('')}</ol>
+      ${dropped ? `<p class="note">내 기기에만 있는 승인 대기 가게 ${dropped}곳은 공유 링크에서 빠져요.</p>` : ''}
       ${code.length > 2 ? `<label for="shareUrl">이 링크를 보내면 같은 코스로 길 안내를 받아요</label><div class="code"><input type="text" id="shareUrl" readonly value="${esc(shareBase() + '#' + code)}"><button class="btn" id="cp">복사</button></div>` : ''}
       <div class="row"><button class="btn alt" id="saveC">내 코스로 저장</button><button class="btn alt" id="resetS">스탬프 초기화</button></div>`
       : '<div class="empty">가게 앞에 도착해서 도장을 찍으면 코스가 만들어져요</div>'}`);
   box.querySelector('#cp')?.addEventListener('click', () => copy($('shareUrl').value));
   box.querySelector('#saveC')?.addEventListener('click', () => { S.courses.push({name: `내 코스 ${S.courses.length + 1}`, ids: visited.map(s => s.id), ts: now()}); save(); toast('코스를 저장했어요', '[코스]에서 다시 볼 수 있어요'); });
-  box.querySelector('#resetS')?.addEventListener('click', () => { S.stamps = []; save(); updateStampCnt(); $('bStamp').click(); });
+  box.querySelector('#resetS')?.addEventListener('click', () => { if (!confirm('이 기기의 도장을 모두 지울까요?')) return; S.stamps = []; S.resetAt = now(); save(); updateStampCnt(); $('bStamp').click(); });
 };
 async function copy(t) { try { await navigator.clipboard.writeText(t); toast('링크를 복사했어요', 'SNS나 메신저에 붙여 넣어 공유하세요'); } catch { const i = $('shareUrl'); i?.select(); toast('복사가 막혀 있어요', '링크를 길게 눌러 직접 복사해 주세요'); } }
 
@@ -732,21 +847,30 @@ $('bCourse').onclick = () => {
   const list = [...PRESETS.map(p => ({...p, ex: true})), ...S.courses];
   openSheet(`${head('데이트 코스', '코스를 고르면 키룡이가 길을 안내해요')}
     ${list.map((c, i) => `<div class="evc" style="border-color:${c.ex ? '#e3d5bf' : '#8fc266'}"><b>${esc(c.name)}</b><p>${c.ids.map(id => esc(shopById(id)?.name || '?')).join(' → ')}</p>${c.ex ? '<p>예시 코스</p>' : ''}<div class="row"><button class="btn coral" data-go="${i}">안내 시작</button></div></div>`).join('')}
-    <p class="note">코스는 스탬프 북에서 내가 걸은 길로 만들 수 있어요.</p>`);
+    <p class="note">스탬프 북에서 도장 찍은 순서로 내 코스를 만들 수 있어요. 안내선은 길 데이터 기준이라 실제 길과 다를 수 있어요.</p>`);
   box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { closeSheet(); startFollow(list[+b.dataset.go].ids, list[+b.dataset.go].name); });
 };
 let follow = null;
 function startFollow(ids, name) {
-  ids = ids.filter(shopById); if (!ids.length) return;
-  follow = {stops: ids, i: 0, name}; nextStop(true);
+  const ok = ids.filter(shopById); if (ok.length < ids.length) toast(`코스의 가게 ${ids.length - ok.length}곳을 찾지 못했어요`, '폐업했거나 이 기기에 없는 가게예요. 나머지로 안내할게요');
+  if (!ok.length) return;
+  follow = {stops: ok, i: -1, name}; nextStop();
 }
-function nextStop(first) {
-  if (!first) follow.i++;
-  while (follow.i < follow.stops.length && stamped(follow.stops[follow.i]) && !first) follow.i++;
-  renderCourse();
-  if (follow.i >= follow.stops.length) { drawPath(null); toast('코스 완주!', '스탬프 북에서 내 코스를 공유해 보세요'); return; }
-  const s = shopById(follow.stops[follow.i]);
-  drawPath([[me.x, me.z], ...route(me.x, me.z, s.x, s.z)]);
+// 다음 가게로. 이미 도장을 찍은 가게는 건너뛴다(첫 가게 포함).
+function nextStop() {
+  follow.i++;
+  while (follow.i < follow.stops.length && stamped(follow.stops[follow.i])) follow.i++;
+  if (follow.i >= follow.stops.length) { endFollow(); toast('코스 완주!', '스탬프 북에서 내 코스를 공유해 보세요'); return; }
+  renderCourse(); drawCourse();
+}
+function drawCourse() {
+  const s = shopById(follow.stops[follow.i]), r = route(me.x, me.z, s.x, s.z);
+  follow.lx = me.x; follow.lz = me.z;
+  drawPath(r ? [[me.x, me.z], ...r] : null);
+}
+function endFollow() {
+  follow = null; me.path = []; me.dest = null; guide = null; drawPath(null); renderCourse();
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 }
 function renderCourse() {
   const el = $('course');
@@ -755,15 +879,22 @@ function renderCourse() {
   el.innerHTML = `<b>${esc(follow.name || '공유받은 코스')}</b><p>${Math.min(follow.i + 1, follow.stops.length)} / ${follow.stops.length} 번째 가게로 가는 중</p>
     <ol class="steps">${follow.stops.map((id, i) => `<li class="${i < follow.i || stamped(id) ? 'done' : i === follow.i ? 'now' : ''}">${esc(shopById(id).name)}</li>`).join('')}</ol>
     <div class="row"><button class="btn coral" id="auto">자동으로 걷기</button><button class="btn alt" id="stopF">그만</button></div>`;
+  $('auto').textContent = gpsLock() ? '길 안내' : '자동으로 걷기';
   $('auto').onclick = () => { const s = shopById(follow.stops[follow.i]); if (s) walkTo(s.x, s.z, `${s.name}(으)로 출발`, s.id); };
-  $('stopF').onclick = () => { follow = null; drawPath(null); renderCourse(); if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
+  $('stopF').onclick = endFollow;
 }
-function readHash() { const m = location.hash.match(/^#c-([\d-]+)$/); if (m) startFollow(m[1].split('-').filter(Boolean).map(n => 's' + n), '공유받은 탐방 코스'); }
+// 새 형식 #c=id,id… 과 예전 형식 #c-12-30 (순서 id) 모두 읽는다
+function readHash() {
+  let m = location.hash.match(/^#c=(.+)$/);
+  if (m) return startFollow(m[1].split(',').filter(Boolean).map(decodeURIComponent), '공유받은 탐방 코스');
+  m = location.hash.match(/^#c-([\d-]+)$/);
+  if (m) startFollow(m[1].split('-').filter(Boolean).map(n => mig('s' + n)), '공유받은 탐방 코스');
+}
 addEventListener('hashchange', readHash);
 
 /* 가게 등록 */
 $('bReg').onclick = () => {
-  const [lat, lon] = toLL(me.x, me.z);
+  const [lat, lon] = gpsLock() ? [gps.lat, gps.lon] : toLL(me.x, me.z), [rx, rz] = gpsLock() ? [gps.x, gps.z] : [me.x, me.z];
   openSheet(`${head('새 가게 등록', '키룡이가 서 있는 자리에 가게를 등록해요')}
     <form id="regF"><label for="rName">가게 이름</label><input type="text" id="rName" required maxlength="30" placeholder="예: 골목 끝 작은 빵집">
     <label for="rCat">종류</label><select id="rCat">${CATS.map(c => `<option>${c}</option>`).join('')}</select>
@@ -772,9 +903,9 @@ $('bReg').onclick = () => {
     <div class="row"><button class="btn coral" type="submit">등록 요청</button></div></form>`);
   $('regF').onsubmit = e => {
     e.preventDefault();
-    const s = {id: 'u' + now(), name: $('rName').value.trim(), cat: $('rCat').value, desc: $('rDesc').value.trim(), x: me.x + 2, z: me.z + 2, lat, lon, src: 'user', status: 'pending', ts: now()};
+    const s = {id: 'u' + now(), name: $('rName').value.trim(), cat: $('rCat').value, desc: $('rDesc').value.trim(), x: rx, z: rz, lat, lon, src: 'user', status: 'pending', ts: now()};
     if (!s.name) return;
-    S.userShops.push(s); shops.push(s); save(); buildSigns(); closeSheet(); sendPlace(s);
+    S.userShops.push(s); if (!save()) { S.userShops.pop(); return; } shops.push(s); buildSigns(); closeSheet(); sendPlace(s);
     toast(`${s.name} 등록 요청 완료`, '점주가 승인하면 이벤트와 메뉴를 올릴 수 있어요');
   };
 };
@@ -872,12 +1003,12 @@ const toServerXY = (lat, lng) => ({x: (lng - SB.west) * SKX, y: (SB.north - lat)
 const API = CFG.apiBase ?? (location.hostname.endsWith('madekey.kr') ? '' : null);
 async function call(path, opt = {}, ms = 12000) {
   const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), ms);
-  try { const r = await fetch(API + path, {credentials: 'include', signal: ctl.signal, ...opt}); const d = await r.json().catch(() => null); if (!r.ok || !d) throw Error((d && d.error) || 'server'); return d; }
+  try { const r = await fetch(API + path, {credentials: 'same-origin', signal: ctl.signal, ...opt}); const d = await r.json().catch(() => null); if (!r.ok || !d) throw Error((d && d.error) || 'server'); return d; }
   finally { clearTimeout(tm); }
 }
 const post = (path, body) => call(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
-const sid = s => s.sid || s.id; // 메이드키는 서버 id 'maidkey'
-const serverShop = s => s.server || s.sid;
+const sid = s => s.id; // 메이드키는 지도 데이터에서도 서버 id 'maidkey' 를 그대로 쓴다
+const serverShop = s => s.server || s.id === 'maidkey';
 async function syncServer() {
   if (API === null) return;
   let g; try { g = await call('/api/game', {}, 7000); } catch { srv.online = false; return; }
@@ -888,23 +1019,34 @@ async function syncServer() {
     if (Math.abs(x) > HALF || Math.abs(z) > HALF) continue;
     shops.push({id: p.id, server: true, name: p.name, cat: CATS.includes(p.category) ? p.category : '기타', desc: p.description && p.description !== p.name ? p.description : '골목 탐험가가 찾아 등록한 가게', x, z, lat: p.lat, lon: p.lng, src: 'user', status: 'open'});
   }
-  for (const v of g.visits || []) { const s = shops.find(s => sid(s) === v.shop); if (s && !stamped(s.id)) S.stamps.push({id: s.id, ts: Date.parse(v.created) || now()}); }
-  for (const q of g.posts || []) { const s = shops.find(s => sid(s) === q.shop); if (!s) continue; const f = (S.feeds[s.id] ||= []); if (!f.some(x => x.sid === q.id)) f.push({sid: q.id, txt: q.body || '', ts: Date.parse(q.created) || now(), photo: q.photo || null, name: q.name}); }
-  save(); updateStampCnt(); buildSigns();
+  const before = JSON.stringify([S.stamps, S.feeds]), nShops = shops.length;
+  // 서버 방문 기록은 인증 도장으로만 올라간다. 이 기기에서 도장을 초기화한 뒤의 기록만 받는다.
+  for (const v of g.visits || []) { const s = shops.find(s => sid(s) === v.shop), ts = Date.parse(v.created) || 0; if (!s || (S.resetAt && ts <= S.resetAt)) continue; const o = stampOf(s.id); if (!o) S.stamps.push({id: s.id, ts, v: 1}); else if (!o.v) o.v = 1; }
+  for (const q of g.posts || []) {
+    const s = shops.find(s => sid(s) === q.shop); if (!s) continue; const f = (S.feeds[s.id] ||= []), ts = Date.parse(q.created) || now();
+    if (f.some(x => x.sid === q.id)) continue;
+    const mine = f.find(x => x.mine && !x.sid && x.txt === (q.body || '') && Math.abs(x.ts - ts) < 6e5); // 방금 올린 내 글과 같은 글
+    if (mine) mine.sid = q.id; else f.push({sid: q.id, txt: q.body || '', ts, photo: q.photo || null, name: q.name});
+  }
+  if (JSON.stringify([S.stamps, S.feeds]) !== before) { save(); updateStampCnt(); }
+  if (shops.length !== nShops || evSig() !== lastSig) buildSigns();
 }
-const sendVisit = s => { if (srv.online && serverShop(s)) post('/api/game', {action: 'visit', shop: sid(s), ...toServerXY(s.lat, s.lon)}).catch(() => {}); };
+// 인증 도장일 때만, 가게 좌표가 아니라 '내 실제 위치'와 정확도를 보낸다
+const sendVisit = s => { if (srv.online && serverShop(s) && gpsLock()) post('/api/game', {action: 'visit', shop: sid(s), ...toServerXY(gps.lat, gps.lon), accuracy: Math.round(gps.acc)}).catch(() => {}); };
+// 결과: {ok:true, id} 서버 저장 · {ok:false} 서버 대상 아님(이 기기에만)
 async function sendPost(s, txt, img) {
-  if (!srv.online || !serverShop(s)) return;
+  if (!srv.online || !serverShop(s)) return {ok: false};
   let photo = null;
   if (img) { const fd = new FormData(); fd.set('file', await (await fetch(img)).blob(), 'photo.jpg'); fd.set('shop', sid(s)); fd.set('kind', 'photo'); photo = (await call('/api/upload', {method: 'POST', body: fd}, 30000)).id; }
-  await post('/api/game', {action: 'post', shop: sid(s), body: txt, photo});
+  const d = await post('/api/game', {action: 'post', shop: sid(s), body: txt, photo});
+  return {ok: true, id: d?.id ?? d?.post?.id ?? null};
 }
 const sendPlace = s => srv.online ? post('/api/places', {name: s.name, category: s.cat, address: '', lat: s.lat, lng: s.lon}).catch(() => null) : null;
 
 /* ---------- 매 프레임 ---------- */
 const clock = new THREE.Clock();
 const camOff = new THREE.Vector3(), camTgt = new THREE.Vector3(me.x, 0, me.z);
-let arrivedSet = new Set(), notified = new Set(), lastCheck = 0, nearTxt = '', lastPop = -9;
+let arrivedSet = new Set(), notified = new Set(), lastCheck = 0, nearTxt = '', lastPop = -9, frame = 0;
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h);
   const a = w / h; cam.left = -view.h * a / 2; cam.right = view.h * a / 2; cam.top = view.h / 2; cam.bottom = -view.h / 2; cam.updateProjectionMatrix();
@@ -920,11 +1062,16 @@ function step() {
   let mx = 0, mz = 0;
   if (keys.up) { mx += fx; mz += fz; } if (keys.down) { mx -= fx; mz -= fz; }
   if (keys.right) { mx -= fz; mz += fx; } if (keys.left) { mx += fz; mz -= fx; }
+  if (gpsLock()) { mx = mz = 0; me.path = []; }
   if (!mx && !mz && me.path.length) {
     const [tx, tz] = me.path[0], dx = tx - me.x, dz = tz - me.z, L = Math.hypot(dx, dz);
     if (L < .6) me.path.shift(); else { mx = dx / L; mz = dz / L; }
   }
-  const L = Math.hypot(mx, mz); me.moving = L > 0;
+  let L = Math.hypot(mx, mz); me.moving = L > 0;
+  if (gpsLock()) { // 실제 위치로 부드럽게 붙는다. 멀리 튀면 바로 옮긴다.
+    const dx = gps.x - me.x, dz = gps.z - me.z, gd = Math.hypot(dx, dz);
+    if (gd > 60) { me.x = gps.x; me.z = gps.z; } else if (gd > .3) { const k = Math.min(1, dt * 3); me.x += dx * k; me.z += dz * k; me.moving = true; const want = Math.atan2(dx, dz); let d = want - me.dir; d = Math.atan2(Math.sin(d), Math.cos(d)); me.dir += d * Math.min(1, dt * 8); }
+  }
   if (L) {
     mx /= L; mz /= L; const sp = SPEED * dt, auto = !!me.path.length && !keys.up && !keys.down && !keys.left && !keys.right;
     const nx = me.x + mx * sp, nz = me.z + mz * sp;
@@ -958,7 +1105,8 @@ function step() {
   for (const r of rings.children) if (r.userData.ev) r.material.opacity = .25 + Math.sin(t * 3) * .12;
   if (pathMesh) dashT.offset.x -= dt * 1.2;
   if (t - lastCheck > .25) { lastCheck = t; checkNear(); syncGoogle(); }
-  renderer.render(scene, cam);
+  // 시트가 열려 있으면 4프레임에 한 번만 그린다 (배터리·발열)
+  if (!sheet.classList.contains('open') || (frame++ & 3) === 0) renderer.render(scene, cam);
   requestAnimationFrame(step);
 }
 function checkNear() {
@@ -967,9 +1115,13 @@ function checkNear() {
   for (const s of shops) {
     const d = dist(s);
     if (d <= ARRIVE && !arrivedSet.has(s.id)) {
-      arrivedSet.add(s.id);
-      const mine = me.dest === s.id || (!me.path.length && s === best && clock.elapsedTime - lastPop > 6);
-      if (mine && !sheet.classList.contains('open')) { me.path = []; me.dest = null; lastPop = clock.elapsedTime; openShop(s.id, true); }
+      const dest = me.dest === s.id || guide?.dest === s.id || (follow && follow.stops[follow.i] === s.id);
+      const mine = dest || (!me.path.length && s === best && clock.elapsedTime - lastPop > 6);
+      if (!mine) arrivedSet.add(s.id); // 목적지가 아닌 가게는 지나친 것으로 처리
+      else if (!sheet.classList.contains('open')) { // 시트가 닫힐 때까지 기다렸다가 띄운다
+        arrivedSet.add(s.id); me.path = []; me.dest = null; if (guide?.dest === s.id) { guide = null; if (!follow) drawPath(null); }
+        lastPop = clock.elapsedTime; openShop(s.id, true);
+      }
     }
     else if (d > ARRIVE + 12) arrivedSet.delete(s.id);
     if (d <= EVENT_R) for (const e of events(s.id)) if (!notified.has(e.id)) {
@@ -977,22 +1129,25 @@ function checkNear() {
       toast(`${s.name} · ${e.title}`, `${Math.round(d)}m 앞 · ${left(e.until, e)}`, ['가기', () => walkTo(s.x, s.z, `${s.name}(으)로 가는 중`, s.id)]);
     }
   }
-  if (follow && follow.i < follow.stops.length) {
-    const s = shopById(follow.stops[follow.i]);
-    if (!me.path.length && Math.round(t2()) % 2 === 0) drawPath([[me.x, me.z], ...route(me.x, me.z, s.x, s.z)]);
-  }
-  const txt = best ? `가장 가까운 가게 · ${best.name} ${Math.round(bd)}m${events(best.id).length ? ' · 이벤트 중' : ''}` : '';
+  // 안내선은 6m 이상 움직였을 때만 다시 계산한다
+  if (follow && follow.i < follow.stops.length && !me.path.length && Math.hypot(me.x - follow.lx, me.z - follow.lz) > 6) drawCourse();
+  else if (!follow && guide && Math.hypot(me.x - guide.lx, me.z - guide.lz) > 6) { const r = route(me.x, me.z, guide.x, guide.z); guide.lx = me.x; guide.lz = me.z; drawPath(r ? [[me.x, me.z], ...r] : null); }
+  const mode = gpsLock() ? `실제 위치 ±${Math.round(gps.acc)}m` : gps.on ? '위치 찾는 중 · 가상 탐방' : '가상 탐방';
+  const txt = `${mode}${best ? ` · 가까운 가게 ${best.name} ${Math.round(bd)}m${events(best.id).length ? ' · 이벤트 중' : ''}` : ''}`;
   if (txt !== nearTxt) { nearTxt = txt; $('near').textContent = txt; }
 }
-const t2 = () => clock.elapsedTime;
 
 resize();
 setMode(3); view.el = view.tEl; view.h = view.tH;
 bar.style.width = '100%';
 setTimeout(() => { $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 500); }, 250);
+window.__mdjReady = true;
+for (const s of shops) if (dist(s) <= ARRIVE) arrivedSet.add(s.id); // 시작 자리 옆 가게는 팝업하지 않는다
 step();
+// 서버 가게가 공유 코스에 들어 있을 수 있어 동기화를 잠시 기다린 뒤 링크를 읽는다
+await Promise.race([syncServer(), new Promise(r => setTimeout(r, 4000))]);
 readHash();
-syncServer(); setInterval(syncServer, 60000);
+setInterval(syncServer, 60000);
 if (!location.hash) setTimeout(() => toast('키룡이와 모란 골목 탐방!', '방향키(WASD)나 화면을 눌러 움직여요. Q/E로 시점 회전'), 900);
 }
 </script>

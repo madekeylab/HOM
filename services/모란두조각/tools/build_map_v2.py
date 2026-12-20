@@ -16,7 +16,7 @@
 
 출처: © OpenStreetMap contributors (ODbL) · Overture Maps Foundation (ODbL / CDLA-Permissive-2.0)
 """
-import sys, json, math, re
+import sys, json, math, re, hashlib
 import numpy as np
 import duckdb
 from scipy import ndimage
@@ -193,14 +193,13 @@ def attach(roads, al):
                 g.append(cluster_id.setdefault(ci, new()))
             else:
                 g.append(new())
-        for side, idx in ((0, 0), (1, len(p) - 1)):
-            if a['road'][side]:
-                rg, rp = snap(*p[idx])
-                if rg is not None:
-                    if side == 0:
-                        p.insert(0, rp); g.insert(0, rg)
-                    else:
-                        p.append(rp); g.append(rg)
+        # 양 끝을 먼저 모두 계산한 뒤에 붙인다 (앞에 점을 끼우면 뒤쪽 번호가 밀리기 때문)
+        head = snap(*p[0]) if a['road'][0] else (None, None)
+        tail = snap(*p[-1]) if a['road'][1] else (None, None)
+        if head[0] is not None:
+            p.insert(0, head[1]); g.insert(0, head[0])
+        if tail[0] is not None:
+            p.append(tail[1]); g.append(tail[0])
         made.append({'t': 'alley', 'w': round(a['w'], 1), 'n': '', 'p': p, 'g': g, 'c': a['c']})
     # 도로망에 닿지 않는 섬은 버린다
     adj = {}
@@ -226,18 +225,18 @@ def attach(roads, al):
 
 def merge_shops(osm_shops, plc):
     con = duckdb.connect()
-    rows = con.execute(f"select name, bcat, cat, confidence, lat, lon, src from '{plc}' where confidence >= 0.6 and (st is null or st = 'open')").fetchall()
+    rows = con.execute(f"select id, name, bcat, cat, confidence, lat, lon, src from '{plc}' where confidence >= 0.6 and (st is null or st = 'open')").fetchall()
     CAT = [('coffee', '카페'), ('cafe', '카페'), ('tea', '카페'), ('bakery', '베이커리'), ('dessert', '디저트'), ('ice_cream', '디저트'),
            ('pizza', '식당'), ('restaurant', '식당'), ('eatery', '식당'), ('fast_food', '간식'), ('movie', '영화관'),
            ('flower', '소품'), ('gift', '소품'), ('market', '시장'), ('clothing', '패션'), ('beauty_store', '뷰티'), ('cosmetic', '뷰티')]
     BAD = ('bar', 'pub', 'club', 'karaoke', 'massage', 'hotel', 'motel', 'adult', 'liquor', 'night')
     # 메이드키: 모란한조각(madekeylab/meta)과 같은 좌표·id. 서버와 방문 기록을 주고받는다.
-    shops = [{'id': 's0', 'sid': 'maidkey', 'name': '메이드키', 'cat': '공방', 'kind': 'craft', 'lat': 37.4308875, 'lon': 127.131921875,
+    shops = [{'sid': 'maidkey', 'name': '메이드키', 'cat': '공방', 'kind': 'craft', 'lat': 37.4308875, 'lon': 127.131921875,
               'desc': '내 사진으로 나만의 조각 카드를 만드는 곳', 'src': 'own'}]
     shops[0]['x'], shops[0]['z'] = xy(shops[0]['lat'], shops[0]['lon'])
     shops += [dict(s, src='osm') for s in osm_shops]
     norm = lambda s: re.sub(r'[\s()\-·.]|모란점|성남점', '', s.lower())
-    for name, bcat, cat, conf, lat, lon, src in rows:
+    for ovid, name, bcat, cat, conf, lat, lon, src in rows:
         key = f'{bcat} {cat}'
         if not name or any(b in key for b in BAD) or any(s in name for s in v1.SKIP_NAME):
             continue
@@ -250,14 +249,43 @@ def merge_shops(osm_shops, plc):
         if any((norm(s['name']) == norm(name) and math.hypot(s['x'] - x, s['z'] - z) < 80)
                or math.hypot(s['x'] - x, s['z'] - z) < 2 for s in shops):
             continue
-        shops.append({'name': name, 'cat': k, 'kind': cat, 'x': x, 'z': z, 'lat': round(lat, 7), 'lon': round(lon, 7), 'src': 'ovt'})
-    # 기존 id(s1~s28)는 공유 링크 호환을 위해 그대로 둔다
-    n = max(int(s['id'][1:]) for s in osm_shops) if osm_shops else 0
+        shops.append({'name': name, 'cat': k, 'kind': cat, 'x': x, 'z': z, 'lat': round(lat, 7), 'lon': round(lon, 7), 'src': 'ovt', 'ovid': ovid or ''})
+    # 영구 id: 지도를 다시 만들어도 도장·코스·공유 링크가 깨지지 않게 순서가 아니라 내용으로 정한다
+    #   메이드키 'maidkey' · Overture 'v' + 장소 id 앞 12자리 · OSM 'p' + (이름, 약 10m 격자) 해시
+    used = set()
     for s in shops:
-        if 'id' not in s:
-            n += 1; s['id'] = f's{n}'
+        if s.get('sid') == 'maidkey':
+            sid_ = 'maidkey'
+        elif s.get('ovid'):
+            sid_ = 'v' + re.sub(r'[^0-9a-z]', '', s.pop('ovid').lower())[:12]
+        else:
+            key = f"{norm(s['name'])}|{round(s['lat'], 4)}|{round(s['lon'], 4)}"
+            sid_ = 'p' + hashlib.sha1(key.encode()).hexdigest()[:10]
+        while sid_ in used:
+            sid_ += 'x'
+        used.add(sid_)
+        s['id'] = sid_
+        s.pop('sid', None)
         s['d'] = s.pop('src', 'osm')
     return shops
+
+
+def legacy_map(old_path, shops):
+    """예전 순서 id(s0, s12…)를 새 영구 id로 옮기는 표. 예전 공유 링크와 저장된 도장을 살린다."""
+    try:
+        old = json.load(open(old_path, encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    if 'legacy' in old:  # 이미 영구 id로 만든 파일이면 예전 표를 그대로 이어 쓴다
+        return old['legacy']
+    out = {}
+    for o in old.get('shops', []):
+        if not re.fullmatch(r's\d+', o.get('id', '')):
+            continue
+        best = min(shops, key=lambda s: (s['name'] != o['name'], math.hypot(s['x'] - o['x'], s['z'] - o['z'])))
+        if best['name'] == o['name'] or math.hypot(best['x'] - o['x'], best['z'] - o['z']) < 3:
+            out[o['id']] = best['id']
+    return out
 
 
 def preview(path, bmask, rmask, al, shops):
@@ -279,7 +307,8 @@ def main(osm, bld, plc, dst, png=None):
     al = alleys(bmask, rmask)
     made = attach(base['roads'], al)
     shops = merge_shops(base['shops'], plc)
-    out = dict(base, buildings=blds, roads=base['roads'] + made, shops=shops,
+    legacy = legacy_map(dst, shops)
+    out = dict(base, buildings=blds, roads=base['roads'] + made, shops=shops, legacy=legacy,
                attribution='© OpenStreetMap contributors (ODbL) · Overture Maps Foundation')
     json.dump(out, open(dst, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print(f"buildings {len(blds)} (위성 기반 {sum(b['m'] for b in blds)}), OSM roads {len(base['roads'])}, 추정 골목 {len(made)} "
