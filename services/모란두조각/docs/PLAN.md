@@ -3,7 +3,8 @@
 > 귀여운 공룡 **키룡이**와 함께 성남 모란의 골목을 구석구석 걸으며 가게를 발견하고,
 > 도장을 모아 만든 나만의 탐방 코스를 데이트 코스로 공유하는 위치 기반 3D 탐방 서비스
 
-- 테스트 링크(프로토타입): https://claude.ai/artifact/KZaS4VhYFkQ5gWMTPGf1ft
+- 배포 주소(GPS·구글맵 동작): https://madekeylab.github.io/HOM/moran-dujogak/
+- 미리보기 링크: https://claude.ai/artifact/KZaS4VhYFkQ5gWMTPGf1ft
 - 코드: `services/모란두조각/web/` · 지도 데이터 생성: `services/모란두조각/tools/build_map_data.py`
 
 ---

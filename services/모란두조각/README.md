@@ -3,7 +3,8 @@
 키룡이와 함께 모란 골목을 걸으며 가게를 탐방하고, 스탬프로 만든 데이트 코스를 공유하는 위치 기반 3D 탐방 서비스입니다.
 
 - 기획서: [docs/PLAN.md](docs/PLAN.md)
-- 테스트 링크: https://claude.ai/artifact/KZaS4VhYFkQ5gWMTPGf1ft
+- 배포 주소(GPS·구글맵 동작): https://madekeylab.github.io/HOM/moran-dujogak/
+- 미리보기 링크: https://claude.ai/artifact/KZaS4VhYFkQ5gWMTPGf1ft
 
 ## 폴더
 
@@ -68,3 +69,8 @@ python3 services/모란두조각/tools/build_map_v2.py /tmp/moran.osm /tmp/bld.p
 - 이동: 방향키 / WASD / 화면 패드 / 가고 싶은 곳을 누르기
 - 시점: Q·E 또는 회전 버튼, 확대·축소는 휠이나 +/− 버튼
 - 3D/2D 전환, 내 위치(GPS), 구글맵(실제 지도·거리뷰)
+
+## 배포 (GitHub Pages)
+
+HOM 저장소의 Pages는 `claude/amazing-maxwell-1d5yqr` 브랜치를 배포합니다(다른 서비스가 루트에 있음).
+모란두조각은 그 브랜치의 `moran-dujogak/` 폴더에만 올립니다. `web/`을 고친 뒤 같은 세 파일(`index.html`, `config.js`, `moran.json`)을 그 폴더에 복사해 푸시하면 1~2분 뒤 반영됩니다.
