@@ -1,17 +1,17 @@
 """OSM 원본(.osm)에서 모란두조각 게임 맵 데이터(moran.json)를 만든다.
 
 사용법:
-  curl -o moran.osm "https://api.openstreetmap.org/api/0.6/map?bbox=127.1245,37.4285,127.1340,37.4355"
+  curl -o moran.osm "https://api.openstreetmap.org/api/0.6/map?bbox=127.1245,37.4268,127.1365,37.4362"
   python3 build_map_data.py moran.osm ../web/moran.json
 
-좌표는 모란역(ORIGIN) 기준 미터 단위 로컬 좌표: x=동쪽, z=남쪽(+).
+좌표는 ORIGIN 기준 미터 단위 로컬 좌표: x=동쪽, z=남쪽(+).
 데이터 출처: © OpenStreetMap contributors (ODbL).
 """
 import sys, json, math
 import xml.etree.ElementTree as ET
 
-ORIGIN = (37.4320, 127.1295)  # lat, lon
-HALF = 330  # 맵 반경(m)
+ORIGIN = (37.4315, 127.1305)  # lat, lon · 모란역과 메이드키 사이
+HALF = 420  # 맵 반경(m)
 KLAT = 110540.0
 KLON = 111320.0 * math.cos(math.radians(ORIGIN[0]))
 

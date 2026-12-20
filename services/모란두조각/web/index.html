@@ -155,7 +155,7 @@ textarea{min-height:72px;resize:vertical}
   <button id="bReg"><svg viewBox="0 0 24 24" fill="none" stroke="#3b332f" stroke-width="2.2" stroke-linecap="round"><path d="M4 10l2-5h12l2 5M5 10v9h14v-9M4 10h16M12 13v4M10 15h4"/></svg>가게 등록</button>
   <button id="bOwner"><svg viewBox="0 0 24 24" fill="none" stroke="#3b332f" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></svg>점주</button>
 </nav>
-<div id="credit">지도 데이터 © OpenStreetMap contributors · 상점 이벤트는 테스트용</div>
+<div id="credit">지도 © OpenStreetMap contributors · Overture Maps · 밝은 판석 길은 추정 골목 · 이벤트는 테스트용</div>
 
 <div class="sheet" id="sheet"><div class="box" id="box" role="dialog" aria-modal="true"></div></div>
 
@@ -166,7 +166,7 @@ const CFG = window.MDJ_CONFIG || {};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const now = () => Date.now();
-const ARRIVE = 16, EVENT_R = 90, SPEED = 8;
+const ARRIVE = 12, EVENT_R = 90, SPEED = 8;
 
 /* ---------- 저장소 (이 브라우저에만 저장) ---------- */
 const KEY = 'moran2.v1';
@@ -188,7 +188,7 @@ const toLL = (x, z) => [LAT0 - z / KLAT, LON0 + x / KLON];
 const toXZ = (lat, lon) => [(lon - LON0) * KLON, -(lat - LAT0) * KLAT];
 
 const NAME_FIX = {'씨제이 씨지브이)㈜': 'CGV 모란'};
-const CAT_COL = {'식당': '#f0866a', '카페': '#9a7351', '간식': '#e9a92f', '영화관': '#6f80d6', '시장': '#5fa86c', '정육': '#d65a54', '뷰티': '#e07fae', '베이커리': '#d39a52', '디저트': '#e98fb5', '패션': '#7c8fa6', '소품': '#a07cc8', '기타': '#8a9a8a'};
+const CAT_COL = {'식당': '#f0866a', '카페': '#9a7351', '간식': '#e9a92f', '영화관': '#6f80d6', '시장': '#5fa86c', '정육': '#d65a54', '뷰티': '#e07fae', '베이커리': '#d39a52', '디저트': '#e98fb5', '패션': '#7c8fa6', '소품': '#a07cc8', '공방': '#8f7be0', '기타': '#8a9a8a'};
 const CATS = Object.keys(CAT_COL);
 const shops = [];
 const shopById = id => shops.find(s => s.id === id);
@@ -196,14 +196,18 @@ for (const s of D.shops) shops.push({...s, name: NAME_FIX[s.name] || s.name, src
 for (const u of S.userShops) shops.push(u);
 
 // 테스트용 이벤트(실제 가게 행사 아님). 매번 지금 시각 기준으로 생성.
+const idOf = name => shops.find(s => s.name === name)?.id;
 const DEMO = [
-  {shop: 's16', title: '마감 할인 30%', desc: '오늘 남은 메뉴 30% 할인', min: 25},
-  {shop: 's19', title: '커플 음료 1+1', desc: '둘이 함께 오면 음료 하나 더', min: 55},
-  {shop: 's24', title: '스탬프 2배 데이', desc: '오늘 도장을 찍으면 2개 적립', min: 120},
-  {shop: 's2', title: '시장 골목 미션', desc: '시장 안쪽 가게 3곳 방문하면 경품 추첨', min: 90}
+  {shop: idOf('명랑핫도그'), title: '마감 할인 30%', desc: '오늘 남은 메뉴 30% 할인', min: 25},
+  {shop: idOf('투썸플레이스'), title: '커플 음료 1+1', desc: '둘이 함께 오면 음료 하나 더', min: 55},
+  {shop: idOf('CGV 모란'), title: '스탬프 2배 데이', desc: '오늘 도장을 찍으면 2개 적립', min: 120},
+  {shop: idOf('모란시장'), title: '시장 골목 미션', desc: '시장 안쪽 가게 3곳 방문하면 경품 추첨', min: 90}
 ].map((e, i) => ({...e, id: 'demo' + i, until: now() + e.min * 60000, demo: true}));
+// 메이드키 상시 이벤트 (모란한조각과 같은 내용)
+DEMO.push({shop: 's0', id: 'maidkey-card', title: '조각 카드 만들기', desc: '메이드키에 방문해 원하는 사진을 올리면 정사각형 카드로 만들어 드려요.', until: now() + 365 * 864e5, always: true});
 const events = id => [...DEMO.filter(e => e.shop === id), ...(S.events[id] || [])].filter(e => e.until > now());
-const left = t => { const m = Math.max(0, Math.round((t - now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분 남음` : `${m}분 남음`; };
+const left = (t, e) => {
+  if (e?.always) return '상시 진행'; const m = Math.max(0, Math.round((t - now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분 남음` : `${m}분 남음`; };
 
 /* ---------- 3D 기본 ---------- */
 const stage = $('stage');
@@ -296,7 +300,9 @@ const FOOT = new Set(['footway', 'path', 'steps', 'cycleway', 'pedestrian']);
 const roadMesh = (list, mat) => { const m = new THREE.Mesh(ribbonGeo(list), mat); m.receiveShadow = true; scene.add(m); return m; };
 roadMesh(D.roads.filter(r => BIG.has(r.t)).map(r => ({p: r.p, w: r.w + 6, y: .02})), new THREE.MeshStandardMaterial({color: '#e2d6c2', roughness: 1}));
 roadMesh(D.roads.filter(r => FOOT.has(r.t)).map(r => ({p: r.p, w: r.w, y: .04})), new THREE.MeshStandardMaterial({color: '#e8dcc6', roughness: 1}));
-roadMesh(D.roads.filter(r => !BIG.has(r.t) && !FOOT.has(r.t)).map(r => ({p: r.p, w: r.w, y: .06})), new THREE.MeshStandardMaterial({map: cobble, roughness: 1}));
+roadMesh(D.roads.filter(r => !BIG.has(r.t) && !FOOT.has(r.t) && r.t !== 'alley').map(r => ({p: r.p, w: r.w, y: .06})), new THREE.MeshStandardMaterial({map: cobble, roughness: 1}));
+// 추정 골목: 건물 윤곽 사이 빈 공간에서 뽑은 길 (현장 확인 전)
+roadMesh(D.roads.filter(r => r.t === 'alley').map(r => ({p: r.p, w: r.w, y: .05})), new THREE.MeshStandardMaterial({map: cobble, color: '#fff3e2', roughness: 1}));
 roadMesh(D.roads.filter(r => BIG.has(r.t)).map(r => ({p: r.p, w: r.w, y: .08})), new THREE.MeshStandardMaterial({color: '#8d8a87', roughness: .95}));
 for (const poly of D.green) {
   const sh = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
@@ -556,7 +562,7 @@ function drawPath(pts) {
 
 /* ---------- 플레이어 ---------- */
 const hot = window.claude?.hot;
-const start = hot?.data?.pos || [-30, 118]; // 모란역 5번 출구 앞
+const start = hot?.data?.pos || toXZ(37.43075, 127.12915); // 모란역 5번 출구 앞
 const me = {x: start[0], z: start[1], dir: Math.PI, path: [], moving: false};
 // 시작점: 건물 밖의 가장 가까운 길
 for (let r = 0, done = false; r < 200 && !done; r += 1) for (let a = 0; a < 32 && !done; a++) {
@@ -574,7 +580,8 @@ for (const b of document.querySelectorAll('#pad button')) {
   b.addEventListener('pointerdown', e => { keys[k] = 1; me.path = []; b.setPointerCapture(e.pointerId); e.preventDefault(); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => keys[k] = 0);
 }
-function walkTo(x, z, msg) {
+function walkTo(x, z, msg, dest) {
+  me.dest = dest || null;
   const r = route(me.x, me.z, x, z);
   me.path = r.length > 1 ? r : [[x, z]];
   if (msg) toast(msg, `${Math.round(pathLen([[me.x, me.z], ...me.path]))}m · 걸어서 약 ${Math.max(1, Math.round(pathLen([[me.x, me.z], ...me.path]) / 70))}분`);
@@ -657,20 +664,20 @@ function openShop(id, arrived) {
       <a class="btn alt" href="${gmLink(s.lat, s.lon)}" target="_blank" rel="noopener">구글맵에서 보기</a>
       <a class="btn alt" href="${svLink(s.lat, s.lon)}" target="_blank" rel="noopener">거리뷰</a>
     </div>
-    <p class="note">위치 ${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}${s.src === 'osm' ? ' · OpenStreetMap 기준' : ''}</p>`;
-  if (openTab === 'event') body = ev.length ? ev.map(e => `<div class="evc"><span class="t">${left(e.until)}</span><br><b>${esc(e.title)}</b><p>${esc(e.desc)}</p>${e.demo ? '<p>테스트용 가상 이벤트예요. 실제 가게 행사가 아니에요.</p>' : ''}</div>`).join('') : '<div class="empty">지금 진행 중인 이벤트가 없어요</div>';
+    <p class="note">위치 ${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}${s.src === 'osm' ? (s.d === 'osm' ? ' · OpenStreetMap 기준' : ' · Overture 장소 데이터 기준') : ''} · 폐업·이전 정보는 늦게 반영될 수 있어요</p>`;
+  if (openTab === 'event') body = ev.length ? ev.map(e => `<div class="evc"><span class="t">${left(e.until, e)}</span><br><b>${esc(e.title)}</b><p>${esc(e.desc)}</p>${e.demo ? '<p>테스트용 가상 이벤트예요. 실제 가게 행사가 아니에요.</p>' : ''}</div>`).join('') : '<div class="empty">지금 진행 중인 이벤트가 없어요</div>';
   if (openTab === 'menu') body = menu.length ? menu.map(m => `<div class="menu"><span>${esc(m.name)}</span><b>${esc(m.price)}</b></div>`).join('') : '<div class="empty">아직 점주가 메뉴를 올리지 않았어요<br>점주라면 아래 [점주] 메뉴에서 등록할 수 있어요</div>';
   if (openTab === 'feed') body = `
     <form id="postF"><label>사진 <input type="file" id="pImg" accept="image/*"></label>
     <label>후기 <textarea id="pTxt" maxlength="300" placeholder="오늘 데이트 어땠나요?"></textarea></label>
     <div class="row"><button class="btn coral" type="submit">피드에 올리기</button></div></form>
-    ${feed.length ? `<div class="feed">${feed.slice().reverse().map(p => `<div class="post">${p.img ? `<img src="${p.img.startsWith('data:image/') ? p.img : ''}" alt="">` : ''}<p>${esc(p.txt)}</p><small>${new Date(p.ts).toLocaleString('ko-KR', {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</small></div>`).join('')}</div>` : '<div class="empty">첫 번째 사진과 후기를 남겨 주세요</div>'}
-    <p class="note">시제품에서는 이 기기에만 저장돼요.</p>`;
+    ${feed.length ? `<div class="feed">${feed.slice().reverse().map(p => `<div class="post">${p.img ? `<img src="${p.img.startsWith('data:image/') ? p.img : ''}" alt="">` : p.photo ? `<img src="${esc(API + '/api/photo/' + encodeURIComponent(p.photo))}" loading="lazy" alt="">` : ''}<p>${esc(p.txt)}</p><small>${new Date(p.ts).toLocaleString('ko-KR', {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</small></div>`).join('')}</div>` : '<div class="empty">첫 번째 사진과 후기를 남겨 주세요</div>'}
+    <p class="note">${srv.online ? 'madekey.kr 서버에 저장돼 모두에게 보여요.' : '지금은 이 기기에만 저장돼요. madekey.kr 주소에 올리면 서버에 저장돼요.'}</p>`;
   openSheet(`${head(s.name, `${esc(s.cat)}${s.src === 'user' ? ' · 고객이 발견한 가게' : ''}`, arrived ? '<span class="arrive">도착!</span>' : '')}
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-t="${k}" aria-selected="${openTab === k}">${l}</button>`).join('')}</div>${body}`);
   box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { openTab = b.dataset.t; openShop(id); });
   box.querySelector('#doStamp')?.addEventListener('click', () => doStamp(s));
-  box.querySelector('#goHere')?.addEventListener('click', () => { closeSheet(); walkTo(s.x, s.z, `${s.name}(으)로 가는 중`); });
+  box.querySelector('#goHere')?.addEventListener('click', () => { closeSheet(); walkTo(s.x, s.z, `${s.name}(으)로 가는 중`, s.id); });
   box.querySelector('#postF')?.addEventListener('submit', async e => {
     e.preventDefault();
     const f = $('pImg').files[0], txt = $('pTxt').value.trim();
@@ -678,6 +685,7 @@ function openShop(id, arrived) {
     const img = f ? await shrink(f).catch(() => '') : '';
     (S.feeds[id] ||= []).push({img, txt, ts: now()});
     if (!save()) S.feeds[id].pop();
+    sendPost(s, txt, img).catch(() => toast('서버에 올리지 못했어요', '이 기기에는 저장했어요'));
     openShop(id);
   });
 }
@@ -686,7 +694,7 @@ function shrink(file) {
 }
 function doStamp(s) {
   if (stamped(s.id)) return;
-  S.stamps.push({id: s.id, ts: now()}); save(); updateStampCnt();
+  S.stamps.push({id: s.id, ts: now()}); save(); updateStampCnt(); sendVisit(s);
   toast(`${s.name} 도장 쾅!`, `지금까지 ${S.stamps.length}곳을 탐방했어요`);
   if (follow && follow.stops[follow.i] === s.id) nextStop();
   openShop(s.id);
@@ -715,7 +723,11 @@ $('bStamp').onclick = () => {
 async function copy(t) { try { await navigator.clipboard.writeText(t); toast('링크를 복사했어요', 'SNS나 메신저에 붙여 넣어 공유하세요'); } catch { const i = $('shareUrl'); i?.select(); toast('복사가 막혀 있어요', '링크를 길게 눌러 직접 복사해 주세요'); } }
 
 /* 코스 (데이트 코스) */
-const PRESETS = [{name: '모란역 영화 데이트', ids: ['s15', 's16', 's24', 's19'], note: '카페 → 간식 → 영화 → 카페'}, {name: '모란시장 먹방 골목', ids: ['s14', 's2', 's6', 's7', 's5'], note: '커피 → 시장 → 정육 → 식당 2곳'}];
+const PRESETS = [
+  {name: '모란역 영화 데이트', names: ['스타벅스', '명랑핫도그', 'CGV 모란', '투썸플레이스']},
+  {name: '모란시장 먹방 골목', names: ['메가MGC커피', '모란시장', '고향가축', '전주집', '춘향골']},
+  {name: '조각 카드 만들고 간식', names: ['메이드키', '명랑핫도그', '투썸플레이스']}
+].map(p => ({...p, ids: p.names.map(idOf).filter(Boolean)}));
 $('bCourse').onclick = () => {
   const list = [...PRESETS.map(p => ({...p, ex: true})), ...S.courses];
   openSheet(`${head('데이트 코스', '코스를 고르면 키룡이가 길을 안내해요')}
@@ -743,7 +755,7 @@ function renderCourse() {
   el.innerHTML = `<b>${esc(follow.name || '공유받은 코스')}</b><p>${Math.min(follow.i + 1, follow.stops.length)} / ${follow.stops.length} 번째 가게로 가는 중</p>
     <ol class="steps">${follow.stops.map((id, i) => `<li class="${i < follow.i || stamped(id) ? 'done' : i === follow.i ? 'now' : ''}">${esc(shopById(id).name)}</li>`).join('')}</ol>
     <div class="row"><button class="btn coral" id="auto">자동으로 걷기</button><button class="btn alt" id="stopF">그만</button></div>`;
-  $('auto').onclick = () => { const s = shopById(follow.stops[follow.i]); if (s) walkTo(s.x, s.z, `${s.name}(으)로 출발`); };
+  $('auto').onclick = () => { const s = shopById(follow.stops[follow.i]); if (s) walkTo(s.x, s.z, `${s.name}(으)로 출발`, s.id); };
   $('stopF').onclick = () => { follow = null; drawPath(null); renderCourse(); if (location.hash) history.replaceState(null, '', location.pathname + location.search); };
 }
 function readHash() { const m = location.hash.match(/^#c-([\d-]+)$/); if (m) startFollow(m[1].split('-').filter(Boolean).map(n => 's' + n), '공유받은 탐방 코스'); }
@@ -762,7 +774,7 @@ $('bReg').onclick = () => {
     e.preventDefault();
     const s = {id: 'u' + now(), name: $('rName').value.trim(), cat: $('rCat').value, desc: $('rDesc').value.trim(), x: me.x + 2, z: me.z + 2, lat, lon, src: 'user', status: 'pending', ts: now()};
     if (!s.name) return;
-    S.userShops.push(s); shops.push(s); save(); buildSigns(); closeSheet();
+    S.userShops.push(s); shops.push(s); save(); buildSigns(); closeSheet(); sendPlace(s);
     toast(`${s.name} 등록 요청 완료`, '점주가 승인하면 이벤트와 메뉴를 올릴 수 있어요');
   };
 };
@@ -804,32 +816,95 @@ function ownerMenu(id) {
   box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { S.menus[id].splice(+b.dataset.del, 1); save(); ownerMenu(id); });
 }
 
-/* 구글맵 */
-let gmReady = null;
+/* 구글맵 — 모란한조각과 같은 방식
+   키 없음: 키 없이 쓰는 구글맵(iframe)에 현재 위치 표시
+   키 있음: Maps JavaScript API(한국어·KR)로 키룡이 위치와 가게·이벤트 마커 표시 */
+let gmap = null, gMe = null, gLoad = null, gOpen = false;
 $('gmap').onclick = () => {
-  const [lat, lon] = toLL(me.x, me.z);
+  const [lat, lon] = toLL(me.x, me.z), la = lat.toFixed(6), lo = lon.toFixed(6);
   openSheet(`${head('실제 지도', `키룡이 위치 ${lat.toFixed(5)}, ${lon.toFixed(5)}`)}
-    <div class="row"><a class="btn" href="${gmLink(lat.toFixed(6), lon.toFixed(6))}" target="_blank" rel="noopener">구글맵에서 열기</a><a class="btn alt" href="${svLink(lat.toFixed(6), lon.toFixed(6))}" target="_blank" rel="noopener">거리뷰로 보기</a></div>
     <div id="gm"></div>
-    <p class="note" id="gmNote">${CFG.googleMapsKey ? '구글맵을 불러오는 중…' : '구글맵 API 키를 넣고 배포하면 이 자리에 실제 지도와 거리뷰가 바로 떠요. 지금은 새 창으로 열려요.'}</p>`);
-  if (CFG.googleMapsKey) showGoogle(lat, lon);
+    <div class="row"><a class="btn" href="${gmLink(la, lo)}" target="_blank" rel="noopener">구글맵 앱으로 열기</a><a class="btn alt" href="${svLink(la, lo)}" target="_blank" rel="noopener">거리뷰로 보기</a><button class="btn alt" id="gmRe">내 위치로 새로고침</button></div>
+    <p class="note" id="gmNote"></p>`);
+  gOpen = true; gmap = null;
+  $('gmRe').onclick = () => $('gmap').click();
+  showGoogle(lat, lon);
 };
-async function showGoogle(lat, lon) {
+async function showGoogle(lat, lng) {
+  const el = $('gm'), note = $('gmNote');
+  if (CFG.preview) { note.textContent = '미리보기 화면에서는 지도를 안에 띄울 수 없어 새 창으로 열려요. 배포한 주소에서는 이 자리에 구글맵이 바로 떠요.'; return; }
+  el.style.display = 'block';
+  if (!CFG.googleMapsKey) {
+    el.innerHTML = `<iframe title="구글 지도" style="width:100%;height:100%;border:0;border-radius:16px" src="https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}&z=19&hl=ko&output=embed" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>`;
+    note.textContent = '키룡이가 서 있는 자리를 구글맵에 찍었어요. API 키를 넣으면 가게와 이벤트 마커도 함께 보여요.';
+    return;
+  }
   try {
-    gmReady ||= new Promise((ok, no) => { window.__mdjGm = ok; const sc = document.createElement('script'); sc.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(CFG.googleMapsKey)}&callback=__mdjGm&v=weekly`; sc.onerror = no; document.head.appendChild(sc); setTimeout(() => no(new Error('timeout')), 9000); });
-    await gmReady;
-    const el = $('gm'); if (!el) return; el.style.display = 'block';
-    const pos = {lat, lng: lon}, g = window.google.maps;
-    const map = new g.Map(el, {center: pos, zoom: 18, mapTypeControl: true, streetViewControl: true});
-    new g.Marker({position: pos, map, title: '키룡이'});
-    $('gmNote').textContent = '노란 사람 아이콘을 끌어다 놓으면 거리뷰로 바뀌어요.';
-  } catch { gmReady = null; const n = $('gmNote'); if (n) n.textContent = '이 화면에서는 구글맵을 불러올 수 없어요. 위 버튼으로 새 창에서 열어 주세요.'; }
+    gLoad ||= new Promise((ok, no) => {
+      window.__mdjGm = ok;
+      const sc = document.createElement('script');
+      sc.src = 'https://maps.googleapis.com/maps/api/js?' + new URLSearchParams({key: CFG.googleMapsKey, language: 'ko', region: 'KR', callback: '__mdjGm'});
+      sc.onerror = no; document.head.appendChild(sc); setTimeout(() => no(new Error('timeout')), 9000);
+    });
+    await gLoad;
+    const g = google.maps, c = {lat, lng};
+    gmap = new g.Map(el, {center: c, zoom: 18, gestureHandling: 'greedy', clickableIcons: false, streetViewControl: true});
+    gMe = new g.Marker({map: gmap, position: c, title: '키룡이', zIndex: 999, label: {text: '키룡', color: '#fff', fontWeight: '700'}});
+    for (const s of shops) {
+      const ev = events(s.id).length;
+      if (!ev && !stamped(s.id) && s.status !== 'pending') continue; // 이벤트·도장·새 가게만 표시
+      const m = new g.Marker({map: gmap, position: {lat: s.lat, lng: s.lon}, title: s.name, label: ev ? {text: 'E', color: '#fff'} : undefined});
+      m.addListener('click', () => openShop(s.id));
+    }
+    note.textContent = '노란 사람 아이콘을 지도에 끌어다 놓으면 거리뷰로 바뀌어요. E는 이벤트 중인 가게예요.';
+  } catch { gLoad = null; note.textContent = '구글맵을 불러오지 못했어요. 위 버튼으로 새 창에서 열어 주세요.'; }
 }
+function syncGoogle() {
+  if (!gmap || !sheet.classList.contains('open') || !$('gm')) return;
+  const [lat, lng] = toLL(me.x, me.z); gMe.setPosition({lat, lng});
+}
+
+/* madekey.kr 서버 — 모란한조각과 같은 API
+   같은 주소(madekey.kr)에 올렸을 때만 연결되고, 아니면 이 기기에만 저장한다. */
+const srv = {online: false};
+const SB = {west: 127.121, north: 37.44}, SKY = 111195, SKX = 111195 * Math.cos(37.43 * Math.PI / 180);
+const toServerXY = (lat, lng) => ({x: (lng - SB.west) * SKX, y: (SB.north - lat) * SKY});
+const API = CFG.apiBase ?? (location.hostname.endsWith('madekey.kr') ? '' : null);
+async function call(path, opt = {}, ms = 12000) {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(API + path, {credentials: 'include', signal: ctl.signal, ...opt}); const d = await r.json().catch(() => null); if (!r.ok || !d) throw Error((d && d.error) || 'server'); return d; }
+  finally { clearTimeout(tm); }
+}
+const post = (path, body) => call(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+const sid = s => s.sid || s.id; // 메이드키는 서버 id 'maidkey'
+const serverShop = s => s.server || s.sid;
+async function syncServer() {
+  if (API === null) return;
+  let g; try { g = await call('/api/game', {}, 7000); } catch { srv.online = false; return; }
+  srv.online = true;
+  for (const p of g.places || []) {
+    if (!p.lat || !p.lng || shops.some(s => sid(s) === p.id)) continue;
+    const [x, z] = toXZ(p.lat, p.lng);
+    if (Math.abs(x) > HALF || Math.abs(z) > HALF) continue;
+    shops.push({id: p.id, server: true, name: p.name, cat: CATS.includes(p.category) ? p.category : '기타', desc: p.description && p.description !== p.name ? p.description : '골목 탐험가가 찾아 등록한 가게', x, z, lat: p.lat, lon: p.lng, src: 'user', status: 'open'});
+  }
+  for (const v of g.visits || []) { const s = shops.find(s => sid(s) === v.shop); if (s && !stamped(s.id)) S.stamps.push({id: s.id, ts: Date.parse(v.created) || now()}); }
+  for (const q of g.posts || []) { const s = shops.find(s => sid(s) === q.shop); if (!s) continue; const f = (S.feeds[s.id] ||= []); if (!f.some(x => x.sid === q.id)) f.push({sid: q.id, txt: q.body || '', ts: Date.parse(q.created) || now(), photo: q.photo || null, name: q.name}); }
+  save(); updateStampCnt(); buildSigns();
+}
+const sendVisit = s => { if (srv.online && serverShop(s)) post('/api/game', {action: 'visit', shop: sid(s), ...toServerXY(s.lat, s.lon)}).catch(() => {}); };
+async function sendPost(s, txt, img) {
+  if (!srv.online || !serverShop(s)) return;
+  let photo = null;
+  if (img) { const fd = new FormData(); fd.set('file', await (await fetch(img)).blob(), 'photo.jpg'); fd.set('shop', sid(s)); fd.set('kind', 'photo'); photo = (await call('/api/upload', {method: 'POST', body: fd}, 30000)).id; }
+  await post('/api/game', {action: 'post', shop: sid(s), body: txt, photo});
+}
+const sendPlace = s => srv.online ? post('/api/places', {name: s.name, category: s.cat, address: '', lat: s.lat, lng: s.lon}).catch(() => null) : null;
 
 /* ---------- 매 프레임 ---------- */
 const clock = new THREE.Clock();
 const camOff = new THREE.Vector3(), camTgt = new THREE.Vector3(me.x, 0, me.z);
-let arrivedSet = new Set(), notified = new Set(), lastCheck = 0, nearTxt = '';
+let arrivedSet = new Set(), notified = new Set(), lastCheck = 0, nearTxt = '', lastPop = -9;
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h);
   const a = w / h; cam.left = -view.h * a / 2; cam.right = view.h * a / 2; cam.top = view.h / 2; cam.bottom = -view.h / 2; cam.updateProjectionMatrix();
@@ -882,20 +957,24 @@ function step() {
   for (const sp of signs.children) { const h = 5.2 * Math.max(.8, k); sp.scale.set(h * sp.userData.ar, h, 1); sp.position.y = (sp.userData.base + Math.sin(t * 2 + sp.position.x) * .3) * Math.max(1, k * .7); }
   for (const r of rings.children) if (r.userData.ev) r.material.opacity = .25 + Math.sin(t * 3) * .12;
   if (pathMesh) dashT.offset.x -= dt * 1.2;
-  if (t - lastCheck > .25) { lastCheck = t; checkNear(); }
+  if (t - lastCheck > .25) { lastCheck = t; checkNear(); syncGoogle(); }
   renderer.render(scene, cam);
   requestAnimationFrame(step);
 }
 function checkNear() {
   let best = null, bd = 1e9;
+  for (const s of shops) { const d = dist(s); if (d < bd) { bd = d; best = s; } }
   for (const s of shops) {
     const d = dist(s);
-    if (d < bd) { bd = d; best = s; }
-    if (d <= ARRIVE && !arrivedSet.has(s.id)) { arrivedSet.add(s.id); if (!sheet.classList.contains('open')) { me.path = []; openShop(s.id, true); } }
+    if (d <= ARRIVE && !arrivedSet.has(s.id)) {
+      arrivedSet.add(s.id);
+      const mine = me.dest === s.id || (!me.path.length && s === best && clock.elapsedTime - lastPop > 6);
+      if (mine && !sheet.classList.contains('open')) { me.path = []; me.dest = null; lastPop = clock.elapsedTime; openShop(s.id, true); }
+    }
     else if (d > ARRIVE + 12) arrivedSet.delete(s.id);
     if (d <= EVENT_R) for (const e of events(s.id)) if (!notified.has(e.id)) {
       notified.add(e.id);
-      toast(`${s.name} · ${e.title}`, `${Math.round(d)}m 앞 · ${left(e.until)}`, ['가기', () => walkTo(s.x, s.z, `${s.name}(으)로 가는 중`)]);
+      toast(`${s.name} · ${e.title}`, `${Math.round(d)}m 앞 · ${left(e.until, e)}`, ['가기', () => walkTo(s.x, s.z, `${s.name}(으)로 가는 중`, s.id)]);
     }
   }
   if (follow && follow.i < follow.stops.length) {
@@ -913,6 +992,7 @@ bar.style.width = '100%';
 setTimeout(() => { $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 500); }, 250);
 step();
 readHash();
+syncServer(); setInterval(syncServer, 60000);
 if (!location.hash) setTimeout(() => toast('키룡이와 모란 골목 탐방!', '방향키(WASD)나 화면을 눌러 움직여요. Q/E로 시점 회전'), 900);
 }
 </script>
