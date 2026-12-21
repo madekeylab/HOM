@@ -164,7 +164,7 @@ function intro() {
               <input id="myage" type="number" inputmode="numeric" min="5" max="110" placeholder="지금 내 나이 (예: 27)" value="${S.myAge || ''}" aria-label="지금 내 나이">
             </div>
           </div>
-          <label class="aiok"><input type="checkbox" id="aiok" ${S.aiok ? 'checked' : ''}><span><b>내 사진으로 AI 인생 앨범 만들기</b><small>체크하면 사진이 무료 AI 서비스(Hugging Face)로 보내져 내 얼굴을 닮은 장면 그림을 만드는 데만 쓰여요. 체크하지 않으면 얼굴 없이 그려요.</small></span></label>
+          <label class="aiok"><input type="checkbox" id="aiok" ${S.aiok ? 'checked' : ''}><span><b>내 사진으로 AI 인생 앨범 만들기</b><small>체크하면 사진이 ${CFG.aiProxy ? 'AI 그림 서비스(fal.ai · Meta Muse Image 2)' : '무료 AI 서비스(Hugging Face)'}로 보내져 내 얼굴을 닮은 장면 그림을 만드는 데만 쓰이고 저장되지 않아요. 체크하지 않으면 얼굴 없이 그려요.</small></span></label>
           <button class="btn blue go" id="go">태어나기 <span aria-hidden="true">→</span></button>
           <small class="hint">포스터에는 성을 빼고 이름만 영문으로 들어가요 · 나이는 인생 그래프에 '지금 나'를 표시하는 데 써요 · 사진은 이 기기 안에서만 쓰여요</small>
         </div>
@@ -817,7 +817,7 @@ function reportHTML(R, T, X) {
     </section>
     <section class="sec" id="aisec">
       <h2>AI 인생 앨범</h2>
-      <p class="muted" style="margin-top:0">${S.photo && S.aiok ? '올린 사진의 얼굴을 바탕으로' : '사진 없이'}, ${esc(nameOf())}${josa(nameOf(), '이', '가')} 고른 선택 ${S.album.length}개를 무료 AI가 한 장씩 그렸어요. 누르면 크게 보고 저장할 수 있어요.</p>
+      <p class="muted" style="margin-top:0">${S.photo && S.aiok ? '올린 사진의 얼굴을 바탕으로' : '사진 없이'}, ${esc(nameOf())}${josa(nameOf(), '이', '가')} 고른 선택 ${S.album.length}개를 ${AIGEN.muse() ? 'AI(Muse Image 2)' : '무료 AI'}가 한 장씩 그렸어요. 누르면 크게 보고 저장할 수 있어요.</p>
       <div class="aistat" id="aistat"></div>
       <div class="aigrid" id="aigrid"></div>
       <p class="note">무료 AI라 한 장에 수십 초가 걸리고, 사용자가 몰리거나 무료 한도를 넘으면 얼굴 없이 그려요. 그림은 이 기기 화면에만 남고 저장되지 않으니 마음에 드는 장면은 저장해 두세요.</p>
@@ -1056,7 +1056,8 @@ function nowMark(x, Tp, H, B, maxA) {
 const aiCtx = () => ({ photo: S.photo, face: !!S.aiok, sex: S.sex, country: COUNTRY_EN[S.ci] || 'the world' });
 // 얼굴 그림은 무료 한도가 하루 몇 장뿐이라, 인생 시기(유년기·청소년기…)마다 첫 장면에 먼저 써요
 const faceSlot = it => !S.album.some(x => x !== it && x.age < it.age && stageName(x.age) === stageName(it.age));
-function aiEnqueue(it) { AIGEN.enqueue(it, { ...aiCtx(), face: !!S.aiok && faceSlot(it) }); }
+// Muse(유료)일 땐 모든 장면에 얼굴을 넣고, 무료 도구일 땐 한도를 아껴 시기마다 첫 장면에만 넣어요
+function aiEnqueue(it) { AIGEN.enqueue(it, { ...aiCtx(), face: !!S.aiok && (AIGEN.muse() || faceSlot(it)) }); }
 let aiT = null;
 function renderAI() {
   const g = $('aigrid');
@@ -1064,7 +1065,7 @@ function renderAI() {
   const st = S.album.map(it => AIGEN.get(it) || { st: 'wait' });
   const done = st.filter(j => j.st === 'ok').length, face = st.filter(j => j.face).length;
   const busy = st.filter(j => j.st === 'wait' || j.st === 'run').length, fail = st.filter(j => j.st === 'fail').length;
-  $('aistat').innerHTML = `<b>AI 그림 ${done} / ${S.album.length}장</b>${face ? ` · 내 얼굴 반영 ${face}장` : ''}${busy ? ' · <span class="spin" aria-hidden="true"></span> 그리는 중이에요. 이 화면을 열어 두면 차례로 채워져요' : ''}${fail && !busy ? ` · AI 서버에 연결하지 못한 ${fail}장은 기본 그림으로 보여 줘요 <button class="ghost sm" id="airetry">모두 다시 그리기</button>` : ''}${S.photo && S.aiok && !busy && done > face ? `<br><span class="muted">${AIGEN.faceOff() ? AIGEN.faceOff() + ' ' : '무료 한도를 아끼려고 인생 시기마다 첫 장면에만 얼굴을 넣었어요. '}얼굴이 없는 ${done - face}장은</span> <button class="ghost sm" id="aiface">내 얼굴로 다시 그리기</button>` : ''}`;
+  $('aistat').innerHTML = `<b>AI 그림 ${done} / ${S.album.length}장</b>${face ? ` · 내 얼굴 반영 ${face}장` : ''}${busy ? ' · <span class="spin" aria-hidden="true"></span> 그리는 중이에요. 이 화면을 열어 두면 차례로 채워져요' : ''}${fail && !busy ? ` · AI 서버에 연결하지 못한 ${fail}장은 기본 그림으로 보여 줘요 <button class="ghost sm" id="airetry">모두 다시 그리기</button>` : ''}${S.photo && S.aiok && !busy && done > face ? `<br><span class="muted">${AIGEN.faceOff() ? AIGEN.faceOff() + ' ' : (AIGEN.muse() ? '' : '무료 한도를 아끼려고 인생 시기마다 첫 장면에만 얼굴을 넣었어요. ')}얼굴이 없는 ${done - face}장은</span> <button class="ghost sm" id="aiface">내 얼굴로 다시 그리기</button>` : ''}`;
   g.innerHTML = S.album.map((it, i) => {
     const j = st[i], ch = esc(fillQ(Q[it.q][2][it.k][0]));
     const cap = `<figcaption><b>${it.age}세</b>${ch}<span class="aikw">${AIGEN.keys(it).map(k => `#${k.ko}`).join(' ')}</span></figcaption>`;

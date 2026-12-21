@@ -110,7 +110,48 @@ const AIGEN = (() => {
     throw new Error('busy');
   }
 
+  // ── Muse Image 2 (fal.ai, 중계 서버 경유): 사진을 참고 이미지로 넣어 같은 얼굴로, 장면마다 다른 장소·소품을 그려요 ──
+  const PROXY = ((typeof window !== 'undefined' && window.LIFETYPE_CONFIG && window.LIFETYPE_CONFIG.aiProxy) || '').replace(/\/$/, '');
+  let museOff = '', smallPhoto = new Map();
+  async function shrink(photo) {   // 사진을 짧은 쪽 768px 이하 JPEG로 줄여 보내요
+    if (smallPhoto.has(photo)) return smallPhoto.get(photo);
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = photo; });
+    const s = Math.min(1, 768 / Math.min(img.width, img.height)), cv = document.createElement('canvas');
+    cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    const out = cv.toDataURL('image/jpeg', .88); smallPhoto.set(photo, out); return out;
+  }
+  async function byMuse(p, photo) {
+    const body = { prompt: photo ? `Use the person in the reference photo as the main character and keep the same face, hairstyle and identity. ${p}. No text, no letters.` : `${p}. No text, no letters.`, width: 768, height: 1008 };
+    if (photo) body.photo = await shrink(photo);
+    const r = await fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(out.error || 'HTTP ' + r.status); e.status = r.status; throw e; }
+    const b = await (await fetch(out.image)).blob();   // data URL → blob
+    return URL.createObjectURL(b);
+  }
+  async function museJob(j, it, ctx) {
+    const p = prompt(it, ctx), face = !!(ctx.photo && ctx.face);
+    try { j.url = await byMuse(p, face ? ctx.photo : ''); j.face = face; j.muse = true; j.st = 'ok'; }
+    catch (e) {
+      if (e.status === 402) museOff = 'Muse 이용 잔액이 없어서';
+      j.note = e.message;
+      throw e;
+    }
+  }
+  let museRunning = 0;
+  async function pumpMuse() {   // 두 장씩 동시에 그려요
+    while (museRunning < 2 && queue.length && PROXY && !museOff) {
+      const { key, it, ctx } = queue.shift(), j = jobs.get(key);
+      if (!j || j.st !== 'wait') continue;
+      museRunning++; j.st = 'run'; emit();
+      museJob(j, it, ctx).catch(() => { j.tries = (j.tries || 0) + 1; if (j.tries >= 2) museOff = museOff || 'Muse 서버에 연결하지 못해서'; j.st = 'wait'; queue.unshift({ key, it, ctx }); })
+        .finally(() => { museRunning--; emit(); if (museOff) pump(); else pumpMuse(); });
+    }
+  }
+
   async function pump() {
+    if (PROXY && !museOff) return pumpMuse();
     if (running) return;
     running = true;
     while (queue.length) {
@@ -145,8 +186,9 @@ const AIGEN = (() => {
     },
     retry(it, ctx) { jobs.delete(keyOf(it)); this.enqueue(it, ctx); },
     get: it => jobs.get(keyOf(it)),
-    faceOff: () => faceOff,
-    resetFace() { faceOff = ''; },
+    faceOff: () => museOff ? museOff + ' 무료 도구로 바꿨어요.' : faceOff,
+    muse: () => !!PROXY && !museOff,
+    resetFace() { faceOff = ''; museOff = ''; },
     on(f) { listeners.add(f); return () => listeners.delete(f); },
     clear() { queue.length = 0; jobs.forEach(j => j.url && URL.revokeObjectURL(j.url)); jobs.clear(); faceOff = ''; },
     prompt,

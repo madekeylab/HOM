@@ -1,0 +1,7 @@
+name = "lifetype-ai"
+main = "index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# 이 주소에서 온 요청만 받아요. 여러 개면 쉼표로 구분
+ALLOWED_ORIGINS = "https://madekeylab.github.io"
