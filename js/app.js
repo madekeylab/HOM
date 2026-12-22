@@ -83,11 +83,13 @@ const save = () => window.claude?.hot?.snapshot(() => S);
 // ── 회원가입 · 로그인 (Firebase) ─────────────────────────
 const FB_VER = '10.12.2';
 let fb = null, user = null, authReady = !CFG.firebase;
-const loadScript = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+// 외부 스크립트는 정해 둔 파일과 한 글자라도 다르면 실행하지 않아요 (SRI). FB_VER를 바꾸면 해시도 새로 넣어야 해요
+const FB_SRI = { app: 'sha384-AQ3POAMqIhwS81FrUH95ekxqBZHeP5tG2JfEL3+7GuTtfRLWnrRh32UxwzM+//A9', auth: 'sha384-TnlRYaR4JYz/lpaGuaiU61PjNberSA4vjLjtF+oRC/IkohkJqnWxw5EmDSOt1vA1', firestore: 'sha384-qn4Jh88HhJA8dplNQyGjOh9OGI4izVhrfj/qIFgaKcdgOE06pXqIKGlsCILZcLAC' };
+const loadScript = (src, integrity) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; if (integrity) { s.integrity = integrity; s.crossOrigin = 'anonymous'; } s.referrerPolicy = 'strict-origin'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
 async function initAuth() {
   if (!CFG.firebase) return;
   try {
-    for (const m of ['app', 'auth', 'firestore']) await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-${m}-compat.js`);
+    for (const m of ['app', 'auth', 'firestore']) await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-${m}-compat.js`, FB_SRI[m]);
     window.firebase.initializeApp(CFG.firebase);
     fb = { auth: window.firebase.auth(), db: window.firebase.firestore() };
     fb.auth.onAuthStateChanged(u => { user = u; authReady = true; if (S.screen === 'intro') intro(); });
@@ -195,6 +197,8 @@ function heroTag() { const a = TYPE_ART[heroKey]; return `${a[1]} ${TYPES[heroKe
 function heroAlt() { const a = TYPE_ART[heroKey]; return `${a[2]}${josa(a[2], '을', '를')} 든 ${S.sex === 'm' ? '남자' : '여자'} 캐릭터가 LIFE TYPE 글자 앞에 서 있는 일러스트 · ${TYPES[heroKey][0]}`; }
 
 function loadPhoto(file, done) {
+  // 그림 파일만, 20MB 이하만 받아요. 받은 사진은 다시 그려 저장해서 촬영 위치 같은 사진 속 정보가 남지 않아요
+  if (!file || !/^image\/(jpeg|png|webp|gif|bmp|heic|heif|avif)$/i.test(file.type) || file.size > 20 * 1024 * 1024) { toast('사진 파일(JPG·PNG·WEBP, 20MB 이하)만 올릴 수 있어요'); return; }
   const url = URL.createObjectURL(file);
   const img = new Image();
   img.onload = () => {
@@ -1281,6 +1285,7 @@ function kakaoShare(T, text) {
   if (window.Kakao) return go();
   const s = document.createElement('script');
   s.src = 'https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js';
+  s.integrity = 'sha384-DKYJZ8NLiK8MN4/C5P2dtSmLQ4KwPaoqAfyA/DfmEc1VDxu4yyC7wy6K1Hs90nka'; s.crossOrigin = 'anonymous';
   s.onload = go; s.onerror = () => toast('카카오톡 공유를 불러오지 못했어요');
   document.head.appendChild(s);
 }

@@ -85,11 +85,13 @@ const save = () => window.claude?.hot?.snapshot(() => S);
 // ── 회원가입 · 로그인 (Firebase) ─────────────────────────
 const FB_VER = '10.12.2';
 let fb = null, user = null, authReady = !CFG.firebase;
-const loadScript = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+// 외부 스크립트는 정해 둔 파일과 한 글자라도 다르면 실행하지 않아요 (SRI). FB_VER를 바꾸면 해시도 새로 넣어야 해요
+const FB_SRI = { app: 'sha384-AQ3POAMqIhwS81FrUH95ekxqBZHeP5tG2JfEL3+7GuTtfRLWnrRh32UxwzM+//A9', auth: 'sha384-TnlRYaR4JYz/lpaGuaiU61PjNberSA4vjLjtF+oRC/IkohkJqnWxw5EmDSOt1vA1', firestore: 'sha384-qn4Jh88HhJA8dplNQyGjOh9OGI4izVhrfj/qIFgaKcdgOE06pXqIKGlsCILZcLAC' };
+const loadScript = (src, integrity) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; if (integrity) { s.integrity = integrity; s.crossOrigin = 'anonymous'; } s.referrerPolicy = 'strict-origin'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
 async function initAuth() {
   if (!CFG.firebase) return;
   try {
-    for (const m of ['app', 'auth', 'firestore']) await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-${m}-compat.js`);
+    for (const m of ['app', 'auth', 'firestore']) await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-${m}-compat.js`, FB_SRI[m]);
     window.firebase.initializeApp(CFG.firebase);
     fb = { auth: window.firebase.auth(), db: window.firebase.firestore() };
     fb.auth.onAuthStateChanged(u => { user = u; authReady = true; if (S.screen === 'intro') intro(); });
@@ -164,9 +166,9 @@ function intro() {
               <input id="myage" type="number" inputmode="numeric" min="5" max="110" placeholder="지금 내 나이 (예: 27)" value="${S.myAge || ''}" aria-label="지금 내 나이">
             </div>
           </div>
-          <label class="aiok"><input type="checkbox" id="aiok" ${S.aiok ? 'checked' : ''}><span><b>내 사진으로 AI 인생 앨범 만들기</b><small>체크하면 사진이 ${CFG.aiProxy ? 'AI 그림 서비스(fal.ai · Meta Muse Image 2)' : '무료 AI 서비스(Hugging Face)'}로 보내져 내 얼굴을 닮은 장면 그림을 만드는 데만 쓰이고 저장되지 않아요. 체크하지 않으면 얼굴 없이 그려요.</small></span></label>
+          ${AIGEN.enabled() ? `<label class="aiok"><input type="checkbox" id="aiok" ${S.aiok ? 'checked' : ''}><span><b>내 사진으로 AI 인생 앨범 만들기</b><small>체크하면 줄인 사진이 AI 그림 서비스(fal.ai · Meta Muse Image 2)로 보내져 내 얼굴을 닮은 장면 그림을 만드는 데만 쓰이고, 어디에도 저장되지 않아요. 체크하지 않으면 사진은 이 기기 밖으로 나가지 않고 얼굴 없이 그려요.</small></span></label>` : ''}
           <button class="btn blue go" id="go">태어나기 <span aria-hidden="true">→</span></button>
-          <small class="hint">포스터에는 성을 빼고 이름만 영문으로 들어가요 · 나이는 인생 그래프에 '지금 나'를 표시하는 데 써요 · 사진은 이 기기 안에서만 쓰여요</small>
+          <small class="hint">포스터에는 성을 빼고 이름만 영문으로 들어가요 · 나이는 인생 그래프에 '지금 나'를 표시하는 데 써요 · 사진은 위에 동의할 때만 AI 그림에 쓰이고, 그 밖에는 이 기기 안에서만 쓰여요</small>
         </div>
         <div id="hist" class="hist"></div>`}
       </div>
@@ -178,7 +180,7 @@ function intro() {
     save();
   };
   $('file').onchange = e => { const f = e.target.files[0]; if (f) loadPhoto(f); };
-  $('aiok').onchange = e => { S.aiok = e.target.checked; save(); };
+  if ($('aiok')) $('aiok').onchange = e => { S.aiok = e.target.checked; save(); };
   $('myage').oninput = e => { const v = parseInt(e.target.value, 10); S.myAge = v >= 5 && v <= 110 ? v : null; save(); };
   $('go').onclick = () => {
     if (!S.myAge) { toast('지금 나이를 입력해 주세요 (5–110세)'); $('myage').focus(); return; }
@@ -200,6 +202,8 @@ function heroTag() { const a = TYPE_ART[heroKey]; return `${a[1]} ${TYPES[heroKe
 function heroAlt() { const a = TYPE_ART[heroKey]; return `${a[2]}${josa(a[2], '을', '를')} 든 ${S.sex === 'm' ? '남자' : '여자'} 캐릭터가 LIFE TYPE 글자 앞에 서 있는 일러스트 · ${TYPES[heroKey][0]}`; }
 
 function loadPhoto(file, done) {
+  // 그림 파일만, 20MB 이하만 받아요. 받은 사진은 다시 그려 저장해서 촬영 위치 같은 사진 속 정보가 남지 않아요
+  if (!file || !/^image\/(jpeg|png|webp|gif|bmp|heic|heif|avif)$/i.test(file.type) || file.size > 20 * 1024 * 1024) { toast('사진 파일(JPG·PNG·WEBP, 20MB 이하)만 올릴 수 있어요'); return; }
   const url = URL.createObjectURL(file);
   const img = new Image();
   img.onload = () => {
@@ -405,7 +409,7 @@ function ask(qi, age) {
     $('sheet').classList.remove('show');
     $('top').innerHTML = lifeTop();
     renderCtrl(); renderAlbum();
-    toast(S.photo && S.aiok ? '🎨 내 얼굴로 이 장면을 그리기 시작했어요' : '🎨 이 장면을 AI 앨범에 그리기 시작했어요');
+    toast(!AIGEN.enabled() ? '📸 이 장면을 인생 앨범에 담았어요' : S.photo && S.aiok ? '🎨 내 얼굴로 이 장면을 그리기 시작했어요' : '🎨 이 장면을 AI 앨범에 그리기 시작했어요');
     save();
     run();
   });
@@ -817,10 +821,10 @@ function reportHTML(R, T, X) {
     </section>
     <section class="sec" id="aisec">
       <h2>AI 인생 앨범</h2>
-      <p class="muted" style="margin-top:0">${S.photo && S.aiok ? '올린 사진의 얼굴을 바탕으로' : '사진 없이'}, ${esc(nameOf())}${josa(nameOf(), '이', '가')} 고른 선택 ${S.album.length}개를 ${AIGEN.muse() ? 'AI(Muse Image 2)' : '무료 AI'}가 한 장씩 그렸어요. 누르면 크게 보고 저장할 수 있어요.</p>
+      <p class="muted" style="margin-top:0">${S.photo && S.aiok ? '올린 사진의 얼굴을 바탕으로' : '사진 없이'}, ${esc(nameOf())}${josa(nameOf(), '이', '가')} 고른 선택 ${S.album.length}개를 ${AIGEN.enabled() ? 'AI(Muse Image 2)가 한 장씩 그렸어요' : '한 장씩 그림으로 담았어요'}. 누르면 크게 보고 저장할 수 있어요.</p>
       <div class="aistat" id="aistat"></div>
       <div class="aigrid" id="aigrid"></div>
-      <p class="note">무료 AI라 한 장에 수십 초가 걸리고, 사용자가 몰리거나 무료 한도를 넘으면 얼굴 없이 그려요. 그림은 이 기기 화면에만 남고 저장되지 않으니 마음에 드는 장면은 저장해 두세요.</p>
+      <p class="note">${AIGEN.enabled() ? 'AI 그림은 한 장에 수십 초가 걸려요. ' : ''}그림은 이 기기 화면에만 남고 서버에 저장되지 않으니 마음에 드는 장면은 저장해 두세요.</p>
     </section>
     <section class="sec">
       <h2>${T[0]} · ${R.mbti.code}${josa(R.mbti.code, '은', '는')} 어떤 사람일까</h2>
@@ -1054,10 +1058,8 @@ function nowMark(x, Tp, H, B, maxA) {
 
 // ── AI 인생 앨범 ─────────────────────────────────────
 const aiCtx = () => ({ photo: S.photo, face: !!S.aiok, sex: S.sex, country: COUNTRY_EN[S.ci] || 'the world' });
-// 얼굴 그림은 무료 한도가 하루 몇 장뿐이라, 인생 시기(유년기·청소년기…)마다 첫 장면에 먼저 써요
-const faceSlot = it => !S.album.some(x => x !== it && x.age < it.age && stageName(x.age) === stageName(it.age));
-// Muse(유료)일 땐 모든 장면에 얼굴을 넣고, 무료 도구일 땐 한도를 아껴 시기마다 첫 장면에만 넣어요
-function aiEnqueue(it) { AIGEN.enqueue(it, { ...aiCtx(), face: !!S.aiok && (AIGEN.muse() || faceSlot(it)) }); }
+// 사진은 동의했을 때만 보내요
+function aiEnqueue(it) { AIGEN.enqueue(it, { ...aiCtx(), face: !!(S.aiok && AIGEN.enabled()) }); }
 let aiT = null;
 function renderAI() {
   const g = $('aigrid');
@@ -1065,7 +1067,7 @@ function renderAI() {
   const st = S.album.map(it => AIGEN.get(it) || { st: 'wait' });
   const done = st.filter(j => j.st === 'ok').length, face = st.filter(j => j.face).length;
   const busy = st.filter(j => j.st === 'wait' || j.st === 'run').length, fail = st.filter(j => j.st === 'fail').length;
-  $('aistat').innerHTML = `<b>AI 그림 ${done} / ${S.album.length}장</b>${face ? ` · 내 얼굴 반영 ${face}장` : ''}${busy ? ' · <span class="spin" aria-hidden="true"></span> 그리는 중이에요. 이 화면을 열어 두면 차례로 채워져요' : ''}${fail && !busy ? ` · AI 서버에 연결하지 못한 ${fail}장은 기본 그림으로 보여 줘요 <button class="ghost sm" id="airetry">모두 다시 그리기</button>` : ''}${S.photo && S.aiok && !busy && done > face ? `<br><span class="muted">${AIGEN.faceOff() ? AIGEN.faceOff() + ' ' : (AIGEN.muse() ? '' : '무료 한도를 아끼려고 인생 시기마다 첫 장면에만 얼굴을 넣었어요. ')}얼굴이 없는 ${done - face}장은</span> <button class="ghost sm" id="aiface">내 얼굴로 다시 그리기</button>` : ''}`;
+  $('aistat').innerHTML = `<b>AI 그림 ${done} / ${S.album.length}장</b>${face ? ` · 내 얼굴 반영 ${face}장` : ''}${busy ? ' · <span class="spin" aria-hidden="true"></span> 그리는 중이에요. 이 화면을 열어 두면 차례로 채워져요' : ''}${fail && !busy ? ` · ${AIGEN.faceOff() || 'AI 그림 서버에 연결하지 못해서'} ${fail}장은 기본 그림으로 보여 줘요${AIGEN.enabled() ? ' <button class="ghost sm" id="airetry">모두 다시 그리기</button>' : ''}` : ''}${S.photo && S.aiok && AIGEN.enabled() && !busy && done > face ? `<br><span class="muted">얼굴이 없는 ${done - face}장은</span> <button class="ghost sm" id="aiface">내 얼굴로 다시 그리기</button>` : ''}`;
   g.innerHTML = S.album.map((it, i) => {
     const j = st[i], ch = esc(fillQ(Q[it.q][2][it.k][0]));
     const cap = `<figcaption><b>${it.age}세</b>${ch}<span class="aikw">${AIGEN.keys(it).map(k => `#${k.ko}`).join(' ')}</span></figcaption>`;
@@ -1076,7 +1078,7 @@ function renderAI() {
   g.querySelectorAll('[data-i]').forEach(b => b.onclick = () => showAI(+b.dataset.i));
   g.querySelectorAll('[data-c]').forEach(b => { drawScene(b.querySelector('canvas'), S.album[+b.dataset.c]); b.onclick = () => showScene(+b.dataset.c); });
   const ar = $('airetry');
-  if (ar) ar.onclick = () => S.album.forEach(it => { if (AIGEN.get(it)?.st === 'fail') AIGEN.retry(it, aiCtx()); });
+  if (ar) ar.onclick = () => { AIGEN.resetFace(); S.album.forEach(it => { if (AIGEN.get(it)?.st === 'fail') AIGEN.retry(it, { ...aiCtx(), face: !!S.aiok }); }); };
   const f = $('aiface');
   if (f) f.onclick = () => { AIGEN.resetFace(); S.album.forEach(it => { const j = AIGEN.get(it); if (j && j.st === 'ok' && !j.face) AIGEN.retry(it, aiCtx()); }); };
 }
@@ -1352,6 +1354,7 @@ function kakaoShare(T, text) {
   if (window.Kakao) return go();
   const s = document.createElement('script');
   s.src = 'https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js';
+  s.integrity = 'sha384-DKYJZ8NLiK8MN4/C5P2dtSmLQ4KwPaoqAfyA/DfmEc1VDxu4yyC7wy6K1Hs90nka'; s.crossOrigin = 'anonymous';
   s.onload = go; s.onerror = () => toast('카카오톡 공유를 불러오지 못했어요');
   document.head.appendChild(s);
 }

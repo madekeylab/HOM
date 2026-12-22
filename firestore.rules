@@ -1,9 +1,24 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 로그인한 본인만 자기 기록을 읽고 쓸 수 있어요
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    // 로그인한 본인만 자기 결과 기록을 읽고, 새로 쓰고, 지울 수 있어요
+    // 사진·이름 같은 개인 정보는 저장하지 않아요. 정해 둔 항목만, 정해 둔 형식으로만 쓸 수 있어요
+    match /users/{uid}/results/{rid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['type', 'key', 'mbti', 'country', 'age', 'paid', 'createdAt'])
+        && request.resource.data.type is string && request.resource.data.type.size() <= 40
+        && request.resource.data.key is string && request.resource.data.key.matches('^[01]{4,5}$')
+        && request.resource.data.mbti is string && request.resource.data.mbti.matches('^[EI][SN][TF][JP]$')
+        && request.resource.data.country is string && request.resource.data.country.size() <= 40
+        && request.resource.data.age is int && request.resource.data.age >= 0 && request.resource.data.age <= 130
+        && request.resource.data.paid is bool
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+    }
+    // 그 밖의 모든 경로는 막아요
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

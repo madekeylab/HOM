@@ -2,6 +2,26 @@ name = "lifetype-ai"
 main = "index.js"
 compatibility_date = "2026-12-01"
 
+# 요청 내용을 로그로 남기지 않아요
+[observability]
+enabled = false
+
 [vars]
 # 이 주소에서 온 요청만 받아요. 여러 개면 쉼표로 구분
 ALLOWED_ORIGINS = "https://madekeylab.github.io"
+
+# 한 사람(IP)당 1분에 12장
+[[ratelimits]]
+name = "LIMIT_IP"
+namespace_id = "1001"
+  [ratelimits.simple]
+  limit = 12
+  period = 60
+
+# 서버 전체 1분에 120장 (fal.ai 비용 폭주 방지)
+[[ratelimits]]
+name = "LIMIT_ALL"
+namespace_id = "1002"
+  [ratelimits.simple]
+  limit = 120
+  period = 60
