@@ -16,6 +16,36 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       allow update: if false;
     }
+    // 가입할 때 남기는 계정 기본 정보 (본인 이메일과 가입 시각만)
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'createdAt'])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.createdAt == request.time;
+    }
+    // 명예의 전당: 누구나 볼 수 있고, 로그인한 사람은 부문마다 자기 줄 하나만 쓸 수 있어요
+    // 이미 있는 줄은 더 높은 점수일 때만 바뀌고, 지우거나 남의 줄을 고칠 수는 없어요
+    match /hall/{cat}/top/{uid} {
+      allow read: if cat in ['won', 'joy', 'sk', 'net'];
+      allow create: if validHall(cat, uid);
+      allow update: if validHall(cat, uid) && request.resource.data.score > resource.data.score;
+      allow delete: if false;
+    }
+    function validHall(cat, uid) {
+      let d = request.resource.data;
+      return request.auth != null && request.auth.uid == uid
+        && cat in ['won', 'joy', 'sk', 'net']
+        && d.keys().hasOnly(['name', 'age', 'score', 'quote', 'key', 'lives', 'createdAt'])
+        && d.keys().hasAll(['name', 'age', 'score', 'quote', 'key', 'lives', 'createdAt'])
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 10
+        && d.age is int && d.age >= 5 && d.age <= 110
+        && d.score is int && d.score >= 0 && d.score <= 1000000000
+        && d.quote is string && d.quote.size() <= 40
+        && d.key is string && d.key.matches('^[01]{5}$')
+        && d.lives is int && d.lives >= 1 && d.lives <= 1000000
+        && d.createdAt == request.time;
+    }
     // 그 밖의 모든 경로는 막아요
     match /{document=**} {
       allow read, write: if false;

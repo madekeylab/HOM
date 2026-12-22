@@ -176,3 +176,20 @@ function keywordsOf(text, n = 5) {
   }
   return out;
 }
+
+// 인생 이벤트(events.js)의 그림용 영어 장면 묘사
+const EV_EN = {
+  biz_partner: ['opening a small new shop', ['interviewing job applicants at a desk', 'shaking hands with a close friend as a business partner', 'presenting a pitch deck to investors', 'arranging goods alone in a tiny shop at night']],
+  biz_crisis: ['in an empty shop with falling sales charts', ['signing a bank loan document', 'counting receipts and cutting costs', 'repainting the shop sign for a new business', 'closing the shop shutter with a calm smile']],
+  love_start: ['on a first date', ['holding a carefully planned date itinerary', 'wandering a charming alley without a plan', 'introducing a date to a group of friends', 'cozy movie night at home with snacks']],
+  love_sulk: ['after a lovers\' quarrel', ['kneeling on the floor apologizing dramatically', 'looking away proudly, phone face down', 'debating with gestures, pointing at notes', 'bringing favorite snacks to the door']],
+  chores: ['in a home full of household chores after marriage', ['writing a chore schedule chart on the fridge', 'doing all the dishes and laundry alone', 'welcoming a housekeeper at the door', 'pretending to be busy on the sofa']],
+  kid_tv: ['in a living room with a broken television', ['setting house rules with a small child', 'hugging a crying small child', 'unboxing a huge new television happily', 'teaching a child with a piggy bank']],
+  kid_teen: ['in front of a teenager\'s locked bedroom door', ['leaving a handwritten letter at the door', 'holding camping gear and smiling', 'waiting patiently with a cup of tea', 'knocking on the door seriously']],
+  boss: ['in an office meeting room', ['showing evidence documents in a meeting', 'working late with determination', 'coworkers gathered in support', 'packing a box to change jobs']],
+  guarantor: ['a friend asking to sign a loan guarantee', ['signing a guarantee document for a friend', 'handing over an envelope of money', 'politely declining with a firm gesture', 'reviewing a business plan together']],
+  windfall: ['receiving a big surprise bonus', ['depositing money at a bank', 'checking stock charts on a laptop', 'family boarding a plane for vacation', 'studying a new language with books']],
+  parents: ['caring for sick elderly parents', ['living together with elderly parents at home', 'visiting a nursing home with siblings', 'holding a parent\'s hand in a hospital', 'talking with a doctor in a hospital']],
+  retire_life: ['beginning life after retirement', ['tending a vegetable garden in the countryside', 'volunteering and babysitting grandchildren', 'traveling the world with a backpack', 'opening a small new shop']],
+};
+for (const [id, en] of Object.entries(EV_EN)) if (EVQ[id] !== undefined) QE[EVQ[id]] = en;
