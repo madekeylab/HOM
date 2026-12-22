@@ -83,6 +83,36 @@ let heroKey = null;
 let timer = null;
 const save = () => window.claude?.hot?.snapshot(() => S);
 
+// ── 인생 회차와 찾은 성향 ──────────────────────────────
+// 이 기기(브라우저)에만 저장해요. 회차 수와 찾은 유형 키뿐이고, 이름·사진·선택 내용은 저장하지 않아요
+const PROG_KEY = 'lifetype-v3-progress';
+function progLoad() {
+  try {
+    const d = JSON.parse(localStorage.getItem(PROG_KEY) || '{}') || {};
+    const lives = Number.isInteger(d.lives) && d.lives >= 0 && d.lives < 1e6 ? d.lives : 0;
+    const found = {};
+    if (d.found && typeof d.found === 'object') for (const k of Object.keys(d.found)) if (/^[01]{5}$/.test(k) && TYPES[k] && Number.isInteger(d.found[k])) found[k] = d.found[k];
+    return { lives, found };
+  } catch { return { lives: 0, found: {} }; }
+}
+function progSave(p) { try { localStorage.setItem(PROG_KEY, JSON.stringify(p)); } catch { /* 저장할 수 없는 브라우저면 이번 화면에서만 세요 */ } }
+let PROG = progLoad();
+const typeTotal = () => Object.keys(TYPES).length;
+const foundN = () => Object.keys(PROG.found).length;
+const allFound = () => foundN() >= typeTotal();
+// 한 판이 끝날 때 한 번만 세요
+function countLife(R) {
+  if (S.lifeNo) return;
+  const before = allFound();
+  PROG = progLoad();
+  PROG.lives++;
+  S.lifeNo = PROG.lives;
+  if (R.enough && !PROG.found[R.key]) { PROG.found[R.key] = S.lifeNo; S.newFound = true; }
+  S.justCompleted = !before && allFound();
+  progSave(PROG); save();
+}
+function progReset() { PROG = { lives: 0, found: {} }; progSave(PROG); }
+
 // ── 회원가입 · 로그인 (Firebase) ─────────────────────────
 const FB_VER = '10.12.2';
 let fb = null, user = null, authReady = !CFG.firebase;
@@ -141,6 +171,12 @@ async function loadHistory() {
 }
 
 // ── 처음 화면 ─────────────────────────────────────────
+// 친구가 보낸 결과 링크(#t-유형키)면 그 유형을 첫 화면에 보여 줘요. 형식이 맞는 유형 키만 받아요
+function sharedHTML() {
+  const m = /^#t-([01]{5})$/.exec(location.hash || ''), k = m && TYPES[m[1]] ? m[1] : '';
+  if (!k) return '';
+  return `<div class="shared" style="--tc:${TYPE_COLORS[k]}"><img src="${typeImg(k)}" alt=""><div><small>친구가 보낸 LIFE TYPE</small><b>${TYPE_ART[k][1]} ${TYPES[k][0]}</b><span>${TYPES[k][1]}</span><span class="muted">나는 어떤 인생을 살게 될까? 아래에서 태어나 보세요</span></div></div>`;
+}
 function intro() {
   stop();
   app.innerHTML = `
@@ -148,7 +184,8 @@ function intro() {
     <section class="band intro-band">${strands(40)}
       <div class="giant" aria-hidden="true">LIFE TYPE</div>
       <div class="wrap">
-        <div class="vlinks"><span class="v2badge">v3 · LIFE TYPE 32</span></div>
+        <div class="vlinks"><span class="v2badge">v3 · LIFE TYPE 32</span>${PROG.lives ? `<span class="v2badge soft">인생 ${PROG.lives}회차까지 · 찾은 성향 ${foundN()} / ${typeTotal()}</span> <button class="ghost sm" id="progreset">기록 지우기</button>` : ''}</div>
+        ${sharedHTML()}
         <h1>오늘 태어나는 ${BIRTHS_PER_DAY.toLocaleString('ko-KR')}명 중 한 명, 그게 나야</h1>
         <p>어느 나라, 어떤 집에서 태어날지는 아무도 몰라요. 인생의 고비마다 고른 선택이 쌓여 <b>내가 어떤 사람인지</b> 알려주고,
           내 사진으로 <b>나만의 LIFE TYPE 포스터</b>를 만들어 줘요.</p>
@@ -182,6 +219,7 @@ function intro() {
   };
   $('file').onchange = e => { const f = e.target.files[0]; if (f) loadPhoto(f); };
   if ($('aiok')) $('aiok').onchange = e => { S.aiok = e.target.checked; save(); };
+  if ($('progreset')) $('progreset').onclick = () => { progReset(); toast('인생 회차와 찾은 성향 기록을 지웠어요'); intro(); };
   $('myage').oninput = e => { const v = parseInt(e.target.value, 10); S.myAge = v >= 5 && v <= 110 ? v : null; save(); };
   $('go').onclick = () => {
     if (!S.myAge) { toast('지금 나이를 입력해 주세요 (5–110세)'); $('myage').focus(); return; }
@@ -744,15 +782,16 @@ function result() {
   stop();
   $('sheet').classList.remove('show');
   const c = COUNTRIES[S.ci], nm = nameOf(), R = analyze();
+  countLife(R);
   const T = TYPES[R.key], X = EXTRA[R.key];
   document.documentElement.style.setProperty('--tc', TYPE_COLORS[R.key]);
   const diff = S.age - c[2];
   const head = `
     <section class="band res ${R.enough ? 'has-bg' : ''}">${R.enough ? `
-      <div class="res-bg"><img src="${typeImg(R.key)}" alt="${TYPE_ART[R.key][2]}${josa(TYPE_ART[R.key][2], '을', '를')} 든 ${T[0]} 캐릭터 일러스트"></div>
-      <span class="ribbon res-ribbon">★ 나의 LIFE TYPE · ${TYPE_ART[R.key][1]} ${TYPE_ART[R.key][2]}</span>` : strands(45)}
+      <div class="res-bg"><img src="${typeImg(R.key)}" alt="${TYPE_ART[R.key][2]}${josa(TYPE_ART[R.key][2], '을', '를')} 든 ${T[0]} 캐릭터 일러스트"></div>` : strands(45)}
       <div class="wrap">
         <div class="res-txt">
+          <div class="res-badges"><span class="lifeno">인생 ${S.lifeNo}회차</span>${R.enough ? `<span class="ribbon res-ribbon">★ 나의 LIFE TYPE · ${TYPE_ART[R.key][1]} ${TYPE_ART[R.key][2]}</span>${S.newFound ? '<span class="newfound">✨ 새로 찾은 성향</span>' : ''}` : ''}</div>
           <div class="who">${c[0]}에서 ${S.age}년을 살다 간 ${nm}의 LIFE TYPE은</div>
           <h1 class="giant">${R.enough ? T[0] : '짧은 꿈'}</h1>
           ${R.enough ? `<div class="typechip" style="--tc:${TYPE_COLORS[R.key]}"><span>LIFE TYPE × MBTI</span><b>${T[0]} · ${R.mbti.code}</b></div>
@@ -781,6 +820,15 @@ function result() {
     <div class="wrap">
       ${sum}
       <p style="font-size:19px;margin:0"><b>${T[1]}</b></p>
+      ${progressHTML()}
+      ${allFound() ? endingHTML() : ''}
+      <section class="sec rshare">
+        <h2>내 결과 공유하기</h2>
+        <div class="rs">
+          <canvas id="rc" width="1080" height="1350" aria-label="${T[0]} 결과 카드"></canvas>
+          <div><p style="margin-top:0">결과 화면을 한 장의 카드로 만들었어요. 저장하거나 SNS로 바로 보낼 수 있어요.</p><div class="share" id="share"></div></div>
+        </div>
+      </section>
       <div class="lock" id="lockwrap">
         <div class="${S.paid ? '' : 'blur'}" aria-hidden="${S.paid ? 'false' : 'true'}">${report}</div>
         ${S.paid ? '' : `<div class="gate">
@@ -793,8 +841,28 @@ function result() {
     </div>`;
   window.scrollTo({ top: 0 });
   $('again').onclick = restart;
+  if ($('again2')) $('again2').onclick = restart;
+  makeResultCard(R, T).then(() => renderShare(T, R)).catch(() => toast('결과 카드를 만들지 못했어요'));
+  if (S.justCompleted) { S.justCompleted = false; setTimeout(() => $('ending')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 600); }
   if (!S.paid) $('buy').onclick = () => paySheet(R);
   else afterPaid(R, T);
+}
+
+// 찾은 성향 진행 막대
+function progressHTML() {
+  const n = foundN(), t = typeTotal();
+  return `<div class="prog"><div class="prog-top"><b>찾은 성향 ${n} / ${t}</b><span class="muted">지금까지 ${PROG.lives}번의 인생</span></div>
+    <div class="prog-bar"><i style="width:${Math.round(n / t * 100)}%"></i></div>
+    <p class="muted">${n >= t ? '모든 성향을 찾았어요!' : `아직 ${t - n}개의 성향이 숨어 있어요. 다른 선택을 하며 다시 태어나 보세요.`}</p></div>`;
+}
+// 모든 성향을 찾았을 때의 엔딩
+function endingHTML() {
+  return `<section class="ending" id="ending">
+    <div class="hand">ENDING</div>
+    <p class="big">${PROG.lives}회차의 인생을 통해 총 ${typeTotal()}개의 성향을 전부 겪어 보았습니다.</p>
+    <p>인생은 정해진 결과가 아닌 당신이 만드는 것.<br><b>당신만의 캐릭터를 만들어 보세요.</b></p>
+    <button class="btn" id="again2">↺ 새 인생 시작하기</button>
+  </section>`;
 }
 
 function reportHTML(R, T, X) {
@@ -816,7 +884,7 @@ function reportHTML(R, T, X) {
         <div>
           <p style="margin-top:0">${S.photo ? '보내준 사진을' : '사진이 없어서 내 유형 일러스트를'} 연필 스케치 느낌의 포스터로 만들었어요. 이름은 성을 빼고 영문으로 넣었어요: <b>${esc(enName())}</b></p>
           <label class="btn blue pupl" id="pupl"><input type="file" id="pfile" accept="image/*" hidden>📷 ${S.photo ? '다른 사진으로 포스터 다시 만들기' : '내 사진으로 포스터 만들기'}</label>
-          <div class="share" id="share"></div>
+          <button class="btn ghost" id="psave">⬇ 포스터 이미지 저장</button>
         </div>
       </div>
     </section>
@@ -878,8 +946,8 @@ ${mbtiHTML(R)}
     <section class="sec"><h2>다음 생의 나에게</h2><div class="letter">${X.advice}<br><span style="font-size:24px">— ${S.age}세의 ${nm}</span></div></section>
     <section class="sec"><h2>내가 고른 순간들</h2><ul class="tl">${picks}</ul></section>
     <section class="sec">
-      <h2>LIFE TYPE 32가지</h2>
-      <p class="muted" style="margin-top:0">세상에는 이런 인생 유형들이 있어요. 황금색 카드가 ${nm}의 유형이에요.</p>
+      <h2>LIFE TYPE 32가지 · 찾은 성향 ${foundN()} / ${typeTotal()}</h2>
+      <p class="muted" style="margin-top:0">${allFound() ? '모든 성향을 찾았어요. 32가지 인생을 모두 살아 본 사람이에요.' : `황금색 카드가 ${nm}의 이번 생 유형이에요. 가려진 성향은 다른 인생에서 그 성향이 나오면 열려요.`}</p>
       <div class="tcards">${typeCards(R.key)}</div>
     </section>`;
 }
@@ -1134,11 +1202,24 @@ function compatBox(me, k, good) {
   </div>`;
 }
 function typeCards(mine) {
-  const keys = Object.keys(TYPES);
-  return [mine, ...keys.filter(k => k !== mine)].map(k => {
+  const keys = Object.keys(TYPES), seen = k => k === mine || PROG.found[k];
+  const order = [mine, ...keys.filter(k => k !== mine && seen(k)), ...keys.filter(k => !seen(k))];
+  return order.map(k => {
     const [name, line] = TYPES[k], [chr, icon, obj, mean] = TYPE_ART[k], me = k === mine;
+    if (!seen(k)) {
+      const hint = [0, 1].map(i => AX['abcde'[i]][k[i] === '1' ? 0 : 1]).join('·');
+      return `<article class="tcard locked" style="--tc:${TYPE_COLORS[k]}" aria-label="아직 찾지 못한 성향">
+        <div class="art"><img src="${typeImg(k)}" alt="" loading="lazy"><span class="qm" aria-hidden="true">?</span><span class="obj">🔒 잠김</span></div>
+        <div class="tbody">
+          <h3>??? ???</h3>
+          <p class="line">아직 만나지 못한 성향이에요</p>
+          <p class="sym"><b>단서</b><br>${hint} 쪽 어딘가에 있는 사람</p>
+          <div class="tags"><span>#???</span><span>#???</span><span>#???</span></div>
+        </div>
+      </article>`;
+    }
     return `<article class="tcard${me ? ' mine' : ''}" style="--tc:${TYPE_COLORS[k]}">
-      ${me ? '<span class="ribbon">★ 나의 유형</span>' : ''}
+      ${me ? '<span class="ribbon">★ 나의 유형</span>' : `<span class="ribbon got">${PROG.found[k]}회차에 찾음</span>`}
       <div class="art"><img src="${typeImg(k)}" alt="${obj}${josa(obj, "을", "를")} 든 ${name} 일러스트" loading="lazy"><span class="obj">${icon} ${obj}</span></div>
       <div class="tbody">
         <h3>${name}</h3>
@@ -1189,7 +1270,7 @@ function afterPaid(R, T) {
   drawWealth(); new ResizeObserver(drawWealth).observe($('wchart'));
   S.album.forEach(aiEnqueue);   // 새로고침 등으로 빠진 그림은 다시 요청
   renderAI();
-  makePoster(T).then(renderShare.bind(null, T)).catch(() => toast('포스터를 만들지 못했어요'));
+  makePoster(T).then(() => { $('psave').onclick = () => saveBlob(posterBlob(), `lifetype-poster-${enName().toLowerCase()}.png`, '포스터를 저장했어요'); }).catch(() => toast('포스터를 만들지 못했어요'));
   $('pfile').onchange = e => { const f = e.target.files[0]; if (f) loadPhoto(f, () => { toast('내 사진으로 포스터를 다시 만들었어요'); result(); setTimeout(() => $('pc')?.scrollIntoView({ block: 'center' }), 300); }); };
 }
 
@@ -1307,50 +1388,101 @@ async function makePoster(T) {
 
 function posterBlob() { return new Promise(ok => $('pc').toBlob(ok, 'image/png')); }
 
-function renderShare(T) {
-  const text = `내 LIFE TYPE은 「${T[0]} · ${analyze().mbti.code}」 — ${T[1]}. 너는 어떤 인생을 살게 될까?`;
-  const u = encodeURIComponent(SHARE_URL), t = encodeURIComponent(text);
+// 결과 카드: 내 유형 캐릭터, 이름, MBTI, 태그, 회차를 한 장에
+const resultBlob = () => new Promise(ok => $('rc').toBlob(ok, 'image/png'));
+function wrapText(ctx, text, x, y, maxW, lh) {
+  let line = '';
+  for (const ch of text) { if (ctx.measureText(line + ch).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = ch.trim() ? ch : ''; } else line += ch; }
+  if (line) ctx.fillText(line, x, y);
+  return y + lh;
+}
+async function makeResultCard(R, T) {
+  const cv = $('rc'); if (!cv) return;
+  const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, tc = TYPE_COLORS[R.key];
+  try { await document.fonts.ready; } catch { /* 글꼴 없이도 그려요 */ }
+  ctx.fillStyle = tc; ctx.fillRect(0, 0, W, H);
+  const img = await loadImg(typeImg(R.key));
+  const ih = Math.round(W * img.height / img.width);
+  ctx.drawImage(img, 0, 0, W, ih);
+  const g = ctx.createLinearGradient(0, ih * .55, 0, ih + 40);
+  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, '#fbf9f8');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, ih + 40);
+  ctx.fillStyle = '#fbf9f8'; ctx.fillRect(0, ih + 40, W, H - ih - 40);
+  ctx.fillStyle = tc; ctx.fillRect(0, H - 16, W, 16);
+  const x = 70; let y = ih + 30;
+  ctx.fillStyle = '#9a7212'; ctx.font = '700 34px "Gowun Dodum", sans-serif'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(`인생 ${S.lifeNo}회차 · ${COUNTRIES[S.ci][0]}에서 ${S.age}년`, x, y);
+  y += 58; ctx.fillStyle = '#6f6570'; ctx.font = '36px "Gowun Dodum", sans-serif';
+  ctx.fillText(`${(S.name || '').trim().slice(0, 12) || '나'}의 LIFE TYPE은`, x, y);
+  y += 100; ctx.fillStyle = '#2f3047'; ctx.font = '92px "Black Han Sans", sans-serif';
+  y = wrapText(ctx, T[0], x, y, W - 140, 100) - 18;
+  ctx.font = '40px Anton, sans-serif'; const chip = `${TYPE_ART[R.key][1]} ${R.mbti.code}`;
+  const cw = ctx.measureText(chip).width + 44;
+  ctx.fillStyle = tc; ctx.beginPath(); ctx.roundRect(x, y - 44, cw, 62, 31); ctx.fill();
+  ctx.fillStyle = '#2f3047'; ctx.fillText(chip, x + 22, y + 2);
+  y += 74; ctx.fillStyle = '#4a4350'; ctx.font = '38px "Gowun Dodum", sans-serif';
+  y = wrapText(ctx, T[1], x, y, W - 140, 50) + 6;
+  ctx.font = '32px "Gowun Dodum", sans-serif'; let tx = x;
+  for (const t of TYPE_TAGS[R.key].slice(0, 8)) {
+    const w = ctx.measureText('#' + t).width + 30;
+    if (tx + w > W - 70) { tx = x; y += 56; }
+    if (y > H - 110) break;
+    ctx.fillStyle = 'rgba(0,0,0,.06)'; ctx.beginPath(); ctx.roundRect(tx, y - 36, w, 48, 24); ctx.fill();
+    ctx.fillStyle = '#4a4350'; ctx.fillText('#' + t, tx + 15, y); tx += w + 10;
+  }
+  ctx.fillStyle = '#8b8190'; ctx.font = '30px Anton, sans-serif';
+  ctx.fillText('LIFE TYPE', x, H - 48);
+  ctx.textAlign = 'right'; ctx.font = '30px "Gowun Dodum", sans-serif';
+  ctx.fillText(`찾은 성향 ${foundN()} / ${typeTotal()}`, W - 70, H - 48); ctx.textAlign = 'left';
+}
+async function saveBlob(blobP, filename, msg) {
+  const blob = await blobP;
+  const dl = await window.claude?.use?.('downloads');
+  if (dl) { try { await dl.save({ filename, data: blob }); toast(msg); } catch (e) { if (e?.code !== 'declined') toast('여기서는 저장할 수 없어요'); } return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+// 공유 링크에는 유형 키만 넣어요 (이름·사진은 넣지 않아요). 받은 사람 첫 화면에 그 유형이 보여요
+const resultLink = R => `${SHARE_URL}#t-${R.key}`;
+function renderShare(T, R) {
+  const link = resultLink(R);
+  const text = `인생 ${S.lifeNo}회차, 내 LIFE TYPE은 「${T[0]} · ${R.mbti.code}」 — ${T[1]}. 찾은 성향 ${foundN()}/${typeTotal()}. 너는 어떤 인생을 살게 될까?`;
+  const u = encodeURIComponent(link), t = encodeURIComponent(text);
   const ic = (bg, fg, path, fill) => `<span class="ico" style="background:${bg};color:${fg}"><svg viewBox="0 0 24 24" aria-hidden="true" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}><path d="${path}"/></svg></span>`;
   const BUBBLE = 'M12 4C7 4 3 7.2 3 11.2c0 2.6 1.7 4.9 4.3 6.2l-.8 3c-.1.4.3.6.6.4l3.6-2.4c.4 0 .9.1 1.3.1 5 0 9-3.2 9-7.3S17 4 12 4z';
   const rows = [
-    ['sv', null, ic('var(--navy)', '#fff', 'M12 4v11M7 10l5 5 5-5M5 20h14'), '포스터 저장', '이미지로 저장 · 인스타그램 스토리용'],
-    navigator.share && ['ns', null, ic('var(--blue)', '#fff', 'M12 15V4M8 8l4-4 4 4M6 12v8h12v-8'), '공유하기', '휴대폰 공유 창 열기'],
+    navigator.share && ['ns', null, ic('var(--blue)', '#fff', 'M12 15V4M8 8l4-4 4 4M6 12v8h12v-8'), '결과 공유하기', '결과 카드와 링크를 휴대폰 공유 창으로'],
     KAKAO_JS_KEY && ['kk', null, ic('#FEE500', '#3A1D1D', BUBBLE, true), '카카오톡으로 공유하기', '친구·단톡방에 보내기'],
-    ['x', `https://twitter.com/intent/tweet?text=${t}&url=${u}`, ic('#000', '#fff', 'M5 4l14 16M19 4L5 20'), 'X에 공유하기', '게시물로 올리기'],
+    ['x', `https://twitter.com/intent/tweet?text=${t}&url=${u}`, ic('#000', '#fff', 'M5 4l14 16M19 4L5 20'), 'X에 공유하기', '결과를 게시물로 올리기'],
     ['fb', `https://www.facebook.com/sharer/sharer.php?u=${u}`, ic('#1877F2', '#fff', 'M13.5 21v-7h2.4l.4-2.8h-2.8V9.4c0-.8.2-1.4 1.4-1.4h1.5V5.5c-.3 0-1.2-.1-2.2-.1-2.2 0-3.6 1.3-3.6 3.7v2.1H8.2V14h2.4v7z', true), '페이스북에 공유하기', '타임라인에 올리기'],
     ['ln', `https://social-plugins.line.me/lineit/share?url=${u}`, ic('#06C755', '#fff', BUBBLE, true), '라인으로 공유하기', '친구에게 보내기'],
-    ['cp', null, ic('var(--line)', 'var(--ink)', 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'), '링크 복사', '어디든 붙여 넣어 공유하기'],
+    ['sv', null, ic('var(--navy)', '#fff', 'M12 4v11M7 10l5 5 5-5M5 20h14'), '결과 카드 저장', '이미지로 저장 · 인스타그램 스토리용'],
+    ['cp', null, ic('var(--line)', 'var(--ink)', 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'), '결과 링크 복사', '어디든 붙여 넣어 공유하기'],
   ].filter(Boolean);
   $('share').innerHTML = rows.map(([id, href, icon, title, sub]) => {
     const inner = `${icon}<span class="lbl"><b>${title}</b><small>${sub}</small></span><span class="chev" aria-hidden="true">›</span>`;
-    return href ? `<a id="${id}" href="${href}" target="_blank" rel="noopener">${inner}</a>` : `<button id="${id}">${inner}</button>`;
+    return href ? `<a id="${id}" href="${href}" target="_blank" rel="noopener noreferrer">${inner}</a>` : `<button id="${id}">${inner}</button>`;
   }).join('');
-  $('sv').onclick = async () => {
-    const blob = await posterBlob(), filename = `lifetype-${enName().toLowerCase()}.png`;
-    const dl = await window.claude?.use?.('downloads');
-    if (dl) { try { await dl.save({ filename, data: blob }); toast('포스터를 저장했어요'); } catch (e) { if (e?.code !== 'declined') toast('여기서는 저장할 수 없어요'); } return; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  };
+  $('sv').onclick = () => saveBlob(resultBlob(), `lifetype-${R.key}.png`, '결과 카드를 저장했어요');
   if ($('ns')) $('ns').onclick = async () => {
     try {
-      const file = new File([await posterBlob()], 'lifetype.png', { type: 'image/png' });
-      const data = { title: 'LIFE TYPE', text, url: SHARE_URL };
+      const file = new File([await resultBlob()], 'lifetype.png', { type: 'image/png' });
+      const data = { title: 'LIFE TYPE', text, url: link };
       if (navigator.canShare?.({ files: [file] })) data.files = [file];
       await navigator.share(data);
     } catch (e) { if (e?.name !== 'AbortError') toast('이 화면에서는 공유 창을 열 수 없어요'); }
   };
   $('cp').onclick = async () => {
-    try { await navigator.clipboard.writeText(`${text}\n${SHARE_URL}`); toast('링크를 복사했어요'); }
+    try { await navigator.clipboard.writeText(`${text}\n${link}`); toast('결과 링크를 복사했어요'); }
     catch { toast('복사할 수 없어요'); }
   };
-  if ($('kk')) $('kk').onclick = () => kakaoShare(T, text);
+  if ($('kk')) $('kk').onclick = () => kakaoShare(T, text, link);
 }
 // 카카오톡 공유: 카카오 SDK와 JavaScript 키가 필요해요 (직접 호스팅할 때). SDK 주소·버전은 카카오 개발자 문서에서 확인하세요
-function kakaoShare(T, text) {
+function kakaoShare(T, text, link = SHARE_URL) {
   const go = () => {
     if (!window.Kakao.isInitialized()) window.Kakao.init(KAKAO_JS_KEY);
-    window.Kakao.Share.sendDefault({ objectType: 'text', text, link: { mobileWebUrl: SHARE_URL, webUrl: SHARE_URL } });
+    window.Kakao.Share.sendDefault({ objectType: 'text', text, link: { mobileWebUrl: link, webUrl: link } });
   };
   if (window.Kakao) return go();
   const s = document.createElement('script');
