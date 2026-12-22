@@ -113,118 +113,6 @@ function countLife(R) {
 }
 function progReset() { PROG = { lives: 0, found: {} }; progSave(PROG); }
 
-// ── 명예의 전당 ─────────────────────────────────────────
-// 돈 · 행복 · 기술 · 인맥 네 부문, 부문마다 10명. 순위에 오르면 인생에 남기고 싶은 한마디를 남겨요
-// Firebase가 연결돼 있으면 모든 플레이어가 함께 보는 랭킹, 아니면 이 기기에서 한 인생들만 모아요
-const HOF_CATS = [
-  ['won', '💰', '돈', '가장 돈을 많이 번 사람', v => man(v)],
-  ['joy', '😊', '행복', '가장 행복했던 사람', v => `행복 ${v.toLocaleString('ko-KR')}점`],
-  ['sk', '🛠', '기술', '가장 기술이 많은 사람', v => `기술 ${v}점`],
-  ['net', '👥', '인맥', '가장 인맥이 많았던 사람', v => `인맥 ${v}명`],
-];
-const HOF_N = 10, HOF_LOCAL = 'lifetype-v3-hall';
-const BAD_WORDS = /(시발|씨발|씨빨|ㅅㅂ|병신|ㅂㅅ|좆|존나|개새|새끼|fuck|shit|bitch)/i;
-const cleanText = (v, n) => String(v || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
-const finalScores = () => ({ won: Math.min(1e9, Math.max(0, Math.round(S.won))), joy: Math.max(0, Math.round(S.joy)), sk: skillScore(), net: netScore() });
-const hofOnline = () => !!(CFG.firebase && fb);
-function hofLocalLoad() {
-  try {
-    const d = JSON.parse(localStorage.getItem(HOF_LOCAL) || '{}') || {}, out = {};
-    for (const [c] of HOF_CATS) out[c] = (Array.isArray(d[c]) ? d[c] : []).filter(e => e && typeof e.name === 'string' && Number.isFinite(e.score)).slice(0, HOF_N);
-    return out;
-  } catch { return Object.fromEntries(HOF_CATS.map(([c]) => [c, []])); }
-}
-async function hofTop(cat) {
-  if (!hofOnline()) return hofLocalLoad()[cat];
-  const snap = await fb.db.collection('hall').doc(cat).collection('top').orderBy('score', 'desc').limit(HOF_N).get();
-  return snap.docs.map(d => ({ ...d.data(), id: d.id }));
-}
-async function hofAll() {
-  const out = {};
-  await Promise.all(HOF_CATS.map(async ([c]) => { try { out[c] = await hofTop(c); } catch { out[c] = null; } }));
-  return out;
-}
-const hofRank = (list, score) => score > 0 && list ? list.filter(e => e.score >= score).length + 1 : 99;
-async function hofAdd(cats, entry) {
-  if (!hofOnline()) {
-    const d = hofLocalLoad();
-    for (const c of cats) { d[c].push({ ...entry, score: entry.scores[c], scores: undefined, at: Date.now(), id: 'me' + Date.now() }); d[c].sort((a, b) => b.score - a.score); d[c] = d[c].slice(0, HOF_N); }
-    try { localStorage.setItem(HOF_LOCAL, JSON.stringify(d)); } catch { throw new Error('local'); }
-    return;
-  }
-  if (!user) throw new Error('login');
-  // 한 계정은 부문마다 한 줄. 더 높은 기록일 때만 바뀌어요 (서버 규칙으로도 막아요)
-  for (const c of cats) await fb.db.collection('hall').doc(c).collection('top').doc(user.uid).set({
-    name: entry.name, age: entry.age, score: entry.scores[c], quote: entry.quote, key: entry.key, lives: entry.lives,
-    createdAt: window.firebase.firestore.FieldValue.serverTimestamp() });
-}
-function hofListHTML(all, mark = {}) {
-  return HOF_CATS.map(([c, ic, short, title, fmt]) => {
-    const list = all[c];
-    const rows = !list ? '<li class="muted">랭킹을 불러오지 못했어요</li>' : !list.length ? '<li class="muted">아직 아무도 없어요. 첫 번째 주인공이 되어 보세요!</li>'
-      : list.map((e, i) => `<li class="${mark[c] && (e.id === mark[c]) ? 'me' : ''}"><span class="rk">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span><div>
-          <b>${esc(e.name)}${Number.isInteger(e.age) ? `(${e.age}세)` : ''}</b>${TYPES[e.key] ? `<span class="hk">${TYPE_ART[e.key][1]} ${esc(TYPES[e.key][0])}</span>` : ''}
-          <span class="sc">${fmt(e.score)}</span>${e.quote ? `<q>${esc(e.quote)}</q>` : ''}</div></li>`).join('');
-    return `<div class="hof-col"><h3>${ic} ${title}</h3><ol>${rows}</ol></div>`;
-  }).join('');
-}
-// 결과 화면: 이번 인생 성적 + 순위에 들면 한마디 남기기 + 랭킹
-function hofSectionHTML() {
-  const sc = finalScores();
-  return `<section class="sec hof" id="hof">
-    <h2>🏆 명예의 전당</h2>
-    <p class="muted" style="margin-top:0">${hofOnline() ? '모든 플레이어의 인생 기록이에요. 부문마다 10명까지 이름이 남아요.' : '지금은 이 기기에서 살아 본 인생들만 모여요. 서버(Firebase)를 연결하면 모든 플레이어가 함께 겨루는 랭킹이 돼요.'}</p>
-    <div class="hof-me">${HOF_CATS.map(([c, ic, short, , fmt]) => `<div><small>${ic} ${short}</small><b>${fmt(sc[c])}</b><span id="hr-${c}" class="muted">순위 확인 중…</span></div>`).join('')}</div>
-    <div id="hofform"></div>
-    <div class="hof-grid" id="hofgrid"><p class="muted">랭킹을 불러오는 중…</p></div>
-  </section>`;
-}
-async function hofMount(R) {
-  const sc = finalScores(), all = await hofAll();
-  if (!$('hofgrid')) return;
-  const ranks = {};
-  for (const [c] of HOF_CATS) {
-    ranks[c] = hofRank(all[c], sc[c]);
-    const el = $('hr-' + c); if (el) el.textContent = S.hofDone?.[c] ? '이름을 올렸어요' : ranks[c] <= HOF_N ? `${ranks[c]}위 진입 가능!` : '순위 밖';
-  }
-  $('hofgrid').innerHTML = hofListHTML(all, S.hofIds || {});
-  const can = HOF_CATS.filter(([c]) => ranks[c] <= HOF_N && !(S.hofDone && S.hofDone[c]));
-  if (!can.length) { $('hofform').innerHTML = ''; return; }
-  if (hofOnline() && !user) { $('hofform').innerHTML = '<p class="hof-cta">순위에 들었어요! 로그인하면 명예의 전당에 이름을 올릴 수 있어요.</p>'; return; }
-  $('hofform').innerHTML = `<div class="hof-cta">
-      <p class="big">🎉 ${can.map(([c, ic, short]) => `${ic} ${short} ${ranks[c]}위`).join(' · ')}에 오를 수 있어요!</p>
-      <p>인생에 남기고 싶은 한마디를 적어 주세요. 적은 그대로 랭킹에 보여요.</p>
-      <div class="hof-in">
-        <input id="hname" maxlength="10" placeholder="랭킹에 보일 이름" value="${esc(cleanText(S.name, 10))}" aria-label="랭킹에 보일 이름">
-        <input id="hquote" maxlength="40" placeholder="예: 노력해도 의미 없는 게 삶이다" aria-label="인생에 남기고 싶은 한마디">
-      </div>
-      <label class="consent"><input type="checkbox" id="hok"> 이름, 나이(${S.myAge}세), 한마디가 명예의 전당에 공개되는 것에 동의해요</label>
-      <button class="btn" id="hsend">🏆 명예의 전당에 올리기</button>
-    </div>`;
-  $('hsend').onclick = async () => {
-    const name = cleanText($('hname').value, 10), quote = cleanText($('hquote').value, 40);
-    if (!name) return toast('랭킹에 보일 이름을 적어 주세요');
-    if (BAD_WORDS.test(name + quote)) return toast('랭킹에 쓸 수 없는 말이 있어요');
-    if (!$('hok').checked) return toast('공개 동의에 체크해 주세요');
-    $('hsend').disabled = true;
-    try {
-      await hofAdd(can.map(([c]) => c), { name, quote, age: S.myAge, key: R.key, lives: S.lifeNo, scores: sc });
-      S.hofDone = Object.fromEntries(can.map(([c]) => [c, true]));
-      const fresh = await hofAll();
-      S.hofIds = Object.fromEntries(can.map(([c]) => [c, hofOnline() ? user.uid : (fresh[c].find(e => e.name === name && e.score === sc[c]) || {}).id]));
-      save(); toast('명예의 전당에 이름을 올렸어요!'); hofMount(R);
-    } catch { $('hsend').disabled = false; toast('명예의 전당에 올리지 못했어요. 잠시 뒤 다시 해 주세요'); }
-  };
-}
-// 첫 화면: 접어 두었다가 열면 불러와요
-function hofIntroHTML() {
-  return `<details class="hof hof-intro" id="hofintro"><summary>🏆 명예의 전당 보기 <small>돈 · 행복 · 기술 · 인맥</small></summary><div class="hof-grid" id="hofgrid2"><p class="muted">불러오는 중…</p></div></details>`;
-}
-function hofIntroBind() {
-  const d = $('hofintro'); if (!d) return;
-  d.ontoggle = async () => { if (d.open) $('hofgrid2').innerHTML = hofListHTML(await hofAll()); };
-}
-
 // ── 회원가입 · 로그인 (Firebase) ─────────────────────────
 const FB_VER = '10.12.2';
 let fb = null, user = null, authReady = !CFG.firebase;
@@ -298,7 +186,6 @@ function intro() {
       <div class="wrap">
         <div class="vlinks"><span class="v2badge">v3 · LIFE TYPE 32</span>${PROG.lives ? `<span class="v2badge soft">인생 ${PROG.lives}회차까지 · 찾은 성향 ${foundN()} / ${typeTotal()}</span> <button class="ghost sm" id="progreset">기록 지우기</button>` : ''}</div>
         ${sharedHTML()}
-        ${hofIntroHTML()}
         <h1>오늘 태어나는 ${BIRTHS_PER_DAY.toLocaleString('ko-KR')}명 중 한 명, 그게 나야</h1>
         <p>어느 나라, 어떤 집에서 태어날지는 아무도 몰라요. 인생의 고비마다 고른 선택이 쌓여 <b>내가 어떤 사람인지</b> 알려주고,
           내 사진으로 <b>나만의 LIFE TYPE 포스터</b>를 만들어 줘요.</p>
@@ -332,7 +219,6 @@ function intro() {
   };
   $('file').onchange = e => { const f = e.target.files[0]; if (f) loadPhoto(f); };
   if ($('aiok')) $('aiok').onchange = e => { S.aiok = e.target.checked; save(); };
-  hofIntroBind();
   if ($('progreset')) $('progreset').onclick = () => { progReset(); toast('인생 회차와 찾은 성향 기록을 지웠어요'); intro(); };
   $('myage').oninput = e => { const v = parseInt(e.target.value, 10); S.myAge = v >= 5 && v <= 110 ? v : null; save(); };
   $('go').onclick = () => {
@@ -416,7 +302,7 @@ function born() {
   S = { ...S, screen: 'birth', ci, fi, gender, deathAge, age: 0, speed: 1, paused: false, st, ans: [], log: [], hist: [[0, st.h, st.j, st.m, st.r]], paid: false,
     plan: makePlan(), album: [],
     won: 0, wh: [[0, 0]], job: null, jobAge: 19 + rnd(6) + (fi === 2 ? 1 : 0), retire: 58 + rnd(8), earned: 0, trades: [], biz: null, bizLog: [], career: [],
-    sk: {}, net: { fr: 1 + rnd(3), fam: 2 + sib, partner: '', kids: 0, single: false }, joy: 0, evq: [], evDone: {}, dating: false, lifeNo: 0, newFound: false, justCompleted: false, hofDone: false };
+    sk: {}, net: { fr: 1 + rnd(3), fam: 2 + sib, partner: '', kids: 0, single: false } };
   save();
   birthScreen(true);
 }
@@ -467,17 +353,14 @@ function lifeTop() {
       ${lifeChips()}
     </div>`;
 }
-const skillScore = () => Object.values(S.sk).reduce((a, b) => a + b, 0);
-const netScore = () => S.net.fr + S.net.fam;
 function lifeChips() {
   const job = S.biz ? `🏪 ${S.biz.n} 사장` : S.job ? `${JOBS[S.job.i][1]} ${JOBS[S.job.i][0]}${S.age >= S.retire ? ' (은퇴)' : ' · ' + RANKS[S.job.rank]}` : S.age < 8 ? '🧸 꼬마' : '🎒 학생';
   const sk = Object.keys(S.sk).length, top = Object.entries(S.sk).sort((a, b) => b[1] - a[1])[0];
   return `<div class="chips">
-    <span><small>돈</small><b>💰 ${man(S.won)}</b></span>
-    <span><small>행복</small><b>😊 ${Math.round(S.joy)}점</b></span>
+    <span><small>자산</small><b>💰 ${man(S.won)}</b></span>
     <span><small>진로</small><b>${job}</b></span>
-    <span><small>기술 ${skillScore()}점</small><b>🛠 ${sk ? `${top[0]} Lv${top[1]}${sk > 1 ? ` 외 ${sk - 1}개` : ''}` : '아직 없음'}</b></span>
-    <span><small>인맥 ${netScore()}명</small><b>👥 친구 ${S.net.fr} · 가족 ${S.net.fam}</b></span>
+    <span><small>기술</small><b>🛠 ${sk ? `${top[0]} Lv${top[1]}${sk > 1 ? ` 외 ${sk - 1}개` : ''}` : '아직 없음'}</b></span>
+    <span><small>인맥</small><b>👥 친구 ${S.net.fr} · 가족 ${S.net.fam}</b></span>
   </div>`;
 }
 function feedItem([age, text, delta, isPick, note, kind]) {
@@ -501,7 +384,7 @@ function renderCtrl() {
   $('ctrl').innerHTML = `
     <button id="pz">${S.paused ? '▶ 계속' : 'Ⅱ 멈춤'}</button>
     ${[1, 2, 4].map(v => `<button data-v="${v}" class="${S.speed === v ? 'on' : ''}">${v}배속</button>`).join('')}
-    <span class="muted" style="margin-left:auto">선택 ${S.ans.length}번</span>`;
+    <span class="muted" style="margin-left:auto">${S.ans.length} / ${S.plan.length} 선택</span>`;
   $('pz').onclick = () => { S.paused = !S.paused; save(); renderCtrl(); S.paused ? stop() : run(); };
   $('ctrl').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { S.speed = +b.dataset.v; save(); renderCtrl(); if (!S.paused) run(); });
 }
@@ -533,42 +416,11 @@ function tick() {
   if (dl) applyDelta(dl);
   addLog([S.age, text, dl, false]);
   econ().forEach(addLog);
-  S.joy += S.st.j / 10;
-  evTriggers();
   S.hist.push([S.age, S.st.h, S.st.j, S.st.m, S.st.r]);
   S.wh.push([S.age, Math.round(S.won)]);
   $('top').innerHTML = lifeTop();
   save();
-  if (p) return ask(p.q, p.age);
-  const ev = dueEvent();
-  if (ev) ask(EVQ[ev], S.age); else run();
-}
-
-// ── 인생 이벤트 ─────────────────────────────────────────
-// 상황이 생기면 몇 년 뒤에 이어지는 선택을 예약해요. 한 인생에 같은 이벤트는 한 번만
-function queueEv(id, inYears = 0) {
-  if (!EVQ[id] && EVQ[id] !== 0) return;
-  if (S.evDone[id] || S.evq.some(e => e.id === id)) return;
-  S.evq.push({ id, at: S.age + inYears });
-}
-function dueEvent() {
-  const i = S.evq.findIndex(e => e.at <= S.age);
-  if (i < 0) return null;
-  const { id } = S.evq.splice(i, 1)[0];
-  if (id === 'biz_crisis' && !S.biz) return null;
-  if (id === 'love_sulk' && !S.dating) return null;
-  S.evDone[id] = true;
-  return id;
-}
-// 해마다 확률로 생기는 일
-function evTriggers() {
-  const a = S.age;
-  if (!S.net.partner && !S.dating && a >= 19 && a <= 30 && Math.random() < .22) queueEv('love_start');
-  if (S.job && a < S.retire && a - S.job.start >= 2 && Math.random() < .12) queueEv('boss');
-  if (a >= 28 && a <= 50 && Math.random() < .05) queueEv('guarantor');
-  if (S.job && a >= 30 && a < S.retire && Math.random() < .06) queueEv('windfall');
-  if (a >= 45 && a <= 62 && Math.random() < .06) queueEv('parents');
-  if (S.job && a === S.retire + 1) queueEv('retire_life');
+  if (p) ask(p.q, p.age); else run();
 }
 
 // 질문 속 {상대}를 성별에 맞게 바꿔요
@@ -620,57 +472,15 @@ const finLog = (text, kind = 'fin') => [S.age, text, null, false, '', kind];
 function setMoney(v) { S.won = v; }
 
 // 선택이 남기는 것: 기술, 친구, 그리고 돈·결혼·사업 같은 큰 사건
-// 결과 묶음을 적용하고, 보여 줄 짧은 글을 돌려줘요
-function applyRes(r, logs) {
-  const parts = [], m = incomeMult();
-  if (r.won) { const v = Math.sign(r.won) * nice(Math.abs(r.won) * m); setMoney(S.won + v); parts.push(`💰 ${v > 0 ? '+' : ''}${man(v)}`); }
-  if (r.wp && S.won > 0) { const v = Math.round(S.won * r.wp); setMoney(S.won + v); parts.push(`💰 ${v > 0 ? '+' : ''}${man(v)}`); }
-  if (r.j) { S.st.j = clamp(S.st.j + r.j); S.joy += r.j; parts.push(`😊 행복 ${r.j > 0 ? '+' : ''}${r.j}`); }
-  if (r.h) { S.st.h = clamp(S.st.h + r.h); parts.push(`❤️ 건강 ${r.h > 0 ? '+' : ''}${r.h}`); }
-  if (r.fr) { S.net.fr = Math.max(0, S.net.fr + r.fr); parts.push(`👥 친구 ${r.fr > 0 ? '+' : ''}${r.fr}`); }
-  if (r.fam) { S.net.fam = Math.max(0, S.net.fam + r.fam); parts.push(`🏠 가족 +${r.fam}`); }
-  for (const n of [].concat(r.sk || [])) if (addSkill(n)) parts.push(`🛠 ${n} Lv${S.sk[n]}`);
-  if (r.biz && S.biz) { S.biz.rev *= r.biz; parts.push(`🏪 매출 ${r.biz >= 1 ? '+' : ''}${Math.round((r.biz - 1) * 100)}%`); }
-  if (r.job && S.job) { S.job.sal *= r.job; parts.push(`💼 연봉 ${r.job >= 1 ? '+' : ''}${Math.round((r.job - 1) * 100)}%`); }
-  if (r.love > 0) S.marryBoost = (S.marryBoost || 0) + r.love;
-  if (r.love === -1) { S.dating = false; S.marryBoost = 0; }
-  if (r.inv) logs.push(invest(r.inv, true));
-  if (r.startBiz) { const l = startBiz(true); if (l) logs.push(l); }
-  if (r.endBiz && S.biz) { S.bizLog.push([S.age, `${S.biz.n} 폐업`]); S.career.push([S.age, '사업 정리']); S.biz = null; }
-  return parts;
-}
-// 일반 질문의 보기도 성향 축에 따라 네 가지 자원이 다르게 쌓여요
-// 계획·성취 → 돈과 기술, 함께 → 인맥, 여유·섬세 → 행복, 도전 → 돈이 크게 오르거나 내려요
-function axisRes(eff, age) {
-  const r = {}, adult = age >= 18;
-  if (adult) {
-    let w = 0;
-    if (eff.c > 0) w += eff.c * 35;
-    if (eff.d > 0) w += eff.d * 45;
-    if (eff.d < 0) w += eff.d * 15;
-    if (eff.a > 0) w += eff.a * 40 * (Math.random() < .45 ? -1 : 1.6);
-    if (Math.abs(w) >= 10) r.won = Math.round(w);
-  }
-  const j = (eff.d < 0 ? -eff.d * 2 : 0) + (eff.b > 0 ? 1 : 0) + (eff.e < 0 ? -eff.e : 0) - (eff.d > 0 ? 1 : 0);
-  if (j) r.j = j;
-  if (eff.b > 0) r.fr = eff.b;
-  const main = Object.entries(eff).filter(([x]) => SKILL_BY_AXIS[x]).sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]))[0];
-  if (main && !(main[0] === 'd' && main[1] < 0)) r.sk = pick(SKILL_BY_AXIS[main[0]][main[1] > 0 ? 0 : 1]);
-  return r;
-}
 function choiceEffects(qi, k) {
-  const [, , , tag] = Q[qi][2][k], eff = Q[qi][2][k][1], logs = [];
-  const parts = Q[qi][0] === 9 ? [] : applyRes(axisRes(eff, S.age), logs);
-  if (tag?.out) {
-    const o = tag.out[weighted(tag.out.map(x => x[0]))];
-    const p2 = applyRes(o[2], logs);
-    logs.unshift(finLog(`${Q[qi][3]} ${fillQ(o[1])}`, 'ev'));
-    parts.push(...p2);
-    const nx = EV_NEXT[Object.keys(EVQ).find(id => EVQ[id] === qi)];
-    if (nx && o[2].love !== -1 && (nx[0] !== 'biz_crisis' || S.biz)) queueEv(nx[0], nx[1]);
-    if (Object.keys(EVQ).find(id => EVQ[id] === qi) === 'love_start') S.dating = true;
+  const [, , , tag] = Q[qi][2][k], eff = Q[qi][2][k][1], parts = [], logs = [];
+  const main = Object.entries(eff).sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]))[0];
+  if (main && Math.random() < .4) {
+    const sk = pick(SKILL_BY_AXIS[main[0]][main[1] > 0 ? 0 : 1]);
+    if (addSkill(sk)) parts.push(`🛠 ${sk} Lv${S.sk[sk]}`);
   }
-  if (tag && !tag.out) {
+  if (eff.b > 0) { S.net.fr += eff.b; parts.push(`👥 친구 +${eff.b}`); }
+  if (tag) {
     const m = incomeMult();
     if (tag.save && S.won > 0) { const amt = nice(S.won * .3 + 100 * m), back = Math.round(amt * (1.08 + Math.random() * .06)); setMoney(S.won - amt + back); logs.push(finLog(`🐷 ${man(amt)}을 적금에 넣었다 → 만기에 ${man(back)}을 받았다`)); addSkill('재무 관리'); }
     if (tag.inv) logs.push(invest('stock', true));
@@ -717,7 +527,7 @@ function startBiz(chosen) {
   setMoney(S.won - cap);
   S.bizLog.push([S.age, `${S.biz.n} 창업`]);
   S.career.push([S.age, `${S.biz.n} 사장`]);
-  addSkill('창업'); addSkill('리더십'); queueEv('biz_partner');
+  addSkill('창업'); addSkill('리더십');
   return finLog(`🏪 ${man(cap)}${chosen ? '을 모아' : '으로'} ${S.biz.n}${josa(S.biz.n, '을', '를')} 차렸다`, 'biz');
 }
 function bizYear() {
@@ -781,13 +591,13 @@ function econ() {
     if (Math.random() < ch) {
       const who = pick(['동호회에서 만난 사람', '대학 동기', '소개팅 상대', '오랜 친구', '여행지에서 만난 사람', '직장 동료']);
       const cost = nice(Math.max(300 * m, S.won * .15));
-      S.net.partner = who; S.net.fam += 1; S.marryBoost = 0; S.dating = false; setMoney(S.won - cost); queueEv('chores', 1);
+      S.net.partner = who; S.net.fam += 1; S.marryBoost = 0; setMoney(S.won - cost);
       out.push(finLog(`💍 ${who}${josa(who, '과', '와')} 결혼했다 · 결혼 비용 ${man(cost)}`, 'net'));
       S.st.j = clamp(S.st.j + 6);
     }
   }
   if (S.net.partner && S.age >= 26 && S.age <= 43 && S.net.kids < 3 && Math.random() < .13) {
-    S.net.kids++; S.net.fam++; if (S.net.kids === 1) { queueEv('kid_tv', 4 + rnd(3)); queueEv('kid_teen', 14); }
+    S.net.kids++; S.net.fam++;
     out.push(finLog(`👶 ${S.net.kids === 1 ? '첫' : S.net.kids === 2 ? '둘째' : '셋째'} 아이가 태어났다`, 'net'));
     S.st.j = clamp(S.st.j + 6);
   }
@@ -831,8 +641,7 @@ async function drawScene(cv, it) {
   await Promise.all(['200px Anton', '40px "Black Han Sans"'].map(f => document.fonts.load(f).catch(() => 0)));
   const [stage, qtext, opts, emo] = Q[it.q], opt = opts[it.k];
   const W = cv.width = 600, H = cv.height = 600, ctx = cv.getContext('2d');
-  // 인생 이벤트(단계 9)는 그때 나이의 단계 색을 써요
-  const [c1, c2] = STAGE_COLORS[stage] || STAGE_COLORS[STAGE_AGES.reduce((b, [lo], i) => it.age >= lo ? i : b, 0)];
+  const [c1, c2] = STAGE_COLORS[stage];
   const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, c1); g.addColorStop(1, c2);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   // 연필 선
@@ -1013,7 +822,6 @@ function result() {
       <p style="font-size:19px;margin:0"><b>${T[1]}</b></p>
       ${progressHTML()}
       ${allFound() ? endingHTML() : ''}
-      ${hofSectionHTML()}
       <section class="sec rshare">
         <h2>내 결과 공유하기</h2>
         <div class="rs">
@@ -1034,7 +842,6 @@ function result() {
   window.scrollTo({ top: 0 });
   $('again').onclick = restart;
   if ($('again2')) $('again2').onclick = restart;
-  hofMount(R).catch(() => { if ($('hofgrid')) $('hofgrid').innerHTML = '<p class="muted">랭킹을 불러오지 못했어요</p>'; });
   makeResultCard(R, T).then(() => renderShare(T, R)).catch(() => toast('결과 카드를 만들지 못했어요'));
   if (S.justCompleted) { S.justCompleted = false; setTimeout(() => $('ending')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 600); }
   if (!S.paid) $('buy').onclick = () => paySheet(R);
