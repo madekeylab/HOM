@@ -18,7 +18,8 @@ def load(p):
     c = {k.split('.', 1)[1]: v.pixels for part in OpenEXR.File(p).parts for k, v in part.channels.items()}
     a = np.dstack([c['Combined'], c['Normal.X'], c['Normal.Y'], c['Normal.Z'], c['ID.X']]).astype(np.float32)
     if a.shape[1] != W: a = np.dstack([zoom(a[..., i], (H/a.shape[0], W/a.shape[1]), order=3) for i in range(8)])
-    return np.nan_to_num(a)
+    a = np.nan_to_num(a); a[np.abs(a[..., 7]) < 1e-4, 4:7] = 0     # shadow-catcher floor carries normals but no ID: drop it
+    return a
 def tone(x):   # soft-shoulder curve, then sRGB
     x = np.maximum(x, 0)*1.0; x = np.where(x < .6, x, .6+.4*(1-np.exp(-(x-.6)/.4)))
     return np.where(x < .0031, x*12.92, 1.055*np.maximum(x, 1e-6)**(1/2.4)-.055)
@@ -75,7 +76,7 @@ def floor_dims(ink, t):
 
 def callouts(ink, t):
     for i, (k, name, sub) in enumerate(LABELS):
-        s = T.seg(t, 2.1+.12*i, 2.6+.12*i); e = 1-T.seg(t, T.IN.get(k, 5.95)-.25, T.IN.get(k, 5.95)+.02); a = s*e
+        s = T.seg(t, 2.1+.12*i, 2.6+.12*i); t1 = min(T.IN.get(k, 5.95), 6.4); e = 1-T.seg(t, t1-.25, t1+.02); a = s*e
         if a <= 0: continue
         c = T.project((-T.OW/2, T.OH/2-.3, Z[k]+T.lift(k, t)), t)
         y = c[1]-18; x = 48
