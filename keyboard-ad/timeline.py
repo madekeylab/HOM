@@ -2,7 +2,8 @@
 import math
 FPS, N, W, H = 30, 300, 1080, 1920
 LAYERS = ["bottom", "foam", "pcb", "plate", "switch", "top", "caps"]
-GAP = 5.5
+GAP = 7.4
+OW, OH = 23.4, 7.4                      # case footprint: 446 x 141 mm
 OUT = {"caps": 1.0, "top": 1.1, "switch": 1.2, "plate": 1.3, "pcb": 1.4, "foam": 1.5}
 IN = {"foam": 6.0, "pcb": 6.22, "plate": 6.44, "switch": 6.62, "top": 7.1, "caps": 7.3}
 WAVE = {"switch": .32, "caps": .5}      # left-to-right stagger, seconds
@@ -25,15 +26,15 @@ def lift(layer, t, u=0.):
 def camera(t):
     """yaw, pitch (deg), visible frame width, target z, sideways shift"""
     ex, asm, hero = seg(t, .9, 2.4), seg(t, 6.3, 8.0), seg(t, 6.6, 8.6)
-    yaw = -24 - 1.6*t
-    yaw = lerp(yaw, -37 + 2.2*(t-8.6), hero)
+    yaw = lerp(-38, -24, ex) - 1.4*t
+    yaw = lerp(yaw, -47 + 2.2*(t-8.6), hero)
     pitch = lerp(lerp(46, 24, ex), 52, hero)
-    width = lerp(lerp(23, 25.4, ex), 21.8-.4*max(0, t-8), asm)
-    tz = lerp(lerp(.6, 17.2, ex), .9, asm)
-    sh = lerp(lerp(-.7, -3.1, ex), -.5, asm)
+    width = lerp(lerp(29.5, 34.6, ex), 27.4-.4*max(0, t-8), asm)
+    tz = lerp(lerp(.6, 23.2, ex), .9, asm)
+    sh = lerp(lerp(-.9, -4.4, ex), -.7, asm)
     return yaw, pitch, width, tz, sh
 
-DIST = 95.
+DIST = 130.
 def cam_basis(t):
     yaw, p, w, tz, sh = camera(t); y, p = math.radians(yaw), math.radians(p)
     back = (math.sin(y)*math.cos(p), -math.cos(y)*math.cos(p), math.sin(p))

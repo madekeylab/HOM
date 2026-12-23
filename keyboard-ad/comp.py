@@ -10,7 +10,7 @@ SS = 2
 PAPER, DEEP = np.array([24, 72, 160.])/255, np.array([9, 32, 88.])/255
 LINE, ORANGE = (226, 238, 255), (255, 140, 66)
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-LABELS = [('caps', '키캡', 'PBT 68개'), ('top', '상판', 'CNC 알루미늄'), ('switch', '스위치', '리니어 68개'), ('plate', '보강판', '황동 1.5 mm'),
+LABELS = [('caps', '키캡', 'PBT 104개'), ('top', '상판', 'CNC 알루미늄'), ('switch', '스위치', '리니어 104개'), ('plate', '보강판', '황동 1.5 mm'),
           ('pcb', '기판', '핫스왑 PCB'), ('foam', '흡음재', '타건음 정리'), ('bottom', '하판', 'CNC 알루미늄')]
 Z = dict(caps=1.45, top=1.1, switch=1., plate=.84, pcb=.53, foam=.38, bottom=.45)
 
@@ -70,14 +70,14 @@ def floor_dims(ink, t):
         if side: m, an = P(*n(((p[0]+q[0])/2, (p[1]+q[1])/2), side)), 'mm'
         else: m, an = (A[0]+(B[0]-A[0])*.22-22, A[1]+(B[1]-A[1])*.22), 'rm'
         ink.text(m, lab, F('SemiBold', 40), a*T.clamp(k*2-1), anchor=an)
-    dim((-8.45, -2.95), (8.45, -2.95), (0, -1.5), '322 mm', 2.3)
-    dim((-8.45, -2.95), (-8.45, 2.95), (-1.1, 0), '112 mm', None)
+    dim((-T.OW/2, -T.OH/2), (T.OW/2, -T.OH/2), (0, -1.7), '446 mm', 2.9)
+    dim((-T.OW/2, -T.OH/2), (-T.OW/2, T.OH/2), (-1.4, 0), '141 mm', None)
 
 def callouts(ink, t):
     for i, (k, name, sub) in enumerate(LABELS):
         s = T.seg(t, 2.1+.12*i, 2.6+.12*i); e = 1-T.seg(t, T.IN.get(k, 5.95)-.25, T.IN.get(k, 5.95)+.02); a = s*e
         if a <= 0: continue
-        c = T.project((-8.45, 2.7, Z[k]+T.lift(k, t)), t)
+        c = T.project((-T.OW/2, T.OH/2-.3, Z[k]+T.lift(k, t)), t)
         y = c[1]-18; x = 48
         ink.text((x, y), str(7-i), F('Bold', 44), a, ORANGE); ink.text((x+40, y), name, F('Bold', 44), a)
         ink.text((x+40, y+42), sub, F('Medium', 30), a*.85)
@@ -89,9 +89,9 @@ def titles(ink, t):
     def block(a, l1, l2, y, rise):
         ink.text((W/2, y+rise), l1, F('ExtraBold', 104), a, (255, 255, 255), 'mm'); ink.text((W/2, y+98+rise), l2, F('Medium', 44), a, anchor='mm')
     a = 1-T.seg(t, 1.1, 1.6)
-    if a > 0: block(a, '커스텀 키보드', '분해 · 조립 설계 도면', 330, 0)
+    if a > 0: block(a, 'MADEKEY', '커스텀 키보드 분해 · 조립 설계 도면', 330, 0)
     a = T.seg(t, 8.35, 8.95)
-    if a > 0: block(a, '직접 조립하는 키보드', '7개 층, 68개 키', 330, 24*(1-a))
+    if a > 0: block(a, '메이드키', 'MADEKEY 풀배열 커스텀 키보드', 330, 24*(1-a))
 
 def frame(args):
     src, out, f = args; t = f/T.FPS; a = load(f'{src}/{f:04d}.exr'); bg = background(t)

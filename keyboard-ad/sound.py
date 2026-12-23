@@ -25,7 +25,7 @@ put(whoosh(1.1, 700, 7000), T.SCAN[0], .11); put(note(880, .9), T.SCAN[1]-.1, .0
 for k, t in T.IN.items():
     hit = t+T.IN_D
     if k in T.WAVE:
-        for j in range(17): put(thock({'switch': 330, 'caps': 190}[k]*rng.uniform(.93, 1.07), .05, .55), hit+T.WAVE[k]*j/16, .26, j/8-1)
+        for j in range(24): put(thock({'switch': 330, 'caps': 190}[k]*rng.uniform(.93, 1.07), .05, .55), hit+T.WAVE[k]*j/23, .24, j/11.5-1)
     else: put(thock({'foam': 95, 'pcb': 210, 'plate': 420, 'top': 120}[k], .12, .4), hit, .55)
 put(thock(62, .3, .25), 8.35, .7)
 ir = rng.normal(size=(R, 2))*np.exp(-np.arange(R)/R*7)[:, None]

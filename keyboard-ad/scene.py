@@ -15,7 +15,7 @@ def mat(name, col, rough=.5, metal=0., coat=0., trans=0.):
     a = n.new('ShaderNodeOutputAOV'); a.aov_name = 'ID'
     i = n.new('ShaderNodeObjectInfo'); m.node_tree.links.new(i.outputs['Random'], a.inputs['Value'])
     return m
-alu = mat('alu', (.80, .82, .85), .32, 1.); brass = mat('brass', (.90, .68, .32), .28, 1.)
+alu = mat('alu', (.74, .76, .80), .36, 1.); brass = mat('brass', (.90, .68, .32), .28, 1.)
 foam = mat('foam', (.17, .18, .20), .95); pcbm = mat('pcb', (.02, .27, .19), .35, 0, .5)
 trace = mat('trace', (.10, .42, .30), .35, 0, .4); gold = mat('gold', (.95, .72, .35), .25, 1.)
 chip = mat('chip', (.06, .06, .065), .4); steel = mat('steel', (.75, .75, .77), .25, 1.)
@@ -54,55 +54,69 @@ def bmobj(name, bm, mats, bevel=0, loc=(0, 0, 0)):
         b = o.modifiers.new('b', 'BEVEL'); b.width = bevel; b.segments = 2; b.limit_method = 'ANGLE'
     return o
 
-# --- 65% layout, 16 x 5 units, 68 keys
-rows = [[(k, 1) for k in ['Esc', *'1234567890-=']]+[('Back', 2), ('Del', 1)],
-        [('Tab', 1.5)]+[(k, 1) for k in 'QWERTYUIOP[]']+[('\\', 1.5), ('PgUp', 1)],
-        [('Caps', 1.75)]+[(k, 1) for k in "ASDFGHJKL;'"]+[('Enter', 2.25), ('PgDn', 1)],
-        [('Shift', 2.25)]+[(k, 1) for k in 'ZXCVBNM,./']+[('Shift', 1.75), ('↑', 1), ('End', 1)],
-        [('Ctrl', 1.25), ('Win', 1.25), ('Alt', 1.25), ('', 6.25), ('Alt', 1), ('Fn', 1), ('Ctrl', 1), ('←', 1), ('↓', 1), ('→', 1)]]
+# --- full-size ANSI layout, 22.5 x 6.5 units, 104 keys: (label, x, y, width, sculpt row, height)
 keys = []
-for r, row in enumerate(rows):
-    x = -8.
-    for lab, w in row: keys.append((lab, x+w/2, 2-r, w, r)); x += w
-    assert abs(x-8) < 1e-6
-assert len(keys) == 68
+def row(x, y, r, items):
+    for it in items:
+        if isinstance(it, float): x += it; continue          # gap
+        lab, w = it if isinstance(it, tuple) else (it, 1)
+        keys.append((lab, x+w/2, y, w, r, 1)); x += w
+    return x
+X, NAV, PAD = -11.25, 4., 7.25
+fk = [f'F{i}' for i in range(1, 13)]
+ends = [row(X, 2.75, 0, ['Esc', 1., *fk[:4], .5, *fk[4:8], .5, *fk[8:]]),
+        row(X, 1.25, 0, [*'`1234567890-=', ('Back', 2)]),
+        row(X, .25, 1, [('Tab', 1.5), *'QWERTYUIOP[]', ('\\', 1.5)]),
+        row(X, -.75, 2, [('Caps', 1.75), *"ASDFGHJKL;'", ('Enter', 2.25)]),
+        row(X, -1.75, 3, [('Shift', 2.25), *'ZXCVBNM,./', ('Shift', 2.75)]),
+        row(X, -2.75, 4, [('Ctrl', 1.25), ('Win', 1.25), ('Alt', 1.25), ('', 6.25), ('Alt', 1.25), ('Win', 1.25), ('Fn', 1.25), ('Ctrl', 1.25)])]
+assert all(abs(e-(X+15)) < 1e-6 for e in ends), ends
+row(NAV, 2.75, 0, ['PrtSc', 'ScrLk', 'Pause']); row(NAV, 1.25, 0, ['Ins', 'Home', 'PgUp']); row(NAV, .25, 1, ['Del', 'End', 'PgDn'])
+row(NAV+1, -1.75, 3, ['↑']); row(NAV, -2.75, 4, ['←', '↓', '→'])
+row(PAD, 1.25, 0, ['Num', '/', '*', '-']); row(PAD, .25, 1, '789'); row(PAD, -.75, 2, '456'); row(PAD, -1.75, 3, '123'); row(PAD, -2.75, 4, [('0', 2), '.'])
+keys += [('+', PAD+3.5, -.25, 1, 2, 2), ('Enter', PAD+3.5, -2.25, 1, 4, 2)]
+assert len(keys) == 104, len(keys)
 
-OW, OH = 16.9, 5.9
-hole = lambda s: [rrect(s, s, .03, 2, x, y) for _, x, y, _, _ in keys]
+OW, OH = T.OW, T.OH
+uu = lambda x: (x+11.25)/22.5
+hole = lambda s: [rrect(s, s, .03, 2, k[1], k[2]) for k in keys]
+def opening(x0, x1, y0, y1): return rrect(x1-x0+.1, y1-y0+.1, .08, 4, (x0+x1)/2, (y0+y1)/2)
+_a, _b, _c = NAV-.05, NAV+.95, NAV+2.05
+openings = [opening(X, X+1, 2.25, 3.25), opening(X+2, X+6, 2.25, 3.25), opening(X+6.5, X+10.5, 2.25, 3.25), opening(X+11, X+15, 2.25, 3.25),
+            opening(NAV, NAV+3, 2.25, 3.25), opening(X, X+15, -3.25, 1.75), opening(NAV, NAV+3, -.25, 1.75), opening(PAD, PAD+4, -3.25, 1.75),
+            [(_a, -3.3), (NAV+3.05, -3.3), (NAV+3.05, -2.2), (_c, -2.2), (_c, -1.2), (_b, -1.2), (_b, -2.2), (_a, -2.2)]]
 # bottom case
 add('bottom', sheet('floor', [rrect(OW, OH, .42)], .06, .3, alu, .05))
-add('bottom', sheet('wall', [rrect(OW, OH, .42), rrect(16.3, 5.3, .2)], .26, .72, alu, .04))
+add('bottom', sheet('wall', [rrect(OW, OH, .42), rrect(OW-.6, OH-.6, .2)], .26, .72, alu, .04))
 bm = bmesh.new()
-for x in (-7.2, 7.2):
-    for y in (-2.2, 2.2): box(bm, x, y, 0, .07, 1., .5)
+for x in (-10, 10):
+    for y in (-2.9, 2.9): box(bm, x, y, 0, .07, 1., .5)
 add('bottom', bmobj('feet', bm, [foam], .02))
-for x in (-7.5, -2.6, 2.6, 7.5):
-    for y in (-2.5, 2.5):
+for x in (-10.8, -3.6, 3.6, 10.8):
+    for y in (-3.2, 3.2):
         add('bottom', sheet('post', [rrect(.36, .36, .179, 8, x, y), rrect(.16, .16, .079, 6, x, y)], .28, .46, brass, .015))
 # foam
-add('foam', sheet('foam', [rrect(16.2, 5.2, .18)]+[rrect(.5, .5, .249, 6, x, y) for _, x, y, _, _ in keys], .32, .45, foam, .03))
+add('foam', sheet('foam', [rrect(OW-.7, OH-.7, .18)]+[rrect(.5, .5, .249, 6, x, y) for _, x, y, *_ in keys], .32, .45, foam, .03))
 # pcb
-add('pcb', sheet('pcb', [rrect(16.2, 5.2, .18)]+[rrect(.21, .21, .104, 6, x, y) for _, x, y, _, _ in keys], .49, .57, pcbm, .01))
+add('pcb', sheet('pcb', [rrect(OW-.7, OH-.7, .18)]+[rrect(.21, .21, .104, 6, x, y) for _, x, y, *_ in keys], .49, .57, pcbm, .01))
 bm = bmesh.new(); zt = .57
-for _, x, y, _, _ in keys:
+for _, x, y, *_ in keys:
     for dx, dy in ((-.2, .13), (.13, .27)): box(bm, x+dx, y+dy, zt, zt+.012, .13, .13)
     box(bm, x+.3, y-.3, zt, zt+.05, .07, .14, 1)
     box(bm, x+.3, y-.3, zt, zt+.03, .06, .22, 0)
     box(bm, x-.32, y-.28, zt, zt+.03, .13, .13, 2)
-box(bm, 0.5, -.5, zt, zt+.05, .34, .34, 1)
-box(bm, -7.5, 2.5, zt, zt+.17, .5, .4, 3)
+box(bm, NAV+1.5, -.75, zt, zt+.05, .34, .34, 1)
+box(bm, X+1.5, 3.05, zt, zt+.17, .5, .4, 3)
 add('pcb', bmobj('parts', bm, [gold, chip, white, steel], .006))
 bm = bmesh.new()
-for r in range(5):
-    for k in range(3):
-        y = 2-r-.40-.045*k
-        if abs(y) < 2.5: box(bm, random.uniform(-.4, .4), y, zt-.002, zt+.004, random.uniform(13, 15.4), .018)
-for _, x, y, _, _ in keys:
+for y0 in (2.1, 2.0, .85, -.15, -1.15, -2.15):
+    for k in range(3): box(bm, random.uniform(-.4, .4), y0-.045*k, zt-.002, zt+.004, random.uniform(20, 21.8), .018)
+for _, x, y, *_ in keys:
     for k in range(2): box(bm, x-.42+.05*k, y+.05*k, zt-.002, zt+.004, .018, .82)
     box(bm, x-.3, y+.13, zt-.002, zt+.004, .24, .025); box(bm, x+.3, y, zt-.002, zt+.004, .025, .5)
 add('pcb', bmobj('traces', bm, [trace]))
 # plate
-add('plate', sheet('plate', [rrect(16.2, 5.2, .18)]+hole(.735), .80, .88, brass, .012))
+add('plate', sheet('plate', [rrect(OW-.7, OH-.7, .18)]+hole(.735), .80, .88, brass, .012))
 # switch (shared mesh)
 bm = bmesh.new()
 box(bm, 0, 0, .60, .86, .66, .66, 0, .72, .72); box(bm, 0, 0, .885, .93, .82, .82)
@@ -111,17 +125,17 @@ box(bm, 0, 0, 1.17, 1.21, .34, .30, 1)
 box(bm, 0, 0, 1.2, 1.38, .21, .062, 1); box(bm, 0, 0, 1.2, 1.38, .066, .21, 1)
 for dx, dy in ((-.2, .13), (.13, .27)): box(bm, dx, dy, .46, .62, .05, .03, 2)
 sw = bmobj('switch', bm, [hous, stem, gold], .012); sme = sw.data; bpy.data.objects.remove(sw)
-for _, x, y, _, _ in keys:
+for _, x, y, *_ in keys:
     o = obj('sw', sme, (x, y, 0)); b = o.modifiers.new('b', 'BEVEL'); b.width = .012; b.segments = 2
-    add('switch', o, (x+8)/16)
+    add('switch', o, uu(x))
 # top case
-add('top', sheet('topcase', [rrect(OW, OH, .42), rrect(16.1, 5.1, .1)], .73, 1.3, alu, .055))
+add('top', sheet('topcase', [rrect(OW, OH, .42), *openings], .73, 1.3, alu, .035))
 
 # keycaps
-def keycap(w, r):
+def keycap(w, r, h):
     bm = bmesh.new(); z0, hgt = 1.12, [.52, .47, .44, .45, .45][r]; n = 6
     tilt = [-.09, -.05, 0, .06, .06][r]; rings = []
-    bw, bh, tw, th = w-.05, .95, w-.30, .74
+    bw, bh, tw, th = w-.05, h-.05, w-.30, h-.26
     def ring(ww, hh, rad, z, top):
         pts = rrect(ww, hh, rad, n, 0, .03*top); vs = []
         for x, y in pts:
@@ -133,7 +147,7 @@ def keycap(w, r):
     for k in range(5):
         a = k/4*math.pi/2; e = .055
         ring(tw+2*e*math.cos(a), th+2*e*math.cos(a), .13+e*math.cos(a), z0+hgt-e+e*math.sin(a), .5+.5*math.sin(a))
-    for s in (.85, .65, .42, .2): ring(tw-th*(1-s), th*s, .13*s, z0+hgt, 1)
+    for s in (.85, .65, .42, .2): q = min(tw, th)*(1-s); ring(tw-q, th-q, .13*s, z0+hgt, 1)
     for a, b in zip(rings, rings[1:]):
         for i in range(len(a)):
             j = (i+1) % len(a); bm.faces.new((a[i], a[j], b[j], b[i]))
@@ -141,17 +155,22 @@ def keycap(w, r):
     for f in bm.faces: f.smooth = True
     me = bpy.data.meshes.new('cap'); bm.to_mesh(me); return me, z0+hgt, tilt
 font = bpy.data.fonts.load(os.environ['KB_FONT'])
-for lab, x, y, w, r in keys:
-    me, z, tilt = keycap(w, r)
+for lab, x, y, w, r, h in keys:
+    me, z, tilt = keycap(w, r, h)
     mod = len(lab) != 1 or lab in '←↓→↑'
-    m = orange if lab in ('Esc', 'Enter') else navy if mod and lab else white
-    me.materials.append(m); u = (x+8)/16
+    m = orange if lab == 'Esc' or (lab == 'Enter' and h == 1) else navy if mod and lab else white
+    me.materials.append(m); u = uu(x)
     add('caps', obj('cap', me, (x, y, 0)), u)
     if lab:
         c = bpy.data.curves.new('leg', 'FONT'); c.body = lab; c.font = font; c.extrude = .003
-        c.size = .42 if len(lab) == 1 else .25; c.align_x = 'CENTER'; c.align_y = 'CENTER'
+        c.size = .42 if len(lab) == 1 else .27 if len(lab) < 5 or w > 1 else .22; c.align_x = 'CENTER'; c.align_y = 'CENTER'
         c.materials.append(white if m is not white else navy)
-        o = obj('leg', c, (x, y+.03, z-.026)); o.rotation_euler.x = -math.atan(tilt); add('caps', o, u)
+        rim = .035*(1-min(1, (h-.26)/(w-.3))*.8)**2 if w > 1.8 else 0     # wide caps have a flatter centre
+        o = obj('leg', c, (x, y+.03, z-.026+rim)); o.rotation_euler.x = -math.atan(tilt); add('caps', o, u)
+
+# brand on the blank area above the numpad
+c = bpy.data.curves.new('brand', 'FONT'); c.body = 'MADEKEY'; c.font = font; c.extrude = .006; c.size = .74
+c.align_x = 'CENTER'; c.align_y = 'CENTER'; c.materials.append(navy); add('top', obj('brand', c, (PAD+2, 2.75, 1.3)))
 
 # --- light
 fl = bpy.data.meshes.new('floor'); fl.from_pydata([(-80, -80, 0), (80, -80, 0), (80, 80, 0), (-80, 80, 0)], [], [(0, 1, 2, 3)])
@@ -162,9 +181,9 @@ def area(loc, target, sx, sy, power, col):
     from mathutils import Vector
     l = bpy.data.lights.new('a', 'AREA'); l.shape = 'RECTANGLE'; l.size = sx; l.size_y = sy; l.energy = power; l.color = col
     o = obj('a', l, loc); o.rotation_euler = (Vector(target)-Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); return o
-area((-26, -14, 34), (0, 0, 8), 16, 24, 14500, (1, .95, .88))
-area((24, 18, 30), (0, 0, 8), 10, 30, 13000, (.85, .92, 1))
-area((8, -34, 16), (0, 0, 10), 30, 6, 4500, (1, 1, 1))
+area((-36, -19, 47), (0, 0, 11), 22, 33, 30000, (1, .95, .88))
+area((33, 25, 41), (0, 0, 11), 14, 41, 6500, (.85, .92, 1))
+area((11, -47, 22), (0, 0, 14), 41, 8, 8500, (1, 1, 1))
 
 # --- render
 cam = bpy.data.cameras.new('c'); co = obj('c', cam); sc.camera = co
