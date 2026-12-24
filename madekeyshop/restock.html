@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>재주문·발주 · 메이드키</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div><h1>재주문 · 발주</h1><p>재고가 떨어진 제품을 핀둬둬 · 1688 · 타오바오 · 쿠팡에서 바로 다시 주문</p></div>
+    <div class="toolbar" style="margin:0">
+      <label class="small muted" for="rate">환율 1위안 =</label>
+      <input type="number" id="rate" style="width:90px" min="1" step="0.1"> <span class="small muted">원</span>
+    </div>
+  </div>
+
+  <p class="notice info" style="margin-top:0">
+    <b>구매처 버튼 사용법:</b> 색이 채워진 버튼은 저장해 둔 상품 페이지를, 테두리만 있는 버튼은 제품 이름 검색 결과를 엽니다.
+    각 사이트에 이 브라우저로 한 번 로그인해 두면 버튼을 누르자마자 로그인된 상태로 열려 바로 장바구니에 담거나 결제할 수 있습니다.
+    (네 사이트 모두 구매자용 자동 주문 API를 제공하지 않아 결제 버튼은 사이트에서 직접 누릅니다.)
+    <span id="siteLogins"></span>
+  </p>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2 id="listTitle">재고 부족 · 품절 제품</h2>
+      <div class="toolbar" style="margin:0">
+        <input type="search" id="search" placeholder="제품 검색">
+        <select id="scope" aria-label="표시 범위"><option value="low">재고 부족 · 품절만</option><option value="all">전체 제품</option></select>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>제품</th><th class="num">재고 / 기준</th><th class="num">구매가</th><th>진행 중 발주</th><th>구매처 바로가기</th><th></th></tr></thead>
+        <tbody id="productRows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>발주 기록</h2>
+      <div class="toolbar" style="margin:0">
+        <select id="poFilter" aria-label="상태"><option value="open">진행 중</option><option value="">전체</option></select>
+        <button id="copyList">주문예정 목록 복사</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>날짜</th><th>제품</th><th>구매처</th><th class="num">수량</th><th class="num">개당 원가</th><th class="num">배송비</th><th class="num">합계</th><th>상태</th><th>메모</th><th></th></tr></thead>
+        <tbody id="poRows"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script>
+(async () => {
+  const { $, esc, num, won, CATEGORIES, SITES, PURCHASE_STATUSES, toast, openModal, guard, photoOf, todayISO } = MK;
+  MK.adminShell('restock.html');
+  await MK.ensureAdmin();
+
+  const RATE_KEY = 'mk-cny-rate';
+  $('#rate').value = localStorage.getItem(RATE_KEY) || 195;
+  $('#rate').addEventListener('change', () => localStorage.setItem(RATE_KEY, num($('#rate').value) || 195));
+  const HOME = { pdd: 'https://mobile.yangkeduo.com/', '1688': 'https://www.1688.com/', taobao: 'https://www.taobao.com/', coupang: 'https://www.coupang.com/' };
+  $('#siteLogins').innerHTML = '로그인하러 가기: ' + Object.entries(SITES).map(([k, s]) => `<a href="${HOME[k]}" target="_blank" rel="noopener">${s.label}</a>`).join(' · ');
+
+  let products = [], purchases = [];
+  const OPEN = ['주문예정', '주문완료', '배송중'];
+
+  async function load() {
+    [products, purchases] = await guard(() => Promise.all([API.call('list', { sheet: 'products' }), API.call('list', { sheet: 'purchases' })]), '불러오기 실패');
+    render();
+  }
+
+  function siteButtons(p) {
+    const order = Object.keys(SITES).sort((a, b) => (b === p.preferredSite) - (a === p.preferredSite));
+    return order.map((k) => {
+      const s = SITES[k], link = p[s.key];
+      const star = k === p.preferredSite ? '★ ' : '';
+      return link
+        ? `<a class="site-btn direct" style="background:${s.color};border-color:${s.color}" href="${esc(link)}" target="_blank" rel="noopener" title="저장된 상품 페이지">${star}${s.label}</a>`
+        : `<a class="site-btn search" style="color:${s.color};border-color:${s.color}" href="${esc(s.search(p.name))}" target="_blank" rel="noopener" title="'${esc(p.name)}' 검색">${star}${s.label} 검색</a>`;
+    }).join(' ') + (p.link ? ` <a class="site-btn search" style="color:var(--muted);border-color:var(--line)" href="${esc(p.link)}" target="_blank" rel="noopener">기타</a>` : '');
+  }
+
+  function render() {
+    const scope = $('#scope').value, q = $('#search').value.trim().toLowerCase();
+    $('#listTitle').textContent = scope === 'low' ? '재고 부족 · 품절 제품' : '전체 제품';
+    const list = products
+      .filter((p) => scope === 'all' || num(p.stock) <= num(p.minStock || 0))
+      .filter((p) => !q || [p.name, p.brand].join(' ').toLowerCase().includes(q))
+      .sort((a, b) => num(a.stock) - num(b.stock) || a.name.localeCompare(b.name, 'ko'));
+    $('#productRows').innerHTML = list.length ? list.map((p) => {
+      const open = purchases.filter((o) => o.productId === p.id && OPEN.includes(o.status));
+      const openQty = open.reduce((s, o) => s + num(o.qty), 0);
+      const st = num(p.stock);
+      return `<tr>
+        <td><img class="thumb" src="${esc(photoOf(p))}" alt="" loading="lazy"></td>
+        <td><div class="cell-title">${esc(p.name)}</div><div class="cell-sub">${esc(p.brand || '')} · ${esc(CATEGORIES[p.category]?.label || '')}</div></td>
+        <td class="num"><span class="tag ${st <= 0 ? 'bad' : st <= num(p.minStock) ? 'warn' : 'good'}">${st <= 0 ? '품절' : st + '개'}</span> <span class="muted small">/ ${num(p.minStock)}</span></td>
+        <td class="num">${won(p.cost)}</td>
+        <td>${openQty ? `<span class="tag info">${openQty}개 ${esc(open[0].status)}${open.length > 1 ? ' 외' : ''}</span>` : '<span class="muted small">없음</span>'}</td>
+        <td style="min-width:300px">${siteButtons(p)}</td>
+        <td><button class="sm primary" data-po="${p.id}">발주 기록</button></td>
+      </tr>`;
+    }).join('') : `<tr><td colspan="7" class="empty">${scope === 'low' ? '재고 부족 제품이 없습니다 👍' : '제품이 없습니다.'}</td></tr>`;
+
+    const f = $('#poFilter').value;
+    const pos = purchases.filter((o) => (f === 'open' ? OPEN.includes(o.status) : true)).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    $('#poRows').innerHTML = pos.length ? pos.map((o) => {
+      const total = num(o.qty) * num(o.unitCost) + num(o.shipping);
+      const done = o.status === '입고완료';
+      return `<tr>
+        <td style="white-space:nowrap">${esc(o.date || '')}</td>
+        <td class="cell-title">${esc(o.productName)}</td>
+        <td>${o.url ? `<a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(SITES[o.site]?.label || o.site)}</a>` : esc(SITES[o.site]?.label || o.site || '')}</td>
+        <td class="num">${num(o.qty)}</td>
+        <td class="num">${won(o.unitCost)}${o.unitCny ? `<div class="cell-sub">¥${num(o.unitCny)}</div>` : ''}</td>
+        <td class="num">${won(o.shipping)}</td>
+        <td class="num">${won(total)}</td>
+        <td>${done ? '<span class="tag good">입고완료</span>' : `<select data-status="${o.id}" aria-label="상태">${PURCHASE_STATUSES.filter((s) => s !== '입고완료').map((s) => `<option${s === o.status ? ' selected' : ''}>${s}</option>`).join('')}</select>`}</td>
+        <td class="small muted">${esc(o.memo || '')}</td>
+        <td style="white-space:nowrap">${done || o.status === '취소' ? '' : `<button class="sm primary" data-receive="${o.id}">입고 처리</button>`}<button class="ghost sm danger" data-del="${o.id}">삭제</button></td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="10" class="empty">발주 기록이 없습니다.</td></tr>';
+  }
+
+  function openPo(p) {
+    const rate = num($('#rate').value) || 195;
+    const m = openModal(`
+      <h2>발주 기록 — ${esc(p.name)}</h2>
+      <form id="poForm"><div class="form-grid">
+        <div class="field"><label for="o-site">구매처</label><select id="o-site">${Object.entries(SITES).map(([k, s]) => `<option value="${k}"${k === p.preferredSite ? ' selected' : ''}>${s.label}</option>`).join('')}<option value="etc">기타</option></select></div>
+        <div class="field"><label for="o-qty">수량</label><input id="o-qty" type="number" min="1" value="${Math.max(1, num(p.minStock) * 2 - num(p.stock))}" required></div>
+        <div class="field"><label for="o-cny">개당 가격 (위안, 선택)</label><input id="o-cny" type="number" min="0" step="0.01" placeholder="¥"></div>
+        <div class="field"><label for="o-cost">개당 원가 (원)</label><input id="o-cost" type="number" min="0" value="${num(p.cost) || ''}" required></div>
+        <div class="field"><label for="o-ship">배송비·배대지 (원)</label><input id="o-ship" type="number" min="0" value="0"></div>
+        <div class="field"><label for="o-status">상태</label><select id="o-status">${PURCHASE_STATUSES.filter((s) => s !== '입고완료' && s !== '취소').map((s) => `<option>${s}</option>`).join('')}</select></div>
+        <div class="field full"><label for="o-url">주문 페이지 / 주문번호 링크</label><input id="o-url" type="url"></div>
+        <div class="field full"><label for="o-memo">메모</label><input id="o-memo" placeholder="옵션(색상·축), 주문번호, 배대지 송장 등"></div>
+        <div class="field full notice info" id="o-total"></div>
+      </div>
+      <div class="actions"><button type="button" id="o-cancel">취소</button><button class="primary" type="submit">저장</button></div></form>`);
+    const el = (s) => m.el.querySelector(s);
+    const setUrl = () => { const s = SITES[el('#o-site').value]; el('#o-url').value = s ? (p[s.key] || '') : (p.link || ''); };
+    const total = () => { el('#o-total').innerHTML = `합계 <b>${won(num(el('#o-qty').value) * num(el('#o-cost').value) + num(el('#o-ship').value))}</b> · 입고 처리하면 재고가 ${num(el('#o-qty').value)}개 늘어납니다.`; };
+    el('#o-cny').addEventListener('input', () => { if (el('#o-cny').value) el('#o-cost').value = Math.round(num(el('#o-cny').value) * rate); total(); });
+    ['#o-qty', '#o-cost', '#o-ship'].forEach((s) => el(s).addEventListener('input', total));
+    el('#o-site').addEventListener('change', setUrl);
+    el('#o-cancel').addEventListener('click', m.close);
+    setUrl(); total();
+    el('#poForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await guard(() => API.call('upsert', { sheet: 'purchases', item: {
+        date: todayISO(), productId: p.id, productName: p.name, site: el('#o-site').value, qty: num(el('#o-qty').value),
+        unitCny: el('#o-cny').value ? num(el('#o-cny').value) : '', unitCost: num(el('#o-cost').value), shipping: num(el('#o-ship').value),
+        status: el('#o-status').value, url: el('#o-url').value.trim(), memo: el('#o-memo').value.trim(),
+      } }), '저장 실패');
+      m.close(); toast('발주를 기록했습니다'); load();
+    });
+  }
+
+  $('#scope').addEventListener('change', render);
+  $('#poFilter').addEventListener('change', render);
+  $('#search').addEventListener('input', render);
+  $('#productRows').addEventListener('click', (e) => { const b = e.target.closest('[data-po]'); if (b) openPo(products.find((p) => p.id === b.dataset.po)); });
+  $('#poRows').addEventListener('change', async (e) => {
+    const s = e.target.closest('[data-status]'); if (!s) return;
+    await guard(() => API.call('upsert', { sheet: 'purchases', item: { id: s.dataset.status, status: s.value } }), '변경 실패');
+    toast('상태를 바꿨습니다'); load();
+  });
+  $('#poRows').addEventListener('click', async (e) => {
+    const r = e.target.closest('[data-receive]'), d = e.target.closest('[data-del]');
+    if (r) {
+      const o = purchases.find((x) => x.id === r.dataset.receive);
+      const p = products.find((x) => x.id === o.productId);
+      const costChanged = p && num(o.unitCost) && num(o.unitCost) !== num(p.cost);
+      const m = openModal(`<h2>입고 처리</h2><p><b>${esc(o.productName)}</b> ${num(o.qty)}개를 재고에 더합니다.</p>
+        ${costChanged ? `<label class="chip"><input type="checkbox" id="uc" checked><span>제품 구매가를 ${won(p.cost)} → ${won(o.unitCost)}로 바꾸기</span></label>` : ''}
+        <div class="actions"><button id="no">닫기</button><button class="primary" id="yes">입고 처리</button></div>`);
+      m.el.querySelector('#no').addEventListener('click', m.close);
+      m.el.querySelector('#yes').addEventListener('click', async () => {
+        await guard(() => API.call('receivePurchase', { id: o.id, updateCost: !!(m.el.querySelector('#uc') && m.el.querySelector('#uc').checked) }), '입고 처리 실패');
+        m.close(); toast(`재고 ${num(o.qty)}개를 더했습니다`); load();
+      });
+    }
+    if (d && confirm('이 발주 기록을 삭제할까요? (재고는 바뀌지 않습니다)')) {
+      await guard(() => API.call('remove', { sheet: 'purchases', id: d.dataset.del }), '삭제 실패'); load();
+    }
+  });
+  $('#copyList').addEventListener('click', async () => {
+    const plan = purchases.filter((o) => o.status === '주문예정');
+    if (!plan.length) return toast("'주문예정' 상태인 발주가 없습니다");
+    const bySite = {};
+    plan.forEach((o) => (bySite[SITES[o.site]?.label || '기타'] ||= []).push(o));
+    const text = Object.entries(bySite).map(([site, list]) => `[${site}]\n` + list.map((o) => `- ${o.productName} × ${o.qty}${o.memo ? ` (${o.memo})` : ''}${o.url ? `\n  ${o.url}` : ''}`).join('\n')).join('\n\n');
+    try { await navigator.clipboard.writeText(text); toast('사이트별 주문 목록을 복사했습니다'); }
+    catch { openModal(`<h2>주문예정 목록</h2><textarea style="min-height:240px">${esc(text)}</textarea>`); }
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

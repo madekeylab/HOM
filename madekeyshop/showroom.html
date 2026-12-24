@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>쇼룸 · 메이드키</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  :root { --sr-bg: #121211; --sr-card: #1d1d1b; --sr-ink: #f4f1ea; --sr-muted: #9e9a90; --sr-line: #2e2d2a; --sr-accent: #e8c27a; }
+  body { background: var(--sr-bg); color: var(--sr-ink); min-height: 100vh; }
+  .sr-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 22px 6px; max-width: 1400px; margin: 0 auto; }
+  .sr-head .brand { color: var(--sr-ink); font-size: 17px; }
+  .sr-head .logo { background: var(--sr-ink); color: var(--sr-bg); }
+  .sr-head a.order { color: var(--sr-muted); font-size: 14px; text-decoration: none; border: 1px solid var(--sr-line); padding: 7px 12px; border-radius: 999px; }
+  .sr-head a.order:hover { color: var(--sr-ink); border-color: var(--sr-muted); }
+  .intro { max-width: 1400px; margin: 0 auto; padding: 18px 22px 0; }
+  .intro h1 { font-size: clamp(26px, 5vw, 40px); letter-spacing: -0.03em; line-height: 1.15; }
+  .intro p { color: var(--sr-muted); margin: 8px 0 0; }
+  .cats { display: flex; gap: 8px; overflow-x: auto; padding: 18px 22px 8px; max-width: 1400px; margin: 0 auto; scrollbar-width: none; }
+  .cats::-webkit-scrollbar { display: none; }
+  .cats button { background: transparent; color: var(--sr-muted); border: 1px solid var(--sr-line); border-radius: 999px; padding: 8px 16px; font-size: 14px; }
+  .cats button[aria-pressed="true"] { background: var(--sr-ink); color: var(--sr-bg); border-color: var(--sr-ink); }
+
+  .stage { position: relative; }
+  .track {
+    display: flex; align-items: flex-start; gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+    padding: 16px max(22px, calc((100vw - 1400px) / 2 + 22px)) 30px; scrollbar-width: none; overscroll-behavior-x: contain;
+  }
+  .track::-webkit-scrollbar { display: none; }
+  .slide {
+    flex: 0 0 min(86vw, 400px); scroll-snap-align: center; background: var(--sr-card); border-radius: 22px; overflow: hidden;
+    display: flex; flex-direction: column; border: 1px solid var(--sr-line); transition: transform .3s, opacity .3s;
+  }
+  .slide .img { position: relative; aspect-ratio: 4 / 3; background: #262522; }
+  .slide .img img { -webkit-user-drag: none; user-select: none; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .slide .badge { position: absolute; top: 14px; left: 14px; font-size: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(18, 18, 17, .72); color: var(--sr-ink); backdrop-filter: blur(6px); }
+  .slide .badge.soldout { background: #c2462e; color: #fff; left: auto; right: 14px; }
+  .slide .badge.few { background: var(--sr-accent); color: #2a2110; left: auto; right: 14px; }
+  .slide .body { padding: 20px 20px 22px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
+  .slide .brand-line { color: var(--sr-muted); font-size: 13px; }
+  .slide h2 { font-size: 21px; margin: 2px 0 0; letter-spacing: -0.02em; line-height: 1.3; }
+  .slide .desc { color: #cfcbc1; font-size: 14px; margin: 0; }
+  .specs { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; font-size: 13px; margin: 0; }
+  .specs dt { color: var(--sr-muted); }
+  .specs dd { margin: 0; }
+  .buy-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 8px; }
+  .price { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+  .buy { background: var(--sr-ink); color: var(--sr-bg); border: 0; border-radius: 12px; padding: 13px 22px; font-size: 15px; font-weight: 600; }
+  .buy:hover { filter: brightness(.92); }
+  .buy.alt { background: transparent; color: var(--sr-ink); border: 1px solid var(--sr-muted); }
+
+  .nav-btn { position: absolute; top: 40%; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--sr-line); background: rgba(29, 29, 27, .85); color: var(--sr-ink); font-size: 22px; z-index: 2; }
+  .nav-btn.prev { left: 14px; } .nav-btn.next { right: 14px; }
+  .nav-btn:disabled { opacity: 0; pointer-events: none; }
+  .pager { display: flex; justify-content: center; align-items: center; gap: 6px; padding-bottom: 20px; }
+  .pager i { width: 6px; height: 6px; border-radius: 3px; background: var(--sr-line); transition: .2s; cursor: pointer; }
+  .pager i.on { width: 22px; background: var(--sr-ink); }
+  .counter { text-align: center; color: var(--sr-muted); font-size: 13px; padding-bottom: 8px; }
+  .empty-sr { text-align: center; color: var(--sr-muted); padding: 80px 20px; }
+  .sr-foot { text-align: center; color: var(--sr-muted); font-size: 13px; padding: 10px 20px 40px; }
+  .sr-foot a { color: var(--sr-ink); }
+
+  /* 결제 시트 */
+  .modal { color: var(--ink); }
+  .co-item { display: flex; gap: 14px; align-items: center; padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+  .co-item img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; }
+  .stepper { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .stepper button { border: 0; border-radius: 0; width: 38px; font-size: 18px; padding: 6px 0; }
+  .stepper input { width: 52px; text-align: center; border: 0; border-left: 1px solid var(--line); border-right: 1px solid var(--line); border-radius: 0; }
+  .co-total { display: grid; grid-template-columns: 1fr auto; gap: 4px; margin: 16px 0 4px; font-size: 14px; }
+  .co-total .grand { font-size: 19px; font-weight: 700; }
+  .pay-btn { width: 100%; padding: 15px; font-size: 16px; border-radius: 12px; background: #1b1b19; color: #fff; border: 0; margin-top: 12px; }
+  .seg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg2 .chip span { width: 100%; text-align: center; border-radius: 10px; }
+  @media (max-width: 640px) {
+    .nav-btn { display: none; }
+    .intro { padding-top: 4px; } .intro h1 { font-size: 24px; } .intro p { font-size: 14px; }
+    .cats { padding-top: 12px; }
+    .track { padding-top: 10px; padding-bottom: 16px; }
+    .slide .img { aspect-ratio: 16 / 10; }
+    .slide .body { padding: 16px 18px 18px; gap: 10px; }
+    .slide .desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .modal-backdrop { place-items: end center; padding: 0; }
+    .modal { border-radius: 20px 20px 0 0; width: 100%; max-height: 92vh; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  }
+</style>
+</head>
+<body>
+<header class="sr-head">
+  <span class="brand"><span class="logo">MK</span><span class="shop-name">메이드키</span></span>
+  <a class="order" href="order.html">주문제작 · 작업 의뢰</a>
+</header>
+<section class="intro">
+  <h1>손끝에 맞춘 키보드</h1>
+  <p>옆으로 넘겨 구경하고, 마음에 들면 바로 구매하세요.</p>
+</section>
+<nav class="cats" id="cats" aria-label="분류"></nav>
+
+<div class="stage">
+  <button class="nav-btn prev" id="prev" aria-label="이전 제품">‹</button>
+  <div class="track" id="track" tabindex="0" aria-label="제품 목록"></div>
+  <button class="nav-btn next" id="next" aria-label="다음 제품">›</button>
+</div>
+<div class="counter" id="counter"></div>
+<div class="pager" id="pager"></div>
+<footer class="sr-foot" id="foot"></footer>
+
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script>
+(async () => {
+  const { $, $$, esc, num, won, CATEGORIES, CFG, toast, openModal, photoOf, specList, phoneFmt } = MK;
+  document.title = `쇼룸 · ${CFG.SHOP_NAME}`;
+  $$('.shop-name').forEach((e) => (e.textContent = CFG.SHOP_NAME));
+  const contact = [CFG.CONTACT_PHONE && `전화 ${esc(CFG.CONTACT_PHONE)}`, CFG.CONTACT_KAKAO && `카카오톡 ${esc(CFG.CONTACT_KAKAO)}`, CFG.SHOP_ADDRESS && esc(CFG.SHOP_ADDRESS)].filter(Boolean);
+  $('#foot').innerHTML = (contact.length ? contact.join(' · ') + '<br>' : '') + '찾는 제품이 없나요? <a href="order.html">주문제작 의뢰하기</a>'
+    + (API.mode === 'local' ? '<br><span style="color:var(--sr-accent)">데모 모드 · 실제 결제가 되지 않습니다</span>' : '');
+
+  let products = [], cat = new URLSearchParams(location.search).get('cat') || 'all';
+  try { products = await API.call('publicProducts'); }
+  catch (e) { $('#track').innerHTML = `<div class="empty-sr">제품을 불러오지 못했습니다.<br>${esc(e.message)}</div>`; return; }
+
+  const cats = [['all', '전체'], ...Object.entries(CATEGORIES).filter(([k]) => products.some((p) => p.category === k)).map(([k, c]) => [k, c.label])];
+  $('#cats').innerHTML = cats.map(([k, l]) => `<button data-cat="${k}" aria-pressed="${k === cat}">${l}</button>`).join('');
+
+  const SVC = { keyboard: '키보드 구매', custom: '커스텀 주문제작', keycap: '키보드 구매', switch: '키보드 구매' };
+  let shown = [];
+
+  function render() {
+    // 재고 있는 제품 먼저
+    shown = products.filter((p) => cat === 'all' || p.category === cat)
+      .sort((a, b) => (num(b.stock) > 0) - (num(a.stock) > 0));
+    $('#track').innerHTML = shown.length ? shown.map((p, i) => {
+      const stock = num(p.stock), out = stock <= 0;
+      const specs = specList(p);
+      return `<article class="slide" data-i="${i}" aria-label="${esc(p.name)}">
+        <div class="img"><img src="${esc(photoOf(p))}" alt="${esc(p.name)}" loading="${i < 3 ? 'eager' : 'lazy'}">
+          <span class="badge">${esc(CATEGORIES[p.category]?.label || '')}</span>
+          ${out ? '<span class="badge soldout">품절</span>' : stock <= 3 ? `<span class="badge few">${stock}개 남음</span>` : ''}</div>
+        <div class="body">
+          <div><div class="brand-line">${esc(p.brand || '')}</div><h2>${esc(p.name)}</h2></div>
+          ${p.description ? `<p class="desc">${esc(p.description)}</p>` : ''}
+          ${specs.length ? `<dl class="specs">${specs.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
+          <div class="buy-row">
+            <span class="price">${won(p.price)}</span>
+            ${out
+              ? `<a class="buy alt btn" href="order.html?product=${encodeURIComponent(p.name)}&service=${encodeURIComponent(SVC[p.category] || '키보드 구매')}&message=${encodeURIComponent('품절 제품 주문제작/입고 문의')}">주문제작 문의</a>`
+              : `<button class="buy" data-buy="${esc(p.id)}">구매하기</button>`}
+          </div>
+        </div>
+      </article>`;
+    }).join('') : '<div class="empty-sr" style="width:100%">준비 중인 제품이 없습니다.</div>';
+    $('#pager').innerHTML = shown.length > 1 ? shown.map((_, i) => `<i data-go="${i}"></i>`).join('') : '';
+    $('#track').scrollLeft = 0;
+    update();
+  }
+
+  const slides = () => $$('.slide', $('#track'));
+  function currentIndex() {
+    const t = $('#track'), mid = t.scrollLeft + t.clientWidth / 2;
+    let best = 0, bd = Infinity;
+    slides().forEach((s, i) => { const d = Math.abs(s.offsetLeft + s.offsetWidth / 2 - mid); if (d < bd) { bd = d; best = i; } });
+    return best;
+  }
+  function go(i) {
+    const s = slides()[Math.max(0, Math.min(i, shown.length - 1))]; if (!s) return;
+    const t = $('#track');
+    t.scrollTo({ left: s.offsetLeft - (t.clientWidth - s.offsetWidth) / 2 });
+  }
+  function update() {
+    const i = currentIndex();
+    $$('#pager i').forEach((d, k) => d.classList.toggle('on', k === i));
+    $('#counter').textContent = shown.length ? `${i + 1} / ${shown.length}` : '';
+    const t = $('#track');
+    $('#prev').disabled = t.scrollLeft <= 4;
+    $('#next').disabled = t.scrollLeft + t.clientWidth >= t.scrollWidth - 4;
+  }
+
+  $('#cats').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cat]'); if (!b) return;
+    cat = b.dataset.cat; $$('#cats button').forEach((x) => x.setAttribute('aria-pressed', x === b)); render();
+  });
+  let raf; $('#track').addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(update); });
+  window.addEventListener('resize', update);
+  $('#prev').addEventListener('click', () => go(currentIndex() - 1));
+  $('#next').addEventListener('click', () => go(currentIndex() + 1));
+  $('#pager').addEventListener('click', (e) => { const d = e.target.closest('[data-go]'); if (d) go(+d.dataset.go); });
+  document.addEventListener('keydown', (e) => {
+    if (document.querySelector('.modal-backdrop') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (e.key === 'ArrowRight') go(currentIndex() + 1);
+    if (e.key === 'ArrowLeft') go(currentIndex() - 1);
+  });
+  // 마우스로 끌어서 넘기기 (PC)
+  (() => {
+    const t = $('#track'); let down = false, sx = 0, sl = 0, moved = false;
+    t.addEventListener('mousedown', (e) => { if (e.target.closest('button,a')) return; down = true; moved = false; sx = e.pageX; sl = t.scrollLeft; t.style.scrollSnapType = 'none'; t.style.scrollBehavior = 'auto'; });
+    window.addEventListener('mousemove', (e) => { if (!down) return; const dx = e.pageX - sx; if (Math.abs(dx) > 4) moved = true; t.scrollLeft = sl - dx; });
+    window.addEventListener('mouseup', () => { if (!down) return; down = false; t.style.scrollSnapType = ''; t.style.scrollBehavior = ''; if (moved) go(currentIndex()); });
+  })();
+
+  // ---------- 구매 / 결제 ----------
+  $('#track').addEventListener('click', (e) => { const b = e.target.closest('[data-buy]'); if (b) checkout(products.find((p) => p.id === b.dataset.buy)); });
+
+  const canPayOnline = API.mode === 'local' || !!(CFG.TOSS_CLIENT_KEY || '').trim();
+
+  function checkout(p) {
+    const max = num(p.stock), fee = num(CFG.SHIPPING_FEE);
+    const m = openModal(`
+      <h2>구매하기</h2>
+      <div class="co-item"><img src="${esc(photoOf(p))}" alt=""><div><div class="small muted">${esc(p.brand || '')} · ${esc(CATEGORIES[p.category]?.label || '')}</div><b>${esc(p.name)}</b><div>${won(p.price)}</div></div></div>
+      ${canPayOnline ? '' : `<p class="notice">온라인 결제를 준비 중입니다. 주문의뢰를 남겨 주시면 연락드릴게요.</p><div class="actions"><a class="btn primary" href="order.html?product=${encodeURIComponent(p.name)}&service=${encodeURIComponent('키보드 구매')}">구매 문의 남기기</a></div>`}
+      <form id="coForm" class="${canPayOnline ? '' : 'hidden'}">
+        <div class="form-grid" style="grid-template-columns:1fr 1fr">
+          <div class="field"><span class="label">수량 (재고 ${max}개)</span>
+            <div class="stepper"><button type="button" id="minus" aria-label="빼기">−</button><input id="qty" type="number" min="1" max="${max}" value="1" aria-label="수량"><button type="button" id="plus" aria-label="더하기">+</button></div></div>
+          <div></div>
+          <div class="field"><label for="cName">이름</label><input id="cName" required autocomplete="name"></div>
+          <div class="field"><label for="cPhone">연락처</label><input id="cPhone" required inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></div>
+          <div class="field full"><span class="label">수령 방법</span>
+            <div class="seg2">
+              <label class="chip"><input type="radio" name="delivery" value="매장 픽업" checked><span>매장 픽업</span></label>
+              <label class="chip"><input type="radio" name="delivery" value="택배"><span>택배${fee ? ` (+${won(fee)})` : ' (무료)'}</span></label>
+            </div></div>
+          <div class="field full hidden" id="addrBox"><label for="cAddr">배송 주소</label><input id="cAddr" autocomplete="street-address" placeholder="도로명 주소, 상세 주소"></div>
+          <div class="field full"><label for="cMemo">요청사항 (선택)</label><input id="cMemo"></div>
+        </div>
+        <div class="co-total"><span>상품 금액</span><span class="num" id="tItems"></span><span>배송비</span><span class="num" id="tShip"></span><span class="grand">결제 금액</span><span class="num grand" id="tAll"></span></div>
+        <label class="small" style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" id="cAgree" style="margin-top:3px"> 주문 내용을 확인했으며, 결제 및 주문 처리를 위한 개인정보(이름·연락처·주소) 수집·이용에 동의합니다.</label>
+        <button class="pay-btn" type="submit" id="payBtn">결제하기</button>
+        ${API.mode === 'local' ? '<p class="small muted" style="text-align:center;margin:8px 0 0">데모 모드: 실제 결제 없이 결제 완료로 처리됩니다.</p>' : ''}
+      </form>`);
+    if (!canPayOnline) return;
+    const el = (s) => m.el.querySelector(s);
+    const qty = () => Math.max(1, Math.min(max, Math.floor(num(el('#qty').value)) || 1));
+    const delivery = () => m.el.querySelector('input[name=delivery]:checked').value;
+    const calc = () => {
+      const items = num(p.price) * qty(), ship = delivery() === '택배' ? fee : 0;
+      el('#tItems').textContent = won(items); el('#tShip').textContent = won(ship); el('#tAll').textContent = won(items + ship);
+      el('#payBtn').textContent = `${won(items + ship)} 결제하기`;
+      el('#addrBox').classList.toggle('hidden', delivery() !== '택배');
+    };
+    el('#minus').addEventListener('click', () => { el('#qty').value = qty() - 1 || 1; calc(); });
+    el('#plus').addEventListener('click', () => { el('#qty').value = Math.min(max, qty() + 1); calc(); });
+    el('#qty').addEventListener('change', () => { el('#qty').value = qty(); calc(); });
+    $$('input[name=delivery]', m.el).forEach((r) => r.addEventListener('change', calc));
+    el('#cPhone').addEventListener('input', (e) => (e.target.value = phoneFmt(e.target.value)));
+    calc();
+
+    el('#coForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const customer = { name: el('#cName').value.trim(), phone: el('#cPhone').value.trim(), delivery: delivery(), address: el('#cAddr').value.trim(), memo: el('#cMemo').value.trim() };
+      if (!customer.name) return toast('이름을 입력해 주세요');
+      if (customer.phone.replace(/\D/g, '').length < 9) return toast('연락처를 확인해 주세요');
+      if (customer.delivery === '택배' && !customer.address) return toast('배송 주소를 입력해 주세요');
+      if (!el('#cAgree').checked) return toast('주문 내용 확인 및 개인정보 수집에 동의해 주세요');
+      const btn = el('#payBtn'); btn.disabled = true; btn.textContent = '결제 준비 중…';
+      try {
+        const order = await API.call('createPayment', { productId: p.id, qty: qty(), customer });
+        if (API.mode === 'local') {
+          await API.call('confirmPayment', { orderId: order.orderId, amount: order.amount, paymentKey: 'demo' });
+          m.close();
+          location.href = `pay-success.html?demo=1&orderId=${encodeURIComponent(order.orderId)}&amount=${order.amount}`;
+          return;
+        }
+        await tossPay(order, customer);
+      } catch (err) {
+        toast('결제를 시작하지 못했습니다: ' + err.message, 4000);
+        btn.disabled = false; calc();
+      }
+    });
+  }
+
+  // 토스페이먼츠 결제창 (v2 SDK)
+  function loadToss() {
+    if (window.TossPayments) return Promise.resolve();
+    return new Promise((res, rej) => {
+      const s = document.createElement('script'); s.src = 'https://js.tosspayments.com/v2/standard';
+      s.onload = res; s.onerror = () => rej(new Error('결제 모듈을 불러오지 못했습니다')); document.head.appendChild(s);
+    });
+  }
+  async function tossPay(order, customer) {
+    await loadToss();
+    const base = location.href.replace(/[^/]*$/, '');
+    const toss = TossPayments(CFG.TOSS_CLIENT_KEY.trim());
+    const payment = toss.payment({ customerKey: TossPayments.ANONYMOUS });
+    await payment.requestPayment({
+      method: 'CARD',
+      amount: { currency: 'KRW', value: order.amount },
+      orderId: order.orderId,
+      orderName: order.orderName.slice(0, 100),
+      successUrl: base + 'pay-success.html',
+      failUrl: base + 'pay-fail.html',
+      customerName: customer.name,
+      customerMobilePhone: customer.phone.replace(/\D/g, ''),
+    });
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

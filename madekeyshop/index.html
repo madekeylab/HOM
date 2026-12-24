@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>대시보드 · 메이드키 관리</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .two-col { display: grid; grid-template-columns: 1fr 360px; gap: 16px; align-items: start; }
+  .two-col > div > .panel + .panel { margin-top: 16px; }
+  .quick { display: grid; gap: 8px; }
+  .quick a { display: flex; justify-content: space-between; align-items: center; padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; color: var(--ink); }
+  .quick a:hover { border-color: var(--muted); }
+  .quick small { color: var(--muted); }
+  .detail dl { display: grid; grid-template-columns: 110px 1fr; gap: 8px 12px; margin: 0; }
+  .detail dt { color: var(--muted); font-size: 13px; }
+  .detail dd { margin: 0; }
+  .list-item { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .list-item:last-child { border-bottom: 0; }
+  @media (max-width: 960px) { .two-col { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div><h1>대시보드</h1><p id="today"></p></div>
+  </div>
+
+  <div id="demoBox" class="notice hidden" style="margin-bottom:16px">
+    <b>데모 모드</b> — 데이터가 이 브라우저에만 저장되고 결제는 모의 결제입니다. 구글 드라이브 저장과 실제 결제는 <code>docs/설치가이드.md</code>를 따라 연결하세요.
+    <div class="actions" style="justify-content:flex-start;margin-top:10px">
+      <button id="sampleBtn" class="sm primary">예시 데이터 넣기</button>
+      <button id="resetBtn" class="sm danger">데모 데이터 모두 지우기</button>
+    </div>
+  </div>
+
+  <section class="cards" id="summary"></section>
+
+  <div class="two-col">
+    <div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>주문의뢰</h2>
+          <div class="toolbar" style="margin:0">
+            <input type="search" id="search" placeholder="이름 · 연락처 · 서비스 검색">
+            <select id="statusFilter" aria-label="상태"><option value="open">진행 중</option><option value="">전체</option></select>
+            <button id="exportReq">엑셀(CSV)</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>접수일</th><th>고객</th><th>서비스</th><th>세부 서비스</th><th>희망일</th><th>상태</th><th></th></tr></thead>
+            <tbody id="reqRows"><tr><td colspan="7" class="empty">불러오는 중…</td></tr></tbody>
+          </table>
+        </div>
+        <p class="small muted" id="driveNote" style="margin:10px 0 0"></p>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <h2>바로가기</h2>
+        <div class="quick">
+          <a href="order.html" target="_blank"><span>주문의뢰 페이지 <small>고객용</small></span><span>↗</span></a>
+          <a href="showroom.html" target="_blank"><span>쇼룸 · 결제 페이지 <small>고객용</small></span><span>↗</span></a>
+          <a href="inventory.html"><span>재고 현황</span><span>→</span></a>
+          <a href="sales.html"><span>판매 · 매출</span><span>→</span></a>
+          <a href="restock.html"><span>재주문 · 발주</span><span id="lowBadge">→</span></a>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>최근 판매</h2>
+        <div id="recentSales"></div>
+      </div>
+      <div class="panel">
+        <h2>최근 쇼룸 결제</h2>
+        <div id="recentPays"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script src="samples/sample-data.js"></script>
+<script>
+(async () => {
+  const { $, esc, num, won, pct, REQUEST_STATUSES, toast, openModal, guard, fmtDateTime, localDate, asList, downloadCsv, todayISO, pad } = MK;
+  MK.adminShell('index.html');
+  const d = new Date();
+  $('#today').textContent = `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`;
+  if (API.mode === 'local') $('#demoBox').classList.remove('hidden');
+  $('#driveNote').textContent = API.mode === 'remote'
+    ? '새 주문의뢰는 구글 시트에 저장되고, 구글 드라이브 MadeKey/주문의뢰 폴더의 엑셀 파일(메이드키_주문의뢰.xlsx)도 자동으로 새로 고쳐집니다.'
+    : '데모 모드에서는 이 브라우저에 저장됩니다. 엑셀(CSV) 버튼으로 내려받을 수 있습니다.';
+  await MK.ensureAdmin();
+
+  let D = { products: [], sales: [], requests: [], payments: [] };
+  const OPEN = ['접수', '상담중', '작업중'];
+
+  async function load() {
+    const sheets = ['products', 'sales', 'requests', 'payments'];
+    const res = await guard(() => Promise.all(sheets.map((s) => API.call('list', { sheet: s }))), '불러오기 실패');
+    sheets.forEach((s, i) => (D[s] = res[i]));
+    render();
+  }
+
+  function render() {
+    const today = todayISO(), ym = today.slice(0, 7);
+    const sum = (list, k) => list.reduce((s, x) => s + num(x[k]), 0);
+    const tSales = D.sales.filter((s) => s.date === today), mSales = D.sales.filter((s) => (s.date || '').startsWith(ym));
+    const low = D.products.filter((p) => num(p.stock) <= num(p.minStock || 0));
+    const newReq = D.requests.filter((r) => r.status === '접수');
+    $('#summary').innerHTML = `
+      <a class="card" href="sales.html"><div class="label">오늘 매출</div><div class="value">${won(sum(tSales, 'revenue'))}</div><div class="sub">${tSales.length}건 · 마진 ${won(sum(tSales, 'margin'))}</div></a>
+      <a class="card" href="sales.html"><div class="label">이번 달 매출</div><div class="value">${won(sum(mSales, 'revenue'))}</div><div class="sub">마진 ${won(sum(mSales, 'margin'))} (${pct(sum(mSales, 'margin'), sum(mSales, 'revenue'))})</div></a>
+      <a class="card" href="restock.html"><div class="label">재고 부족 · 품절</div><div class="value ${low.length ? 'neg' : ''}">${low.length}종</div><div class="sub">전체 ${D.products.length}종 중</div></a>
+      <div class="card"><div class="label">새 주문의뢰</div><div class="value ${newReq.length ? 'pos' : ''}">${newReq.length}건</div><div class="sub">진행 중 ${D.requests.filter((r) => OPEN.includes(r.status)).length}건</div></div>`;
+    $('#lowBadge').innerHTML = low.length ? `<span class="tag bad">${low.length}</span>` : '→';
+
+    const q = $('#search').value.trim().toLowerCase(), f = $('#statusFilter').value;
+    const reqs = D.requests
+      .filter((r) => (f === 'open' ? OPEN.includes(r.status) : true))
+      .filter((r) => !q || [r.name, r.phone, asList(r.services).join(' '), asList(r.details).join(' '), r.message, r.product].join(' ').toLowerCase().includes(q))
+      .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    render.reqs = reqs;
+    const tagFor = (s) => ({ 접수: 'warn', 상담중: 'info', 작업중: 'info', 완료: 'good', 취소: '' }[s] ?? '');
+    $('#reqRows').innerHTML = reqs.length ? reqs.map((r) => `<tr>
+      <td style="white-space:nowrap" class="small">${fmtDateTime(r.createdAt)}</td>
+      <td><div class="cell-title">${esc(r.name)}</div><div class="cell-sub">${esc(r.phone)}</div></td>
+      <td class="small">${asList(r.services).map(esc).join(', ')}</td>
+      <td class="small muted">${asList(r.details).map(esc).join(', ') || '–'}</td>
+      <td class="small" style="white-space:nowrap">${esc(r.wishDate || '–')}</td>
+      <td><select data-status="${r.id}" class="tag ${tagFor(r.status)}" style="border:0" aria-label="상태">${REQUEST_STATUSES.map((s) => `<option${s === r.status ? ' selected' : ''}>${s}</option>`).join('')}</select></td>
+      <td style="white-space:nowrap"><button class="ghost sm" data-view="${r.id}">보기</button></td>
+    </tr>`).join('') : `<tr><td colspan="7" class="empty">${D.requests.length ? '조건에 맞는 주문의뢰가 없습니다.' : '아직 주문의뢰가 없습니다. 고객에게 주문의뢰 페이지 주소를 보내 보세요.'}</td></tr>`;
+
+    const rs = [...D.sales].sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt)).slice(0, 6);
+    $('#recentSales').innerHTML = rs.length ? rs.map((s) => `<div class="list-item"><span>${esc(s.productName)} <span class="muted small">×${num(s.qty)} · ${esc(s.date.slice(5).replace('-', '.'))}</span></span><b class="num">${won(s.revenue)}</b></div>`).join('') : '<p class="muted small">판매 기록이 없습니다.</p>';
+    const ps = [...D.payments].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).slice(0, 6);
+    $('#recentPays').innerHTML = ps.length ? ps.map((p) => `<div class="list-item"><span>${esc(p.productName)} <span class="muted small">${esc(p.customerName)} · ${esc(p.delivery || '')}</span></span><span class="tag ${p.status === '결제완료' ? 'good' : p.status === '결제실패' ? 'bad' : ''}">${esc(p.status)}</span></div>`).join('') : '<p class="muted small">결제 기록이 없습니다.</p>';
+  }
+
+  function view(r) {
+    const m = openModal(`<div class="detail">
+      <h2>주문의뢰 — ${esc(r.name)}</h2>
+      <dl>
+        <dt>접수일시</dt><dd>${fmtDateTime(r.createdAt)}</dd>
+        <dt>연락처</dt><dd><a href="tel:${esc(String(r.phone).replace(/\D/g, ''))}">${esc(r.phone)}</a></dd>
+        <dt>서비스 종류</dt><dd>${asList(r.services).map(esc).join(', ') || '–'}</dd>
+        <dt>세부 서비스</dt><dd>${asList(r.details).map(esc).join(', ') || '–'}</dd>
+        <dt>관련 제품</dt><dd>${esc(r.product || '–')}</dd>
+        <dt>희망 일정</dt><dd>${esc(r.wishDate || '–')}</dd>
+        <dt>예산</dt><dd>${esc(r.budget || '–')}</dd>
+        <dt>연락 방법</dt><dd>${esc(r.contactBy || '–')}</dd>
+        <dt>요청사항</dt><dd style="white-space:pre-wrap">${esc(r.message || '–')}</dd>
+      </dl>
+      <div class="field" style="margin-top:16px"><label for="adminMemo">관리자 메모</label><textarea id="adminMemo" placeholder="견적, 상담 내용 등">${esc(r.adminMemo || '')}</textarea></div>
+      <div class="actions"><button class="danger" id="del">삭제</button><span style="flex:1"></span><button id="close">닫기</button><button class="primary" id="saveMemo">메모 저장</button></div>
+    </div>`);
+    m.el.querySelector('#close').addEventListener('click', m.close);
+    m.el.querySelector('#saveMemo').addEventListener('click', async () => {
+      await guard(() => API.call('upsert', { sheet: 'requests', item: { id: r.id, adminMemo: m.el.querySelector('#adminMemo').value } }), '저장 실패');
+      m.close(); toast('메모를 저장했습니다'); load();
+    });
+    m.el.querySelector('#del').addEventListener('click', async () => {
+      if (!confirm('이 주문의뢰를 삭제할까요?')) return;
+      await guard(() => API.call('remove', { sheet: 'requests', id: r.id }), '삭제 실패');
+      m.close(); toast('삭제했습니다'); load();
+    });
+  }
+
+  $('#search').addEventListener('input', render);
+  $('#statusFilter').addEventListener('change', render);
+  $('#reqRows').addEventListener('change', async (e) => {
+    const s = e.target.closest('[data-status]'); if (!s) return;
+    await guard(() => API.call('upsert', { sheet: 'requests', item: { id: s.dataset.status, status: s.value } }), '변경 실패');
+    toast(`상태: ${s.value}`); load();
+  });
+  $('#reqRows').addEventListener('click', (e) => { const b = e.target.closest('[data-view]'); if (b) view(D.requests.find((r) => r.id === b.dataset.view)); });
+  $('#exportReq').addEventListener('click', () => {
+    const list = render.reqs || [];
+    if (!list.length) return toast('내보낼 주문의뢰가 없습니다');
+    downloadCsv(`메이드키_주문의뢰_${todayISO()}.csv`, ['접수일시', '이름', '연락처', '서비스 종류', '세부 서비스', '관련 제품', '희망 일정', '예산', '연락 방법', '요청사항', '상태', '관리자 메모'],
+      list.map((r) => [fmtDateTime(r.createdAt), r.name, r.phone, asList(r.services).join(', '), asList(r.details).join(', '), r.product, r.wishDate, r.budget, r.contactBy, r.message, r.status, r.adminMemo]));
+  });
+  $('#sampleBtn').addEventListener('click', async () => {
+    if (!window.MK_SAMPLE) return toast('samples/sample-data.js를 찾을 수 없습니다');
+    await API.call('loadSample', { data: window.MK_SAMPLE() });
+    toast('예시 데이터를 넣었습니다'); load();
+  });
+  $('#resetBtn').addEventListener('click', async () => {
+    if (!confirm('이 브라우저의 데모 데이터(제품·판매·주문의뢰·발주·결제)를 모두 지울까요?')) return;
+    await API.call('resetAll'); toast('모두 지웠습니다'); load();
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>
