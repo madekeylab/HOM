@@ -85,7 +85,7 @@ const std = o => new THREE.MeshStandardMaterial(o);
 const texCache = new Map();
 export function keyboard(m, { px = 44, live = false } = {}) {
   const lay = layout(m.layout), g = new THREE.Group(), low = m.form === 'low', retro = m.form === 'retro', metal = m.form === 'metal';
-  const W = lay.W * U, D = lay.D * U, bs = retro ? .017 : low ? .004 : .0085, bt = retro ? .034 : m.id === 'das' ? .026 : low ? .004 : .0085, bf = retro ? .02 : bs, th = low ? .010 : retro ? .024 : metal ? .021 : .02;
+  const W = lay.W * U, D = lay.D * U, bs = retro ? .017 : low ? .004 : .0085, bt = retro ? .034 : low ? .004 : .0085, bf = retro ? .02 : bs, th = low ? .010 : retro ? .024 : metal ? .021 : .02;
   const cm = std({ color: m.c, roughness: metal ? .36 : .62, metalness: metal ? .35 : 0 }), pm = std({ color: new THREE.Color(m.c).multiplyScalar(.45), roughness: .7, emissive: m.glow || 0, emissiveIntensity: m.glow ? .14 : 0 });
   const add = (geo, mat, x, y, z) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   const y0 = th - (low ? .001 : .007);
@@ -98,7 +98,7 @@ export function keyboard(m, { px = 44, live = false } = {}) {
     }
     add(new THREE.BoxGeometry(w, .0012, D), pm, x, y0 + .0004, 0);
   }
-  if (m.knob) { const kx = m.id === 'das' ? W / 2 - .02 : W / 2 - U / 2, kz = m.id === 'das' ? -D / 2 - bt / 2 : -D / 2 + U / 2; add(new THREE.CylinderGeometry(.0078, .0082, .013, 28), std({ color: m.knob === 1 ? m.x?.Escape?.[0] || '#ccc' : m.knob, metalness: .6, roughness: .3 }), kx, m.id === 'das' ? th + .006 : y0 + .009, kz); }
+  if (m.knob) { const kx = W / 2 - U / 2, kz = -D / 2 + U / 2; add(new THREE.CylinderGeometry(.0078, .0082, .013, 28), std({ color: m.knob === 1 ? m.x?.Escape?.[0] || '#ccc' : m.knob, metalness: .6, roughness: .3 }), kx, y0 + .009, kz); }
   if (retro) for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(.004, .0006, .002), std({ color: '#7fd06a', emissive: '#4aa53a', emissiveIntensity: .7 }), W / 2 - .05 + i * .016, th + .0004, -D / 2 - bt * .5);
   const tk = m.id + px; if (!texCache.has(tk)) texCache.set(tk, capsTexture(m, lay, px));
   let cg = capsGeometry(m.layout, low); if (live) { const u = cg.userData; cg = cg.clone(); cg.userData = u; cg.attributes.position.usage = THREE.DynamicDrawUsage; }

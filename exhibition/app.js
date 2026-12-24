@@ -107,7 +107,7 @@ function inspect(id) {
   const spec = m ? [['배열', LAYOUT_NAMES[m.layout]], ['스위치', TYPE_NAMES[m.type]], ...(m.year ? [['출시', m.year + '년']] : [])] : d.kind === 'hero' ? [['배열', '풀배열 104키']] : []; $('i-spec').replaceChildren(...spec.flatMap(([a, b]) => { const t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = a; v.textContent = b; return [t, v]; }));
   $('i-type').textContent = insp.drv ? '실제 키보드를 치거나 화면의 키를 눌러 보세요. 소리는 합성음이며 실제 제품 소리가 아닙니다.' : '';
   $('explode-box').hidden = d.kind !== 'hero'; $('explode').value = 0; const link = /^https:\/\//.test(d.link || ''); $('i-link').hidden = !link; if (link) $('i-link').href = d.link;
-  const ph = m && PHOTOS[m.id]; $('i-photo').hidden = !ph; if (ph) { const im = $('i-photo').querySelector('img'); im.src = ph.src; im.alt = `${m.name} 참고 사진`; const a = document.createElement('a'); a.href = ph.page; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = `${ph.by}, ${ph.lic}`; $('i-photo').querySelector('figcaption').replaceChildren('참고 사진: ', a, ', 위키미디어 공용'); }
+  const ph = m && PHOTOS[m.id]; $('i-photo').hidden = !ph; if (ph) { const im = $('i-photo').querySelector('img'); im.src = ph.src; im.alt = `${m.name} 참고 사진`; const a = document.createElement('a'); a.href = ph.page; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = ph.by; const l = document.createElement('a'); l.textContent = ph.lic; if (ph.licUrl) { l.href = ph.licUrl; l.target = '_blank'; l.rel = 'noopener noreferrer'; } $('i-photo').querySelector('figcaption').replaceChildren('참고 사진: ', a, ', ', l, ', 위키미디어 공용. 크기를 줄였습니다.'); }
   $('info').scrollTop = 0; $('inspect').hidden = false; $('list').hidden = true; document.body.classList.add('inspecting'); $('tip').hidden = true; keys.clear(); canvas.focus({ preventScroll: true }); redraw();
 }
 function fitStage() { const w = innerWidth, h = innerHeight, side = w > 760, iw = side ? Math.min(350, w * .42) : 0, ih = side ? 0 : h * .42; scam.aspect = w / h; scam.setViewOffset(w, h, iw / 2, ih / 2, w, h); scam.updateProjectionMatrix(); if (!orb.span) return; const t = Math.tan(scam.fov * Math.PI / 360) * 2; orb.fit = Math.max(orb.span[0] * 1.12 / (t * (w - iw) / h), orb.span[1] * 1.25 / (t * (h - ih - (side ? 60 : 0)) / h)) + (insp?.flat ? 0 : orb.big * .15); orb.max = Math.max(orb.max, orb.fit * 1.5); }
@@ -127,7 +127,7 @@ canvas.addEventListener('pointerdown', e => {
   if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pinch = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (gesture?.key != null) strike(gesture.key, false, 'p'); gesture = null; return; }
   gesture = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, t: performance.now() };
   if (insp?.drv) { const k = capAt(e); if (k != null) { gesture.key = k; strike(k, true, 'p'); } }
-  else if (!insp && editing) { const p = pick(e); if (p.item) { const id = p.item.object.userData.id; if (sel === id) gesture.move = { id, before: current.get(id) }; } }
+  else if (!insp && editing) { const p = pick(e); if (p.item) { const id = p.item.object.userData.id; if (sel === id) gesture.move = { id }; } }
 });
 canvas.addEventListener('pointermove', e => {
   if (!ptr.has(e.pointerId)) { if (e.pointerType === 'mouse') hover(e); return; }
@@ -143,7 +143,7 @@ canvas.addEventListener('pointermove', e => {
 function lift(e) {
   const had = ptr.delete(e.pointerId), g = gesture; canvas.classList.remove('drag'); if (!had || !g) return; gesture = null;
   if (g.key != null) { strike(g.key, false, 'p'); return; }
-  if (g.move && g.moved) { const d = live.get(g.move.id)?.d; if (d) commit(g.move.id, d, g.move.before); return; }
+  if (g.move && g.moved) { const d = live.get(g.move.id)?.d; if (d) commit(g.move.id, d); return; }
   if (g.moved || insp || e.type === 'pointercancel' || performance.now() - g.t > 600) return;
   const p = pick(e);
   if (p.item) { const id = p.item.object.userData.id; if (editing) select(id); else if (current.get(id)?.kind !== 'plinth') inspect(id); }
@@ -180,7 +180,7 @@ let editing = false, sel = null; const past = [], outline = new THREE.BoxHelper(
 const MSG = { local: '이 브라우저에만 저장됩니다.', nodb: '로그인하지 않아 저장된 배치를 불러오지 못했습니다.', loading: '저장된 배치를 불러오는 중입니다.', slow: '저장된 배치를 불러오는 데 시간이 걸리고 있습니다.', ok: '바꾼 내용은 바로 저장됩니다.', saving: '저장하는 중입니다.', saved: '저장했습니다.', 'saved-here': '이 브라우저에 저장했습니다.', error: '저장하거나 불러오지 못했습니다. 연결과 편집 권한을 확인해 주세요.' };
 const status = s => { $('save').textContent = MSG[s] || s; $('edit').hidden = !store.canEdit; };
 const clean = d => { const o = {}; for (const [k, v] of Object.entries(d)) if (v !== undefined && k !== 'id') o[k] = v; return o; };
-function commit(id, d, before, note = true) { if (note) { past.push([id, store.get(id) ? clean(store.get(id)) : null]); if (past.length > 60) past.shift(); $('undo').disabled = false; } store.put(id, clean(d), status); }
+function commit(id, d) { if (store.get(id) && JSON.stringify(clean(store.get(id))) === JSON.stringify(clean(d))) return; past.push([id, store.get(id) ? clean(store.get(id)) : null]); if (past.length > 60) past.shift(); $('undo').disabled = false; store.put(id, clean(d), status); }
 function undo() { const p = past.pop(); $('undo').disabled = !past.length; if (p) { store.put(p[0], p[1], status); if (sel && current.has(sel)) select(sel); } }
 const newId = () => 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function select(id) { sel = id; const d = id && current.get(id); $('sel').hidden = !d; $('adders').hidden = !!d; outline.visible = !!d; if (d) { const e = live.get(id), L = label(d); $('s-title').textContent = L.name; $('s-name').value = L.name; $('s-maker').value = L.maker; $('s-note').value = L.note; $('s-price').value = d.price || ''; $('s-link').value = d.link || ''; $('s-scale').value = d.s; $('s-rot').value = Math.round((((d.ry * 180 / Math.PI) + 540) % 360) - 180); $('s-tilt').value = Math.round((d.tilt || 0) * 180 / Math.PI); $('s-y').value = d.y; $('tilt-box').hidden = d.kind === 'art' || d.kind === 'image' || d.kind === 'plinth'; $('s-reset').hidden = !DEFAULTS.some(x => x.id === id); outline.setFromObject(e.hit); $('editor').scrollTop = 0; } redraw(); }
@@ -200,7 +200,7 @@ function setEditing(on) { editing = on; $('editor').hidden = !on; $('edit').setA
 $('edit').onclick = () => setEditing(!editing); $('edit-done').onclick = () => setEditing(false); $('undo').onclick = undo;
 for (const k of [...CONCEPTS, ...KEYBOARDS]) $('add-kb').append(new Option(`${k.name} (${k.maker})`, k.id)); for (const [k, v] of Object.entries(ARTS)) $('add-art').append(new Option(v[0], k));
 $('do-kb').onclick = () => addItem({ kind: 'kb', ref: $('add-kb').value, tilt: .3 }); $('do-art').onclick = () => addItem({ kind: 'art', ref: $('add-art').value, w: .8, mat: .06 }); $('do-plinth').onclick = () => addItem({ kind: 'plinth' });
-const bind = (el, f, ev = 'input') => { let before = null; $(el).addEventListener('input', () => { if (!sel) return; if (ev === 'input') preview(sel, f($(el).value)); }); $(el).addEventListener('change', () => { if (!sel) return; const d = { ...live.get(sel).d, ...f($(el).value) }; const id = sel; commit(id, d); if (current.has(id)) { $('s-title').textContent = label(current.get(id)).name; } }); };
+const bind = (el, f, ev = 'input') => { $(el).addEventListener('input', () => { if (!sel) return; if (ev === 'input') preview(sel, f($(el).value)); }); $(el).addEventListener('change', () => { if (!sel) return; const d = { ...live.get(sel).d, ...f($(el).value) }; const id = sel; commit(id, d); if (current.has(id)) { $('s-title').textContent = label(current.get(id)).name; } }); };
 bind('s-scale', v => ({ s: +v })); bind('s-rot', v => ({ ry: Math.round(v * Math.PI / 180 * 1000) / 1000 })); bind('s-tilt', v => ({ tilt: Math.round(v * Math.PI / 180 * 1000) / 1000 })); bind('s-y', v => ({ y: +v }));
 for (const k of ['name', 'maker', 'note', 'price']) bind('s-' + k, v => ({ [k]: v.trim() }), 'change'); bind('s-link', v => ({ link: /^https:\/\//.test(v.trim()) ? v.trim() : '' }), 'change');
 $('s-del').onclick = () => sel && remove(sel); $('s-off').onclick = () => select(null); $('s-reset').onclick = () => { if (!sel) return; const id = sel; past.push([id, store.get(id) ? clean(store.get(id)) : null]); $('undo').disabled = false; store.put(id, null, status); select(id); };
