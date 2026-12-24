@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>메이드키 온라인 전시관</title>
-<meta name="claude:search" content="걸어 다니며 보는 3D 키보드 전시관. 키보드 29종과 그림 17점, 그림 색을 딴 배색 키보드를 세 공간에 걸었습니다. 키보드를 눌러 타건해 보고, 메이드키 풀배열을 분해해 볼 수 있으며, 편집 권한이 있으면 제품과 그림을 직접 배치합니다.">
+<meta name="claude:search" content="걸어 다니며 보는 3D 키보드 전시관. 키보드 100종과 메이드키 오리지널 디자인 16종, 그림 17점을 세 공간에 걸었습니다. 키보드를 눌러 타건해 보고, 메이드키 풀배열을 분해해 볼 수 있으며, 편집 권한이 있으면 제품과 그림을 직접 배치합니다.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
@@ -12,7 +12,7 @@
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="3D 전시관. 화살표 키나 WASD로 걷고, 끌어서 둘러봅니다."></canvas>
-<div id="intro"><div class="intro-in"><h1>메이드키<br>온라인 전시관</h1><p>키보드와 그림이 나란히 걸린 세 개의 방을 걸어 보세요.</p>
+<div id="intro"><div class="intro-in"><h1>메이드키<br>온라인 전시관</h1><p>키보드 100종과 메이드키 오리지널 디자인 16종을 그림과 함께 걸어 둔 세 개의 방입니다.</p>
   <div class="bar" role="progressbar" aria-label="전시관 준비"><i id="bar"></i></div><p id="load" aria-live="polite">전시관을 여는 중입니다</p>
   <button id="enter" class="key main" hidden>입장하기</button>
   <p class="how">끌어서 둘러보고, 바닥을 누르면 걸어갑니다. 키보드에서는 W A S D로도 움직입니다. 전시품을 누르면 가까이 볼 수 있습니다.</p></div></div>
@@ -23,7 +23,7 @@
   <div class="group"><button class="key" id="open-list">전시품 목록</button><button class="key" id="edit" hidden aria-pressed="false">배치하기</button></div>
 </nav>
 <aside id="list" class="panel" hidden aria-label="전시품 목록"><div class="head"><h2>전시품 목록</h2><button class="key" data-close="list">닫기</button></div>
-  <label class="find">이름으로 찾기<input id="q" type="search" autocomplete="off"></label><div id="list-in"></div></aside>
+  <label class="find">이름이나 배열로 찾기<input id="q" type="search" autocomplete="off"></label><label>종류<select id="q-kind"><option value="">전체</option></select></label><p class="small" id="q-count" aria-live="polite"></p><div id="list-in"></div></aside>
 <section id="inspect" hidden aria-label="전시품 자세히 보기">
   <div id="info"><div class="grab"><h2 id="i-name"></h2><p id="i-maker"></p></div><p id="i-price"></p><dl id="i-spec"></dl><p id="i-note"></p>
     <label id="explode-box">분해하기<input id="explode" type="range" min="0" max="1" step="0.01" value="0"></label>

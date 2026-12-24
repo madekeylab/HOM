@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { buildRoom, spots, colliders, blobShadow, FONT } from './room.js';
+import { buildRoom, spots, colliders, blobShadow, FONT, GALLERY_WALL, HALL_WALL, RACK_WEST, RACK_EAST } from './room.js';
 import { keyboard, keyDriver, madekey } from './keyboards.js';
-import { KEYBOARDS, CONCEPTS, MODELS, ARTS, LAYOUT_NAMES, TYPE_NAMES } from './catalog.js';
+import { KEYBOARDS, ORIGINALS, CONCEPTS, MODELS, ARTS, LAYOUT_NAMES, TYPE_NAMES } from './catalog.js';
 import { DEFAULTS } from './items.js';
 import { store, saveModel, loadModel } from './store.js';
 import * as sound from './sound.js';
@@ -64,7 +64,7 @@ function show(id, d) {
   const root = new THREE.Group(), tilter = new THREE.Group(); tilter.add(obj); root.add(tilter);
   const [w, h, p] = obj.userData.size, flat = d.kind === 'art' || d.kind === 'image', geo = flat ? new THREE.BoxGeometry(w, h, .06) : new THREE.BoxGeometry(Math.max(w, .06), Math.max(h, .04), Math.max(p, .06)); if (flat) geo.translate(0, 0, .03); else geo.translate(0, h / 2, 0);
   const hit = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ visible: false })); hit.userData = { id, own: true }; tilter.add(hit); hits.push(hit);
-  if (d.kind === 'kb') { const t = tag(d), steep = d.tilt > .8; t.position.set(0, steep ? -.074 : d.tilt > 0 ? -.014 : .012, steep ? .098 : p / 2 + .05); if (!steep) t.rotation.x = -1; root.add(t); if (d.tilt > 0 && !steep) { const b = new THREE.Mesh(new THREE.BoxGeometry(w * .5, .03, .05), standMat); b.position.set(0, -.012, -.035); root.add(b); } }
+  if (d.kind === 'kb') { const t = tag(d), steep = d.tilt > .8; const k = num(d.s, 1); t.position.set(0, steep ? -.107 / k : d.tilt > 0 ? -.014 : .012, steep ? (k > 1.3 ? .142 : .128) / k : p / 2 + .05); if (steep) t.scale.setScalar(k > 1.3 ? 1 : 1.05 / k); if (!steep) t.rotation.x = -1; root.add(t); if (d.tilt > 0 && !steep) { const b = new THREE.Mesh(new THREE.BoxGeometry(w * .5, .03, .05), standMat); b.position.set(0, -.012, -.035); root.add(b); } }
   if (d.kind === 'hero') { heroes.push(obj); obj.userData.explode(.22); }
   const e = { id, d, key, root, tilter, obj, hit }; scene.add(root); live.set(id, e); place(e);
 }
@@ -104,7 +104,7 @@ function inspect(id) {
   if (obj.userData.cap) insp.drv = keyDriver(obj);
   const big = Math.max(s[0], s[1], s[2] || 0); Object.assign(orb, { yaw: flat ? 0 : .25, pitch: flat ? 0 : .85, ty: flat ? 0 : s[1] / 2, min: big * .45, max: big * 5, big, span: [s[0], flat ? s[1] : (s[2] || .2) * .9 + s[1] * .5] }); fitStage(); orb.dist = orb.fit;
   const L = label(d), m = d.kind === 'kb' ? MODELS[d.ref] : null; $('i-name').textContent = L.name; $('i-maker').textContent = L.maker; $('i-note').textContent = L.note; $('i-price').textContent = d.price || '';
-  const spec = m ? [['배열', LAYOUT_NAMES[m.layout]], ['스위치', TYPE_NAMES[m.type]], ...(m.year ? [['출시', m.year + '년']] : [])] : d.kind === 'hero' ? [['배열', '풀배열 104키']] : []; $('i-spec').replaceChildren(...spec.flatMap(([a, b]) => { const t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = a; v.textContent = b; return [t, v]; }));
+  const spec = m ? [['배열', `${LAYOUT_NAMES[m.layout]} (${insp.obj.userData.lay.keys.length}키로 그림)`], ['스위치', m.sw || TYPE_NAMES[m.type]], ...(m.year ? [['출시', m.year + '년']] : [])] : d.kind === 'hero' ? [['배열', '풀배열 104키']] : []; $('i-spec').replaceChildren(...spec.flatMap(([a, b]) => { const t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = a; v.textContent = b; return [t, v]; }));
   $('i-type').textContent = insp.drv ? '실제 키보드를 치거나 화면의 키를 눌러 보세요. 소리는 합성음이며 실제 제품 소리가 아닙니다.' : '';
   $('explode-box').hidden = d.kind !== 'hero'; $('explode').value = 0; const link = /^https:\/\//.test(d.link || ''); $('i-link').hidden = !link; if (link) $('i-link').href = d.link;
   const ph = m && PHOTOS[m.id]; $('i-photo').hidden = !ph; if (ph) { const im = $('i-photo').querySelector('img'); im.src = ph.src; im.alt = `${m.name} 참고 사진`; const a = document.createElement('a'); a.href = ph.page; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = ph.by; const l = document.createElement('a'); l.textContent = ph.lic; if (ph.licUrl) { l.href = ph.licUrl; l.target = '_blank'; l.rel = 'noopener noreferrer'; } $('i-photo').querySelector('figcaption').replaceChildren('참고 사진: ', a, ', ', l, ', 위키미디어 공용. 크기를 줄였습니다.'); }
@@ -167,13 +167,17 @@ addEventListener('blur', () => { keys.clear(); if (insp) for (const w of [...ins
 
 // ---------------------------------------------------------------- list
 const swatch = d => { const m = MODELS[d.ref]; return m ? `linear-gradient(135deg, ${m.a} 50%, ${m.m} 50%)` : d.kind === 'art' && ARTS[d.ref] ? `center/cover url(tex/${d.ref}.jpg)` : d.kind === 'hero' ? 'linear-gradient(135deg, #f2efe6 50%, #2b3a78 50%)' : '#aaa'; };
+const THEMES = [...GALLERY_WALL, ...HALL_WALL, ...RACK_WEST, ...RACK_EAST].flatMap(w => w.kb.map(id => [id, w.t])), themeOf = Object.fromEntries(THEMES);
+const sectionOf = d => { const m = MODELS[d.ref]; return d.kind === 'hero' || m?.original ? '메이드키 오리지널' : m?.concept ? '그림 색 배색' : d.kind === 'kb' ? themeOf[d.ref] || '작은 배열과 분리형' : d.kind === 'art' ? '그림' : '내가 놓은 전시품'; };
+const SECTIONS = ['내가 놓은 전시품', '메이드키 오리지널', '그림 색 배색', ...new Set(THEMES.map(t => t[1])), '그림'];
+for (const t of SECTIONS) $('q-kind').append(new Option(t, t));
 function fillList() {
-  const q = $('q').value.trim().toLowerCase(), box = $('list-in'), seen = new Set(), groups = { lounge: [], library: [], gallery: [] };
-  for (const d of sequence().sort((a, b) => a.id.startsWith('t') - b.id.startsWith('t'))) { const L = label(d), k = d.kind + (d.ref || d.id) + L.name; if (seen.has(k) || (q && !(L.name + ' ' + L.maker).toLowerCase().includes(q))) continue; seen.add(k); groups[roomOf(d.z)].push([d, L]); }
-  box.replaceChildren(); for (const [r, L] of Object.entries(groups)) if (L.length) { const h = document.createElement('h3'); h.textContent = spots[r].name; box.append(h); for (const [d, l] of L) { const b = document.createElement('button'), i = document.createElement('i'), n = document.createElement('b'), s = document.createElement('span'); b.className = 'it'; b.dataset.id = d.id; i.style.background = swatch(d); n.textContent = l.name; n.style.fontWeight = 500; s.textContent = l.maker || (d.kind === 'art' ? '그림' : ''); b.append(i, n, s); b.onclick = () => { goTo(d.id); if (editing) { select(d.id); $('list').hidden = true; } else inspect(d.id); }; box.append(b); } }
-  if (!box.children.length) { const p = document.createElement('p'); p.textContent = '맞는 전시품이 없습니다.'; box.append(p); }
+  const q = $('q').value.trim().toLowerCase(), only = $('q-kind').value, box = $('list-in'), seen = new Set(), groups = new Map(SECTIONS.map(t => [t, []])); let n = 0;
+  for (const d of sequence().sort((a, b) => a.id.startsWith('t') - b.id.startsWith('t'))) { const L = label(d), k = d.kind + (d.ref || d.id) + L.name, t = sectionOf(d); if (seen.has(k) || (only && t !== only) || (q && !(L.name + ' ' + L.maker + ' ' + (LAYOUT_NAMES[MODELS[d.ref]?.layout] || '')).toLowerCase().includes(q))) continue; seen.add(k); groups.get(t).push([d, L]); n++; }
+  box.replaceChildren(); $('q-count').textContent = `${n}점`; for (const [t, L] of groups) if (L.length) { const h = document.createElement('h3'); h.textContent = t; box.append(h); for (const [d, l] of L) { const b = document.createElement('button'), i = document.createElement('i'), n = document.createElement('b'), s = document.createElement('span'); b.className = 'it'; b.dataset.id = d.id; i.style.background = swatch(d); n.textContent = l.name; n.style.fontWeight = 500; s.textContent = l.maker || (d.kind === 'art' ? '그림' : ''); b.append(i, n, s); b.onclick = () => { goTo(d.id); if (editing) { select(d.id); $('list').hidden = true; } else inspect(d.id); }; box.append(b); } }
+  if (!n) { const p = document.createElement('p'); p.textContent = '맞는 전시품이 없습니다. 다른 이름이나 전체 종류로 찾아 보세요.'; box.append(p); }
 }
-$('open-list').onclick = () => { const o = $('list').hidden; $('list').hidden = !o; if (o) fillList(); }; $('q').oninput = fillList; document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => { $(b.dataset.close).hidden = true; }; });
+$('open-list').onclick = () => { const o = $('list').hidden; $('list').hidden = !o; if (o) fillList(); }; $('q').oninput = fillList; $('q-kind').onchange = fillList; document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => { $(b.dataset.close).hidden = true; }; });
 
 // ---------------------------------------------------------------- arranging
 let editing = false, sel = null; const past = [], outline = new THREE.BoxHelper(new THREE.Object3D(), 0xf2b41c); outline.visible = false; outline.raycast = () => {}; scene.add(outline);
@@ -198,7 +202,7 @@ function addItem(d) {      // set it down where the visitor is looking, or just 
 function remove(id) { const isDef = DEFAULTS.some(d => d.id === id); past.push([id, store.get(id) ? clean(store.get(id)) : null]); $('undo').disabled = false; select(null); store.put(id, isDef ? { gone: true } : null, status); }
 function setEditing(on) { editing = on; $('editor').hidden = !on; $('edit').setAttribute('aria-pressed', on); document.body.classList.toggle('editing', on); if (!on) select(null); $('list').hidden = true; redraw(); }
 $('edit').onclick = () => setEditing(!editing); $('edit-done').onclick = () => setEditing(false); $('undo').onclick = undo;
-for (const k of [...CONCEPTS, ...KEYBOARDS]) $('add-kb').append(new Option(`${k.name} (${k.maker})`, k.id)); for (const [k, v] of Object.entries(ARTS)) $('add-art').append(new Option(v[0], k));
+for (const k of [...ORIGINALS, ...CONCEPTS, ...KEYBOARDS]) $('add-kb').append(new Option(`${k.name} (${k.maker})`, k.id)); for (const [k, v] of Object.entries(ARTS)) $('add-art').append(new Option(v[0], k));
 $('do-kb').onclick = () => addItem({ kind: 'kb', ref: $('add-kb').value, tilt: .3 }); $('do-art').onclick = () => addItem({ kind: 'art', ref: $('add-art').value, w: .8, mat: .06 }); $('do-plinth').onclick = () => addItem({ kind: 'plinth' });
 const bind = (el, f, ev = 'input') => { $(el).addEventListener('input', () => { if (!sel) return; if (ev === 'input') preview(sel, f($(el).value)); }); $(el).addEventListener('change', () => { if (!sel) return; const d = { ...live.get(sel).d, ...f($(el).value) }; const id = sel; commit(id, d); if (current.has(id)) { $('s-title').textContent = label(current.get(id)).name; } }); };
 bind('s-scale', v => ({ s: +v })); bind('s-rot', v => ({ ry: Math.round(v * Math.PI / 180 * 1000) / 1000 })); bind('s-tilt', v => ({ tilt: Math.round(v * Math.PI / 180 * 1000) / 1000 })); bind('s-y', v => ({ y: +v }));
@@ -213,10 +217,19 @@ $('f-glb').onchange = async e => { const f = e.target.files[0]; e.target.value =
 function resize() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 74 : 60; cam.updateProjectionMatrix(); fitStage(); redraw(); }
 addEventListener('resize', resize);
 let last = performance.now(), clock = 0, slowT = 0;
+// boards beside the visitor get fine caps and sharp legends, at most eight at a time and one swap a tick
+let nearT = 0; const near = new Set();
+function detail(now) {
+  if (now - nearT < 90) return; nearT = now; const want = [];
+  for (const e of live.values()) if (e.obj.userData.near) { const q = Math.hypot(e.d.x - me.x, e.d.z - me.z, e.d.y - 1.58); if (q < 2.3) want.push([q, e]); }
+  want.sort((a, b) => a[0] - b[0]); const keep = new Set(want.slice(0, 8).map(w => w[1]));
+  for (const e of near) if (!keep.has(e) || live.get(e.d.id) !== e) { e.obj.userData.near(false); near.delete(e); redraw(); return; }
+  for (const e of keep) if (!near.has(e)) { near.add(e); e.obj.userData.near(true); redraw(); return; }
+}
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.12, (now - last) / 1000); last = now;
   if (insp) { insp.drv?.tick(dt); if (insp.down.size || dirty) { const c = Math.cos(orb.pitch); scam.position.set(Math.sin(orb.yaw) * c * orb.dist, orb.ty + Math.sin(orb.pitch) * orb.dist, Math.cos(orb.yaw) * c * orb.dist); scam.lookAt(0, orb.ty, 0); renderer.render(stage, scam); } dirty = Math.max(0, dirty - 1); if (insp.drv && now - slowT > 0 && insp.settle !== 0) redraw(); return; }
-  if (building) return; walk(dt);
+  if (building) return; walk(dt); detail(now);
   if (!calm && heroes.length && room === 'lounge' && $('intro').hidden) { clock += dt; heroes.forEach(h => h.userData.explode(.24 + Math.sin(clock * .7) * .12)); dirty = Math.max(dirty, 1); }
   if (dirty) { renderer.render(scene, cam); dirty--; }
 }

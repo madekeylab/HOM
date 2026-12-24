@@ -90,5 +90,47 @@ export default {
   "lic": "CC BY-SA 2.0",
   "licUrl": "https://creativecommons.org/licenses/by-sa/2.0",
   "page": "https://commons.wikimedia.org/wiki/File:Ergodox_(15322160951).jpg"
+ },
+ "m0110": {
+  "src": "photos/m0110.jpg",
+  "by": "seebart",
+  "lic": "Public domain",
+  "licUrl": "",
+  "page": "https://commons.wikimedia.org/wiki/File:Apple_M0110_top_view.JPG"
+ },
+ "xt": {
+  "src": "photos/xt.jpg",
+  "by": "Raymangold22",
+  "lic": "CC0",
+  "licUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "page": "https://commons.wikimedia.org/wiki/File:IBM_Model_F_XT.png"
+ },
+ "ssk": {
+  "src": "photos/ssk.jpg",
+  "by": "Raymangold22",
+  "lic": "CC0",
+  "licUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "page": "https://commons.wikimedia.org/wiki/File:IBM_Model_M_Space_Saving_Keyboard.png"
+ },
+ "minim": {
+  "src": "photos/minim.jpg",
+  "by": "RetroMels",
+  "lic": "CC BY 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by/3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Unicomp_Mini_M.jpg"
+ },
+ "k4": {
+  "src": "photos/k4.jpg",
+  "by": "iMoD Official YouTube channel",
+  "lic": "CC BY 3.0",
+  "licUrl": "https://creativecommons.org/licenses/by/3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Keychron_K4_mechanical_keyboard.jpg"
+ },
+ "rf87": {
+  "src": "photos/rf87.jpg",
+  "by": "Blake Patterson from Alexandria, VA, USA",
+  "lic": "CC BY 2.0",
+  "licUrl": "https://creativecommons.org/licenses/by/2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Realforce_87U_black_&_orange_(6570533623).jpg"
  }
 };

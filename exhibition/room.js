@@ -139,21 +139,32 @@ export const BAYS = [
 ];
 export const CONSOLE = { h: .86, d: .44 };
 export const PLINTHS = [[-2.7, .1, .95], [-2.7, -1.75, .8], [-2.7, -3.6, .95]];     // left empty for the owner's own products
+// kb lists run along each shelf, top shelf first
 export const GALLERY_WALL = [
-  { t: '클래식', art: 'art_rothko', kb: ['model-m', 'model-f', 'space-cadet'] }, { t: '사무용 명기', art: 'art_hat', kb: ['ext2', 'g80-3000', 'das'] },
-  { t: '무접점', art: 'art_beast', kb: ['hhkb', 'hhkb-black', 'realforce'] }, { t: '풀배열', art: 'art_leaf', kb: ['leopold', 'daybreak', 'q6'] },
-  { t: '텐키리스와 컬러', art: 'art_garden', kb: ['sakura', 'ducky-yellow', 'majestouch'] }, { t: '75%', art: 'art_ribg', kb: ['q1', 'gmmk-pro', 'k2'] },
-  { t: '인체공학', art: 'art_warhol', kb: ['alice', 'ergodox', 'moonlander'] },
+  { t: '빈티지', art: 'art_rothko', kb: ['model-m', 'model-f', 'ext2', 'space-cadet', 'xt', 'm0110'] }, { t: '사무용 명기', art: 'art_hat', kb: ['g80-3000', 'das', 'omnikey', 'at101w', 'ssk', 'minim'] },
+  { t: '무접점', art: 'art_beast', kb: ['hhkb', 'hhkb-black', 'realforce', 'fc980c', 'rf87', 'gk888b'] }, { t: '풀배열과 96%', art: 'art_leaf', kb: ['leopold', 'daybreak', 'q6', 'k10', 'k4', 'f99'] },
+  { t: '텐키리스와 색', art: 'art_garden', kb: ['sakura', 'ducky-yellow', 'panda', 'ck87', 'fc750r', 'majestouch'] }, { t: '75%', art: 'art_ribg', kb: ['q1', 'gmmk-pro', 'k2', 'race3', 'azoth', 'sense75'] },
+  { t: '인체공학', art: 'art_warhol', kb: ['alice', 'q8', 'ergodox', 'adv360', 'moonlander', 'voyager'] },
 ];
 export const HALL_WALL = [
   { t: '게이밍', art: 'art_cat', kb: ['k70', 'blackwidow'] }, { t: '빠른 입력', art: 'art_sun', kb: ['60he', 'air75'] },
   { t: '60%', art: 'art_ribr', kb: ['pok3r', 'anne-pro'] }, { t: '작은 배열', art: 'art_leaf', kb: ['leopold-660', 'planck'] },
 ];
+export const RACK = { x: -1.1, z: -3.3, w: 1.0, d: .33, y: [1.5, 1.09, .68, .27] };
+export const RACK_WEST = [
+  { t: '커스텀 60%와 65%', kb: ['tofu60', 'bakeneko', 'tofu65', 'm65a', 'kbd67', 'envoy', 'zoom65', 'qk65'] }, { t: '커스텀 75%', kb: ['sat75', 'cyberboard', 'kbd75', 'sonnet', 'rainy75', 'hi75', 'm1', 'mod007'] },
+  { t: '커스텀 텐키리스', kb: ['kmac', 'corsa', 'jane', 'keycult', 'f18x', 'mode80', 'matrix8xv', 'nk87'] },
+];
+export const RACK_EAST = [
+  { t: '게이밍', kb: ['80he', 'apexpro', 'bw75', 'huntsman', 'gprox', 'alloycore', 'k552', 'k65mini'] }, { t: '무선과 얇은 키보드', kb: ['halo75', 'halo65', 'gem80', 'th80', 'flow', 'k3', 'mxmini', 'g915'] },
+  { t: '작은 배열과 분리형', kb: ['core', 'preonic', 'one2mini', 'one2sf', 'rk61', 'minila', 'corne', 'uhk'] },
+];
+export const STEPS = { x: -4.98, z: -4.2, w: 4.0, d: .3, h: [.96, .7, .44] };      // stepped display for the MADEKEY originals
 export const TILT = .95;                       // how steeply the wall shelves hold a keyboard
 export const tierY = (i, tiers) => tiers === 3 ? [1.19, .73, .27][i] : [1.08, .46][i];
 const FONT = '"IBM Plex Sans KR", "Helvetica Neue", Arial, sans-serif';
 function sign(t, sub, x, y, z, w, h) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -1, map: canvasTex(1024, Math.round(1024 * h / w), (g, W, Hh) => { g.textAlign = 'center'; g.fillStyle = '#1f3a52'; g.font = `700 ${Hh * .56}px ${FONT}`; g.fillText(t, W / 2, Hh * .55); g.font = `500 ${Hh * .19}px ${FONT}`; g.fillText(sub, W / 2, Hh * .86); }) }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -1, map: canvasTex(1024, Math.round(1024 * h / w), (g, W, Hh) => { g.textAlign = 'center'; g.fillStyle = '#1f3a52'; g.font = `700 ${Hh * .56}px ${FONT}`; g.fillText(t, W / 2, sub ? Hh * .55 : Hh * .72, W); g.font = `500 ${Hh * .19}px ${FONT}`; g.fillText(sub, W / 2, Hh * .86); }) }));
   m.position.set(x, y, z); m.applyMatrix4(ctx); scene.add(m);
 }
 function bay(b) {
@@ -178,6 +189,10 @@ function showcase(list, w, tiers) {
     }
   });
   at(0, d / 2, 0, () => { block(W, d); shade(W + .5, d + .5); });
+}
+// one face of the free-standing black steel rack
+function rack(list) {
+  list.forEach((o, b) => { const x = (b - (list.length - 1) / 2) * RACK.w; for (const y of RACK.y) { put(new THREE.BoxGeometry(RACK.w - .04, .012, .2).rotateX(TILT), M.wood, x, y - .008, .15); box(M.wood, x, y - .115, .26, RACK.w - .04, .02, .08, 0, .9); box(M.led, x, y + .27, .03, RACK.w - .08, .008, .016); } sign(o.t, '', x, 1.87, .305, .8, .15); });
 }
 export { FONT };
 
@@ -223,7 +238,13 @@ export function buildRoom(s) {
   table(1.15, -3.0, 2.4, 1.0, 2, L);
   for (const p of PLINTHS) at(p[0], p[1], 0, () => { box(M.white, 0, p[2] / 2, 0, .62, p[2], .42); block(.62, .42); shade(1, .8); });
   at(4.72, -5.0, R, () => { box(M.wood, 0, .44, 0, 2.2, .05, .42, 0, .9); for (const x of [-.95, .95]) box(M.leg, x, .21, 0, .06, .42, .36); block(2.2, .42); shade(2.6, .8); });
-  at(-4.55, -4.2, L, () => { box(M.wood, 0, .44, 0, 3.2, .05, .42, 0, .9); for (const x of [-1.4, 0, 1.4]) box(M.leg, x, .21, 0, .06, .42, .36); block(3.2, .42); shade(3.6, .8); });
+  at(STEPS.x, STEPS.z, L, () => {
+    STEPS.h.forEach((h, i) => { const z = STEPS.d * (i + .5); box(M.white, 0, h / 2 - .02, z, STEPS.w - .02, h - .04, STEPS.d - .01); box(M.wood, 0, h - .02, z, STEPS.w, .04, STEPS.d, 0, .9); });
+    box(M.white, 0, 1.3, .03, 2.1, .36, .03); box(M.white, 0, 1.05, .03, .06, .3, .03); sign('메이드키 오리지널', '방문 후기에서 고른 색으로 새로 그린 디자인', 0, 1.3, .047, 2.0, .34);
+    at(0, STEPS.d * 1.5, 0, () => { block(STEPS.w, STEPS.d * 3); shade(STEPS.w + .4, STEPS.d * 3 + .5); });
+  });
+  for (const [list, ry] of [[RACK_WEST, R], [RACK_EAST, L]]) at(RACK.x, RACK.z, ry, () => rack(list));
+  at(RACK.x, RACK.z, L, () => { const w = RACK.w * 3; for (let i = 0; i <= 3; i++) for (const z of [-1, 1]) { box(M.black, -w / 2 + i * RACK.w, 1.0, z * .3, .035, 2.0, .035); } for (let i = 0; i <= 3; i++) for (const y of [.06, 1.98]) box(M.black, -w / 2 + i * RACK.w, y, 0, .035, .035, .6); for (const z of [-1, 1]) box(M.black, 0, 1.98, z * .3, w, .035, .035); box(M.white, 0, 1.0, 0, w - .04, 1.94, .012); block(w + .04, .68); shade(w + .6, 1.2); });
 
   // ---- exhibition room behind the door
   at(.1, -12.99, 0, () => showcase(GALLERY_WALL, .95, 3));
@@ -256,5 +277,5 @@ export function buildRoom(s) {
   return { sun, materials: M };
 }
 export const spots = {
-  lounge: { name: '라운지', p: [1.0, 8.5], yaw: .1 }, library: { name: '메인 홀', p: [-.6, 1.4], yaw: -.35 }, gallery: { name: '전시실', p: [.05, -7.9], yaw: 0 },
+  lounge: { name: '라운지', p: [1.0, 8.5], yaw: .1 }, library: { name: '메인 홀', p: [.25, 1.6], yaw: .22 }, gallery: { name: '전시실', p: [.05, -7.9], yaw: 0 },
 };

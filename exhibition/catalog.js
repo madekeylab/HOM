@@ -1,5 +1,6 @@
 // Collected keyboards. The 3D forms are simplified redraws of each model's layout and colours, not manufacturer CAD.
 // c: case, a/al: letter keys and legends, m/ml: modifiers, x: per-key overrides, form: case shape
+import { MORE, ORIGINALS } from './collection.js';
 const K = (id, name, maker, layout, type, note, look) => ({ id, name, maker, layout, type, note, ...look });
 export const KEYBOARDS = [
   K('model-m', 'Model M', 'IBM', 'full', 'clicky', '1985년에 나온 버클링 스프링 키보드. 지금 우리가 쓰는 풀배열의 기준이 된 모델입니다.', { c: '#d9d3c1', a: '#ece8da', al: '#3a3a3a', m: '#c4c1b6', ml: '#3a3a3a', form: 'retro', year: '1985' }),
@@ -31,6 +32,7 @@ export const KEYBOARDS = [
   K('planck', 'Planck', 'OLKB', 'ortho', 'tactile', '가로세로를 맞춘 40% 격자 배열의 대표 모델입니다.', { c: '#d6d8da', a: '#f2efe7', al: '#3b3f45', m: '#d4573f', ml: '#fff', form: 'metal' }),
   K('ergodox', 'ErgoDox', 'ErgoDox', 'split', 'tactile', '좌우를 나눈 오픈소스 인체공학 키보드입니다. 참고 사진의 회색과 주황 키캡을 따라 그렸습니다.', { c: '#8e9398', a: '#54575b', al: '#eceded', m: '#dcdcda', ml: '#4b5055', x: { Digit1: ['#cf4f2b', '#fff'], Digit2: ['#cf4f2b', '#fff'], Digit3: ['#cf4f2b', '#fff'], Digit4: ['#cf4f2b', '#fff'], Digit5: ['#cf4f2b', '#fff'], Space: ['#cf4f2b', '#fff'] } }),
   K('moonlander', 'Moonlander', 'ZSA', 'split', 'linear', '접히는 다리와 엄지 키 뭉치를 갖춘 분리형 키보드입니다. 배열은 단순화했습니다.', { c: '#1c1d20', a: '#26282b', al: '#e9ebed', m: '#1f2123', ml: '#8fd6ff', x: {}, glow: '#5bb7ff' }),
+  ...MORE,
 ];
 // MADEKEY concept colourways, each mixed from the painting it hangs under
 const C = (id, name, art, layout, look) => ({ id, name, maker: '메이드키 컬러 콘셉트', layout, type: 'linear', art, concept: 1, note: '이 그림에서 뽑은 색으로 만든 전시용 배색 제안입니다. 판매 중인 제품이 아닙니다.', ...look });
@@ -45,10 +47,11 @@ export const CONCEPTS = [
   C('c-beast', '가위꽃', 'art_beast', 'tkl', { c: '#2c2a22', a: '#ddd3b4', al: '#2c2a22', m: '#5a5c3b', ml: '#efe7cd', x: { Escape: ['#b7412c', '#fff'], Enter: ['#b7412c', '#fff'] }, form: 'metal' }),
   C('c-hat', '모자 쓴 여인', 'art_hat', 'k60', { c: '#8f7f5e', a: '#f0eadb', al: '#59462f', m: '#a9473a', ml: '#f6ead9', x: { Escape: ['#d9b65c', '#59462f'] }, form: 'metal' }),
 ];
-export const MODELS = Object.fromEntries([...KEYBOARDS, ...CONCEPTS].map(k => [k.id, k]));
+export { ORIGINALS };
+export const MODELS = Object.fromEntries([...KEYBOARDS, ...ORIGINALS, ...CONCEPTS].map(k => [k.id, k]));
 export const ARTS = {
   art_warhol: ['꽃 프린트', .98], art_cat: ['고양이 가면의 여인', 1], art_three: ['세 얼굴', .875], art_agate: ['마노 무늬', 1.551], art_sun: ['해바라기 여인', 1.448], art_p1: ['붉은 옷의 소녀', 1.178], art_p2: ['리본 소녀', 1.136], art_p3: ['토끼와 소녀', 1.147],
   art_garden: ['장독대 정원', 1], art_leaf: ['푸른 잎과 리본', 1], art_hat: ['모자 쓴 여인', .84], art_candy: ['막대사탕', 1.564], art_beast: ['가위와 꽃', 1.363], art_forest: ['어두운 숲', .688], art_rothko: ['붉은 색면', .82], art_ribg: ['초록 리본', 1], art_ribr: ['붉은 리본', .8],
 };
-export const LAYOUT_NAMES = { full: '풀배열', tkl: '텐키리스', k75: '75%', l65: '65%', k60: '60%', hhkb: 'HHKB 배열', alice: '앨리스', ortho: '40% 격자', split: '좌우 분리' };
+export const LAYOUT_NAMES = { full: '풀배열', k1800: '98키 배열', k96: '96%', tkl: '텐키리스', wkl: '윈키리스 텐키리스', f13: 'F13 텐키리스', f10: '83키 XT 배열', k75: '75%', k65: '65%', l65: '66키', k60: '60%', hhkb: 'HHKB 배열', alice: '앨리스', ortho5: '50% 격자', ortho: '40% 격자', l40: '40%', pad: '숫자패드', split60: '60% 좌우 분리', split: '좌우 분리', lily: '58키 좌우 분리', voyager: '52키 좌우 분리', corne: '42키 좌우 분리' };
 export const TYPE_NAMES = { clicky: '클릭', tactile: '택타일', linear: '리니어', topre: '정전용량 무접점' };
