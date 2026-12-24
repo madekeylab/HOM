@@ -116,3 +116,30 @@ export function keyDriver(kb) {
     tick(dt) { let dirty = false; for (let i = 0; i < cur.length; i++) { if (Math.abs(cur[i] - goal[i]) < .002) continue; cur[i] += (goal[i] - cur[i]) * Math.min(1, dt * (goal[i] ? 55 : 26)); const y = cur[i] * travel; for (let v = i * per; v < (i + 1) * per; v++) pos.array[v * 3 + 1] = rest[v * 3 + 1] - y; dirty = true; } if (dirty) pos.needsUpdate = true; },
   };
 }
+
+// The MADEKEY board, drawn as seven separable layers (bottom, foam, PCB, plate, switches, top frame, caps)
+const MADEKEY = { id: 'madekey', layout: 'full', type: 'linear', c: '#b4bac3', a: '#f3f0e8', al: '#26335c', m: '#26397a', ml: '#f3f0e8', x: { Escape: ['#f07a2b', '#fff'], Enter: ['#f07a2b', '#fff'], Space: ['#f3f0e8', '#26335c'] } };
+function sheet(lay, base, draw) { const px = 40, c = document.createElement('canvas'); c.width = lay.W * px; c.height = lay.D * px; const g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, c.width, c.height); draw(g, px, c); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+let heroTex = null;
+export function madekey({ px = 60, live = false } = {}) {
+  const m = MADEKEY, lay = layout('full'), root = new THREE.Group(), W = lay.W * U, D = lay.D * U, b = .011, th = .025, layers = [];
+  const layer = () => { const g = new THREE.Group(); root.add(g); layers.push(g); return g; }, add = (g, geo, mat, x, y, z) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  heroTex ||= {
+    foam: sheet(lay, '#2b2d31', (g, p) => { g.fillStyle = '#6d7178'; for (const k of lay.keys) { g.beginPath(); g.arc(k.x * p, k.y * p, p * .17, 0, 7); g.fill(); } }),
+    pcb: sheet(lay, '#1d6b45', (g, p, c) => { g.strokeStyle = '#3c9a68'; g.lineWidth = p * .035; for (const k of lay.keys) { const x = k.x * p, y = k.y * p; g.beginPath(); g.moveTo(x - p * .3, y - p * .2); g.lineTo(x - p * .3, y + p * .5); g.lineTo(x + p * .1, y + p * .9); g.moveTo(x + p * .2, y - p * .3); g.lineTo(x + p * .7, y - p * .3); g.stroke(); g.fillStyle = '#d9b65a'; for (const [a, d, r] of [[-.2, -.13, .07], [.13, -.27, .07], [0, 0, .1]]) { g.beginPath(); g.arc(x + a * p, y + d * p, r * p, 0, 7); g.fill(); } g.fillStyle = '#e9ede6'; g.fillRect(x - p * .09, y + p * .24, p * .18, p * .09); } g.fillStyle = '#17191c'; g.fillRect(c.width * .845, p * .15, p * .8, p * .8); g.fillStyle = '#e9ede6'; g.font = `600 ${p * .3}px sans-serif`; g.fillText('MADEKEY', c.width * .82, p * 1.2); }),
+    plate: sheet(lay, '#d1a24a', (g, p) => { g.fillStyle = '#5b431b'; for (const k of lay.keys) g.fillRect((k.x - .37) * p, (k.y - .37) * p, .74 * p, .74 * p); }),
+  };
+  const metal = std({ color: m.c, metalness: .55, roughness: .34 }), skin = (map, metalness = 0) => std({ map, roughness: .55, metalness });
+  const slab = (g, h, y, mat, side) => { add(g, new THREE.BoxGeometry(W - .001, h, D - .001), side, 0, y, 0); const t = add(g, new THREE.PlaneGeometry(W - .001, D - .001).rotateX(-Math.PI / 2), mat, 0, y + h / 2 + .0001, 0); t.castShadow = false; };
+  add(layer(), new RoundedBoxGeometry(W + 2 * b, .008, D + 2 * b, 3, .0035), metal, 0, .004, 0);
+  slab(layer(), .0024, .0092, skin(heroTex.foam), std({ color: '#2b2d31' })); slab(layer(), .0014, .0115, skin(heroTex.pcb), std({ color: '#17583a' })); slab(layer(), .0014, .015, skin(heroTex.plate, .35), std({ color: '#b98d3c', metalness: .5, roughness: .4 }));
+  const sw = layer(), mk = (w, h, d, y, color) => { const o = new THREE.InstancedMesh(new THREE.BoxGeometry(w, h, d), std({ color, roughness: .5 }), lay.keys.length), q = new THREE.Matrix4(); lay.keys.forEach((k, i) => o.setMatrixAt(i, q.makeTranslation(k.x * U - W / 2, y, k.y * U - D / 2))); o.castShadow = true; o.computeBoundingSphere(); sw.add(o); };
+  mk(.0136, .004, .0136, .0135, '#1d1f23'); mk(.0142, .0044, .0142, .0176, '#2a2d33'); mk(.0066, .0026, .0054, .0208, '#f07a2b');
+  const top = layer(), rail = (w, d, x, z) => add(top, new RoundedBoxGeometry(w, th - .008, d, 3, .0035), metal, x, .008 + (th - .008) / 2, z);
+  rail(W + 2 * b, b, 0, -D / 2 - b / 2); rail(W + 2 * b, b, 0, D / 2 + b / 2); rail(b, D + 2 * b, -W / 2 - b / 2, 0); rail(b, D + 2 * b, W / 2 + b / 2, 0);
+  let cg = capsGeometry('full', false); if (live) { const u = cg.userData; cg = cg.clone(); cg.userData = u; cg.attributes.position.usage = THREE.DynamicDrawUsage; }
+  const key = 'madekey' + px; if (!texCache.has(key)) texCache.set(key, capsTexture(m, lay, px));
+  const cap = add(layer(), cg, std({ map: texCache.get(key), roughness: .5 }), -W / 2, .0212, -D / 2); cap.name = 'caps';
+  root.userData = { size: [W + 2 * b, .033, D + 2 * b], lay, cap, model: m, explode: e => layers.forEach((g, i) => { g.position.y = (i - 3) * e * .034; }) };
+  return root;
+}

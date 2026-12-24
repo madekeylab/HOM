@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 import { buildRoom, spots, colliders, blobShadow, FONT } from './room.js';
-import { keyboard, keyDriver } from './keyboards.js';
+import { keyboard, keyDriver, madekey } from './keyboards.js';
 import { KEYBOARDS, CONCEPTS, MODELS, ARTS, LAYOUT_NAMES, TYPE_NAMES } from './catalog.js';
 import { DEFAULTS } from './items.js';
 import { store, saveModel, loadModel } from './store.js';
@@ -23,7 +23,7 @@ let dirty = 3; const redraw = () => { dirty = Math.max(dirty, 2); };
 
 // ---------------------------------------------------------------- items
 const live = new Map(), hits = [], loader = new GLTFLoader(), texLoader = new THREE.TextureLoader();
-let heroSrc = null, sun = null, world = null; const heroes = [];
+let sun = null, world = null; const heroes = [];
 const std = o => new THREE.MeshStandardMaterial(o), frameMat = std({ color: 0xe6d9c6, roughness: .6 }), paperMat = std({ color: 0xf7f6f2, roughness: .9 }), plinthMat = std({ color: 0xf3f4f4, roughness: .5 }), standMat = std({ color: 0xe9e6df, roughness: .6 });
 const label = d => { const m = MODELS[d.ref]; return { name: d.name || (d.kind === 'kb' ? m?.name : d.kind === 'art' ? ARTS[d.ref]?.[0] : '') || { hero: 'MADEKEY 풀배열', image: '사진', glb: '3D 제품', plinth: '받침대' }[d.kind] || '전시품', maker: d.maker ?? (d.kind === 'kb' ? m?.maker : d.kind === 'hero' ? '메이드키' : '') ?? '', note: d.note ?? (d.kind === 'kb' ? m?.note : d.kind === 'hero' ? '분해와 조립 설계 도면 영상에 나온 104키 풀배열입니다. 아래 막대로 층층이 분해해 볼 수 있습니다.' : d.kind === 'art' ? '공간 사진 속 그림입니다. 작품명과 작가는 배치 편집에서 입력해 주세요.' : '') ?? '' }; };
 function tag(d) {
@@ -38,8 +38,6 @@ function framed(w, h, map, mat) {
 }
 const pictures = {}; const picture = url => pictures[url] ||= (() => { const t = texLoader.load(url, redraw, undefined, redraw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; })();
 function glbObject(src, size) { const o = src.clone(true), b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), g = new THREE.Group(), k = size ? size / Math.max(s.x, s.y, s.z) : 1; o.position.set(-c.x * k, -b.min.y * k, -c.z * k); if (size) o.scale.multiplyScalar(k); g.add(o); g.userData.size = [s.x * k, s.y * k, s.z * k]; o.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); return g; }
-const ORDER = ['bottom', 'foam', 'pcb', 'plate', 'switch', 'top', 'caps'];
-function heroObject() { const g = glbObject(heroSrc), layers = ORDER.map(n => g.getObjectByName('layer_' + n)).map((o, i) => o && [o, o.position.y, i]).filter(Boolean); g.userData.explode = e => layers.forEach(([o, y, i]) => { o.position.y = y + (i - 3) * e * 1.7; }); return g; }
 
 // core object for an item, in its own frame; used in the room and on the inspection stage
 function core(d, opts) {
@@ -47,7 +45,7 @@ function core(d, opts) {
   if (d.kind === 'art' && ARTS[d.ref]) return framed(num(d.w, .8), num(d.w, .8) / ARTS[d.ref][1], picture(`tex/${d.ref}.jpg`), num(d.mat, 0));
   if (d.kind === 'image' && d.src) return framed(num(d.w, .8), num(d.w, .8) / num(d.ar, 1), picture(d.src), .05);
   if (d.kind === 'plinth') { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(.6, .9, .42), plinthMat); m.position.y = .45; m.castShadow = m.receiveShadow = true; g.add(m); g.userData.size = [.6, .9, .42]; return g; }
-  if (d.kind === 'hero' && heroSrc) return heroObject();
+  if (d.kind === 'hero') return madekey(opts);
   if (d.kind === 'glb' && glbCache[d.ref]) return glbObject(glbCache[d.ref], .4);
   return null;
 }
@@ -103,8 +101,7 @@ function inspect(id) {
   paintStage(); const flat = d.kind === 'art' || d.kind === 'image', holder = new THREE.Group(), s = obj.userData.size; holder.add(obj); stage.add(holder);
   insp = { id, d, obj, holder, flat, drv: null, down: new Map() };
   if (!flat) { const sh = blobShadow(s[0] * 1.25, (s[2] || .3) * 1.7); sh.position.y = -.001; holder.add(sh); insp.sh = sh; }
-  if (d.kind === 'kb') insp.drv = keyDriver(obj);
-  if (d.kind === 'hero') { const by = {}; obj.traverse(o => { if (o.name.startsWith('key_')) { by[o.name.slice(4)] = o; o.userData.y = o.position.y; } }); const goal = new Map(), cur = new Map(); insp.drv = { find: c => (by[c] ? [c] : []), set: (c, on) => goal.set(c, on ? 1 : 0), tick(dt) { for (const [c, g] of goal) { const v = (cur.get(c) || 0) + (g - (cur.get(c) || 0)) * Math.min(1, dt * 40); cur.set(c, v); by[c].position.y = by[c].userData.y - v * .17; } } }; insp.by = by; obj.userData.explode(0); }
+  if (obj.userData.cap) insp.drv = keyDriver(obj);
   const big = Math.max(s[0], s[1], s[2] || 0); Object.assign(orb, { yaw: flat ? 0 : .25, pitch: flat ? 0 : .85, ty: flat ? 0 : s[1] / 2, min: big * .45, max: big * 5, big, span: [s[0], flat ? s[1] : (s[2] || .2) * .9 + s[1] * .5] }); fitStage(); orb.dist = orb.fit;
   const L = label(d), m = d.kind === 'kb' ? MODELS[d.ref] : null; $('i-name').textContent = L.name; $('i-maker').textContent = L.maker; $('i-note').textContent = L.note; $('i-price').textContent = d.price || '';
   const spec = m ? [['배열', LAYOUT_NAMES[m.layout]], ['스위치', TYPE_NAMES[m.type]], ...(m.year ? [['출시', m.year + '년']] : [])] : d.kind === 'hero' ? [['배열', '풀배열 104키']] : []; $('i-spec').replaceChildren(...spec.flatMap(([a, b]) => { const t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = a; v.textContent = b; return [t, v]; }));
@@ -117,13 +114,13 @@ function fitStage() { const w = innerWidth, h = innerHeight, side = w > 760, iw 
 function closeInspect(keep) { if (!insp) return; insp.holder.traverse(o => { if (o.isMesh && o.name === 'caps') o.geometry.dispose(); }); stage.remove(insp.holder); insp = null; if (!keep) { $('inspect').hidden = true; document.body.classList.remove('inspecting'); canvas.focus({ preventScroll: true }); } redraw(); }
 function step(n) { const s = sequence(), i = s.findIndex(d => d.id === insp?.id); if (s.length) inspect(s[(i + n + s.length) % s.length].id); }
 $('back').onclick = () => closeInspect(); $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
-$('explode').oninput = e => { insp?.obj.userData.explode?.(+e.target.value); if (insp?.sh) insp.sh.position.y = -e.target.value * 3 * 1.7 * .01905 - .001; orb.ty = insp.obj.userData.size[1] / 2; orb.dist = Math.max(orb.dist, orb.fit * (1 + e.target.value * .45)); orb.pitch = Math.min(orb.pitch, .85 - e.target.value * .45); redraw(); };
+$('explode').oninput = e => { insp?.obj.userData.explode?.(+e.target.value); if (insp?.sh) insp.sh.position.y = -e.target.value * 3 * .034 - .001; orb.ty = insp.obj.userData.size[1] / 2; orb.dist = Math.max(orb.dist, orb.fit * (1 + e.target.value * .45)); orb.pitch = Math.min(orb.pitch, .85 - e.target.value * .45); redraw(); };
 function strike(code, on, who) { if (!insp?.drv) return false; const ks = typeof code === 'number' ? [code] : insp.drv.find(code); if (!ks.length) return false; if (on === insp.down.has(who)) return true; const type = insp.d.kind === 'hero' ? 'linear' : MODELS[insp.d.ref].type; if (on) { insp.down.set(who, ks); sound.wake(); sound.press(type, /Space|Enter|Shift|Backspace/.test(code)); } else { insp.down.delete(who); sound.release(type); } ks.forEach(k => insp.drv.set(k, on)); redraw(); return true; }
 
 // ---------------------------------------------------------------- input
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); const aim = (e, c) => { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, c); };
 function pick(e) { aim(e, cam); const a = ray.intersectObjects(hits, false)[0], b = ray.intersectObjects(world, false)[0]; return { item: a && (!b || a.distance < b.distance + .04) ? a : null, room: b }; }
-function capAt(e) { aim(e, scam); if (insp.d.kind === 'hero') { const h = ray.intersectObject(insp.obj, true)[0]; let o = h?.object; while (o && !o.name.startsWith('key_')) o = o.parent; return o ? o.name.slice(4) : null; } const h = ray.intersectObject(insp.obj.userData.cap, false)[0]; return h ? insp.drv.keyAtFace(h.faceIndex) : null; }
+function capAt(e) { aim(e, scam); const h = ray.intersectObject(insp.obj.userData.cap, false)[0]; return h ? insp.drv.keyAtFace(h.faceIndex) : null; }
 const ptr = new Map(); let gesture = null, pinch = 0;
 canvas.addEventListener('pointerdown', e => {
   canvas.focus({ preventScroll: true }); try { canvas.setPointerCapture(e.pointerId); } catch {} ptr.set(e.pointerId, e); $('tip').hidden = true;
@@ -217,7 +214,7 @@ function resize() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect
 addEventListener('resize', resize);
 let last = performance.now(), clock = 0, slowT = 0;
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now;
+  requestAnimationFrame(frame); const dt = Math.min(.12, (now - last) / 1000); last = now;
   if (insp) { insp.drv?.tick(dt); if (insp.down.size || dirty) { const c = Math.cos(orb.pitch); scam.position.set(Math.sin(orb.yaw) * c * orb.dist, orb.ty + Math.sin(orb.pitch) * orb.dist, Math.cos(orb.yaw) * c * orb.dist); scam.lookAt(0, orb.ty, 0); renderer.render(stage, scam); } dirty = Math.max(0, dirty - 1); if (insp.drv && now - slowT > 0 && insp.settle !== 0) redraw(); return; }
   if (building) return; walk(dt);
   if (!calm && heroes.length && room === 'lounge' && $('intro').hidden) { clock += dt; heroes.forEach(h => h.userData.explode(.24 + Math.sin(clock * .7) * .12)); dirty = Math.max(dirty, 1); }
@@ -229,11 +226,10 @@ async function main() {
   await Promise.race([Promise.all(['500', '600', '700'].map(w => document.fonts.load(`${w} 20px "IBM Plex Sans KR"`, '메이드키 ABC'))).catch(() => {}), new Promise(r => setTimeout(r, 2500))]);
   progress(.05, '벽과 가구를 세우는 중입니다'); await pause();
   sun = buildRoom(scene).sun; world = []; scene.updateMatrixWorld(true); scene.traverse(o => { if (o.isMesh && o.raycast === THREE.Mesh.prototype.raycast && !o.userData.noShadow) world.push(o); });
-  const todo = [...current.values()].filter(d => d.kind !== 'hero'); let n = 0;
-  for (const d of todo) { show(d.id, d); if (++n % 3 === 0) { progress(.1 + .5 * n / todo.length, `키보드와 그림을 거는 중입니다 (${n}/${todo.length})`); await pause(); } }
+  const todo = [...current.values()]; let n = 0;
+  for (const d of todo) { show(d.id, d); if (++n % 3 === 0) { progress(.1 + .85 * n / todo.length, `키보드와 그림을 거는 중입니다 (${n}/${todo.length})`); await pause(); } }
   building = false; sync({ ...store.docs, ...store.local }); jump(spots.lounge.p[0], spots.lounge.p[1], spots.lounge.yaw); requestAnimationFrame(frame);
-  $('enter').hidden = false; progress(.65, '바로 들어가도 됩니다. 메이드키 풀배열은 잠시 뒤 나타납니다'); $('enter').focus();
-  try { const g = await loader.loadAsync('keyboard.glb', e => e.total && progress(.65 + .35 * e.loaded / e.total)); heroSrc = g.scene; for (const d of current.values()) if (d.kind === 'hero') show(d.id, d); progress(1, '준비가 끝났습니다'); } catch (e) { console.warn(e); progress(1, '메이드키 풀배열을 불러오지 못했습니다. 나머지 전시는 볼 수 있습니다'); }
+  progress(1, '준비가 끝났습니다');  $('enter').hidden = false; $('enter').focus();
 }
 $('enter').onclick = () => { $('intro').hidden = true; sound.wake(); canvas.focus({ preventScroll: true }); redraw(); };
 new MutationObserver(() => { if (insp) { paintStage(); redraw(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
