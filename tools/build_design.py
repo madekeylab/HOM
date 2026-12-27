@@ -6,7 +6,7 @@ from fontTools.ttLib import TTFont
 from fontTools.pens.boundsPen import BoundsPen
 from PIL import Image
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D=R+'/design/'
-SRC=R+'/template/키캡_도안템플릿_원본.pdf'; NAME='망자의날_도안시안_v1'
+SRC=R+'/template/키캡_도안템플릿_원본.pdf'; NAME='망자의날_도안시안_v2_한영'
 MM=72/25.4
 pg=fz.open(SRC)[0]; PW,PH=pg.rect.width,pg.rect.height
 
@@ -96,8 +96,15 @@ Y=[1111,1196,1281,1366,1451,1536]          # 본 배열 행
 def at(x,row): return cell(x,Y[row])
 used=[]
 def start(x,y,c,k): o,t=cell(x,y); assert o not in used,k; used.append(o); back(o,c,k); return o,t,(t.x0+t.x1)/2,(t.y0+t.y1)/2
+KO=dict(zip('QWERTYUIOPASDFGHJKLZXCVBNM','ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔㅁㄴㅇㄹㅎㅗㅓㅏㅣㅋㅌㅊㅍㅠㅜㅡ'))
+hangul=[]
+def bilingual(cx,cy,t,k,q):
+    text(t,cx-6.5,cy-8,16,INK,k,q); text(KO[t],cx+7.5,cy+9,14,INK,k,q); hangul.append(t)
 def alpha(x,y,t,k=None):
-    k=k or t; o,q,cx,cy=start(x,y,CREAM,k); text(t,cx,cy,20,INK,k,q); return q,cx,cy
+    k=k or t; o,q,cx,cy=start(x,y,CREAM,k)
+    if t in KO: bilingual(cx,cy,t,k,q)
+    else: text(t,cx,cy,20,INK,k,q)
+    return q,cx,cy
 def dual(x,y,a,b,c=CREAM,col=INK,k=None):
     k=k or 'dual'+b; o,q,cx,cy=start(x,y,c,k); text(a,cx,cy-8.6,14.5,col,k,q,maxw=20); text(b,cx,cy+9,14.5,col,k,q,maxw=20); return q,cx,cy
 def small(x,y,t,c,col,k,motif=None,w=8,dy=9.5,fs=9.6):
@@ -137,7 +144,7 @@ for x,n,k in [(1769,'/','나누기'),(1854,'*','곱하기'),(1939,'-','빼기')]
 o,q,cx,cy=start(195,Y[2],WINE,'Tab'); scene(o,'tab','Tab'); label('Tab',q.x0+4,q.y0+9,11,LITE,'Tab',q,post='tab')
 for i,c in enumerate('QWERTYUIOP'):
     if c=='Q':
-        o,q,cx,cy=start(295,Y[2],CREAM,'Q'); text('Q',cx,cy-4.5,20,INK,'Q',q); put('petals',cx,cy+13.5,17,'Q')
+        o,q,cx,cy=start(295,Y[2],CREAM,'Q'); bilingual(cx,cy,'Q','Q',q); put('petals',cx-8,cy+11,12,'Q')
     else: alpha(295+i*85.04,Y[2],c)
 dual(1145,Y[2],'{','['); dual(1230,Y[2],'}',']')
 def pipe(x,y,k):
@@ -145,10 +152,11 @@ def pipe(x,y,k):
     for dx,dy,w,r in [(-10,-9,8,-20),(11,8,9,40),(25,-20,8,100),(-25,22,9,15),(20,26,7,220)]: put('petal',cx+dx,cy+dy,w,k,r)
 pipe(1330,Y[2],'역슬래시')
 # ASDF
-def wine(x,y,t,k,c=WINE,ic=None,fs=11,w=40):
+def wine(x,y,t,k,c=WINE,ic=None,fs=11,w=40,ko=None):
     o,q,cx,cy=start(x,y,c,k)
     if ic: icon(ic,cx,cy-7.5,15,GOLD,k,q)
-    if t: label(t,cx,cy-9,fs,LITE,k,q,center=True)
+    if ko: text(t,cx,cy-13,10,LITE,k,q); text(ko,cx,cy-1.5,8.6,GOLD,k,q)
+    elif t: label(t,cx,cy-9,fs,LITE,k,q,center=True)
     put('cluster',cx,q.y1-4,w,k); return o,q,cx,cy
 o,q,cx,cy=start(205,Y[3],WINE,'CapsLock'); label('Caps Lock',cx,cy-9,11.5,LITE,'CapsLock',q,center=True)
 put('cluster',q.x0+13,q.y1-3,38,'CapsLock'); put('marigold',q.x1-13,q.y1-6,12,'CapsLock'); put('petal',cx+6,q.y1-6,9,'CapsLock',10)
@@ -172,9 +180,9 @@ arrow(1513,Y[4],0,'위',False); arrow(1428,Y[5],270,'왼쪽',True); arrow(1513,Y
 # 맨 아래 줄
 wine(188,Y[5],'Ctrl','왼쪽Ctrl'); wine(288,Y[5],None,'왼쪽Win',ic='win'); wine(387,Y[5],'Alt','왼쪽Alt',RUST)
 o,q,cx,cy=start(713,Y[5],DARK,'Space'); scene(o,'space','Space',.5,.50)
-wine(1039,Y[5],'Alt','오른쪽Alt',PURPLE,w=28); wine(1138,Y[5],None,'오른쪽Win',DARK,'win',w=28); 
+wine(1039,Y[5],'Alt','오른쪽Alt',PURPLE,w=28,ko='한/영'); wine(1138,Y[5],None,'오른쪽Win',DARK,'win',w=28); 
 o,q,cx,cy=start(1237,Y[5],DARK,'Menu'); icon('menu',cx,cy-6,16,LITE,'Menu',q); put('petal',cx,cy+13,10,'Menu',15)
-wine(1336,Y[5],'Ctrl','오른쪽Ctrl',PURPLE)
+wine(1336,Y[5],'Ctrl','오른쪽Ctrl',PURPLE,w=32,ko='한자')
 # 숫자패드
 for r,s in [(2,'789'),(3,'456'),(4,'123')]:
     for x,c in zip([1684,1769,1854],s): alpha(x,Y[r],c,'숫자패드'+c)
@@ -193,11 +201,12 @@ pipe(485,E[2],'추가_역슬래시')
 o,q,cx,cy=start(584,1820,DARK,'ISO_Enter'); scene(o,'numenter','ISO_Enter',.5,.6); label('Enter',cx,q.y0+11,12,LITE,'ISO_Enter',q,post='ret',center=True)
 rshift(375,E[3],'추가_Shift47',.75); rshift(513,E[3],'추가_Shift50',.75)
 wine(633,E[3],'Shift','추가_Shift35',PURPLE,fs=11,w=34)
-for x,n in zip([181,266,351],['Alt','Fn','Ctrl']): wine(x,E[4],n,'추가_'+n,PURPLE,w=30)
+for x,n in zip([181,266,351],['Alt','Fn','Ctrl']): wine(x,E[4],n,'추가_'+n,PURPLE,w=28,ko={'Alt':'한/영','Ctrl':'한자'}.get(n))
 alpha(437,E[4],'0','추가_0')
 for x,m in zip([522,607,692,777],['marigold','candles','skull','petals']): accent(x,E[4],m,'포인트_R1_'+m)
 
 # ── 검사 ──
+assert sorted(hangul)==sorted(KO),'한글 자판 누락'
 miss=[r for r in outer if r not in used]
 bad=[(k,t,[round(v,1) for v in b],[round(v,1) for v in q]) for k,t,b,q in boxes if not (q+(1,1,-1,-1)).contains(b)]
 print(f'칸 {len(outer)}개 중 {len(used)}개 채움 / 빈칸 {len(miss)} / 윗면(여유 0.35mm)을 벗어난 글자 {len(bad)}'); [print(' ',b) for b in bad]
