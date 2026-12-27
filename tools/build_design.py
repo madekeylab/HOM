@@ -218,12 +218,16 @@ HEAD=f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/19
 LAY=[('배경','',bg),('그림','',art),('글자',' font-family="Pretendard" font-weight="700"',txt),('외곽선',' fill="none" stroke="#FF0000" stroke-width="0.2"',wire)]
 def svg(which): return HEAD+'<defs>'+''.join(defs)+'</defs>'+''.join(f'<g id="{n}"{a}>'+'\n'.join(L)+'</g>' for n,a,L in LAY if n in which)+'</svg>'
 open(D+NAME+'.svg','w').write(svg([l[0] for l in LAY]))
-tmp=tempfile.mkdtemp(); font=base64.b64encode(open(D+'fonts/Pretendard-Bold.otf','rb').read()).decode()
+tmp=tempfile.mkdtemp(); font=base64.b64encode(open(D+'fonts/Pretendard-Bold.ttf','rb').read()).decode()
 for i,(n,_,_) in enumerate(LAY):
-    open(f'{tmp}/{i}.html','w').write(f'<meta charset="utf-8"><style>@font-face{{font-family:Pretendard;font-weight:700;src:url(data:font/otf;base64,{font})}}@page{{size:{PW}pt {PH}pt;margin:0}}body{{margin:0}}svg{{display:block}}</style>'+svg([n]))
+    open(f'{tmp}/{i}.html','w').write(f'<meta charset="utf-8"><style>@font-face{{font-family:Pretendard;font-weight:700;src:url(data:font/ttf;base64,{font})}}@page{{size:{PW}pt {PH}pt;margin:0}}body{{margin:0}}svg{{display:block}}</style>'+svg([n]))
 open(tmp+'/r.js','w').write("const{chromium}=require('playwright');(async()=>{const b=await chromium.launch();await Promise.all([0,1,2,3].map(async i=>{const p=await b.newPage();await p.goto('file://%s/'+i+'.html');await p.evaluate(()=>document.fonts.ready);await p.pdf({path:'%s/'+i+'.pdf',preferCSSPageSize:true,printBackground:true,pageRanges:'1'})}));await b.close()})()"%(tmp,tmp))
 subprocess.run(['node',tmp+'/r.js'],check=True)
 out=fz.open(); p=out.new_page(width=PW,height=PH)
 for i,(n,_,_) in enumerate(LAY): p.show_pdf_page(p.rect,fz.open(f'{tmp}/{i}.pdf'),0,oc=out.add_ocg(n))
+out.set_metadata({'title':NAME})
 out.save(D+NAME+'.pdf',garbage=4,deflate=True)
+import shutil; shutil.copy(D+NAME+'.pdf',D+NAME+'.ai')   # PDF 호환 AI (Illustrator에서 열림)
+fonts={f[3] for f in fz.open(D+NAME+'.ai')[0].get_fonts(full=True)}; kinds={f[2] for f in fz.open(D+NAME+'.ai')[0].get_fonts(full=True)}
+print('폰트',fonts,kinds); assert 'Type3' not in kinds,'글자가 실제 폰트로 들어가지 않음'
 q=fz.open(D+NAME+'.pdf')[0]; q.get_pixmap(clip=fz.Rect(125,1055,1996,2082),dpi=144).save(D+NAME+'_미리보기.png')
