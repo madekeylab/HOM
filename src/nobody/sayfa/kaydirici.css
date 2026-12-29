@@ -1,0 +1,32 @@
+/* Yaş kaydırıcısı: altta ortada ince bir çizgi, dört silik çentik, topuz ve üstünde sayı. Yüzle yarışmaz; el değince uyanır. */
+#yas { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 18px); width: min(380px, calc(100vw - 72px)); height: 48px; margin: 0; transform: translateX(-50%); opacity: 0; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: pointer; outline: none; transition: opacity 700ms ease; }
+#yas::before { content: ''; position: absolute; inset: -6px -22px 0; } /* parmak için geniş yer */
+#yas.acik { opacity: .5; pointer-events: auto; transition: opacity 220ms ease; }
+#yas.acik.tut, #yas.acik:focus-visible { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { #yas.acik:hover { opacity: 1; } }
+#yas .yol { position: absolute; left: 0; right: 0; top: 33px; height: 1px; background: rgb(236 231 222 / .42); transform-origin: var(--yer, 61%) 50%; transform: scaleX(.03); }
+#yas.acik .yol { transform: none; transition: transform 600ms var(--cik); }
+/* YÜKLEME: aynı çizgi soldan sağa dolar, ucunda topuzun küçüğü, üstünde yüzde. Dolunca çizgi sönüp kaydırıcınınki olur, topuz büyüyerek yaşına kayar. İlk görüntüsü index.html `#on` ile aynı piksellerdir. */
+#yas .dolan { position: absolute; left: 0; right: 0; top: 33px; height: 1px; background: #ece7de; transform: scaleX(0); transform-origin: 0 50%; opacity: 0; transition: opacity 500ms ease; }
+#yas.yukle { opacity: .88; transition: none; }
+#yas.yukle .yol { transform: none; transition: none; background: rgb(236 231 222 / .2); }
+#yas.yukle .dolan { opacity: 1; transition: none; }
+#yas.yukle:not(.acik) .topuz i { transform: scale(.42); }
+#yas.doldu { pointer-events: auto; } /* dolarken basan beklemez: kaydırıcı hemen açılır */
+#yas .cent { position: absolute; top: 30px; width: 1px; height: 7px; margin-left: -.5px; background: rgb(236 231 222 / .5); opacity: 0; transition: opacity 320ms ease 180ms; }
+#yas.acik .cent { opacity: 1; }
+#yas .topuz { position: absolute; left: 0; top: 0; width: 0; height: 100%; will-change: transform; }
+#yas .topuz i { position: absolute; left: -6px; top: 27.5px; width: 12px; height: 12px; border-radius: 50%; background: #ece7de; box-shadow: 0 0 0 4px rgb(5 5 6 / .55); transition: transform 160ms var(--cik); }
+#yas:not(.acik) .topuz i { transform: scale(.5); }
+#yas.acik:not(.tut) .topuz i { transition-duration: 260ms; }
+#yas.tut .topuz i { transform: scale(1.25); }
+#yas .topuz b { position: absolute; left: -24px; width: 48px; top: 2px; text-align: center; font: 500 13px/18px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .02em; text-shadow: 0 0 10px rgb(0 0 0 / .8); transition: opacity 160ms ease; }
+/* Sayı: kareler akana dek (`bekler`) ve topuz yaşına kayarken (`yolda`) görünmez; el değince hemen. */
+#yas.yukle .topuz b { transition-duration: 240ms; }
+#yas.bekler .topuz b { opacity: 0; }
+#yas.yolda .topuz b { opacity: 0; transition-duration: 100ms; }
+#yas.tut .topuz b { transition: none; }
+#yas:focus-visible .topuz i { box-shadow: 0 0 0 4px rgb(5 5 6 / .55), 0 0 0 5.5px #ece7de; }
+/* İpucu kaydırıcının üstünde durur. */
+#ui:has(#yas) #ipucu { bottom: calc(env(safe-area-inset-bottom) + 80px); }
+@media (prefers-reduced-motion: reduce) { #yas.tut .topuz i, #yas .yol { transform: none; transition: none; } #yas .dolan, #yas .topuz b, #yas .topuz i { transition-duration: 1ms !important; } }

@@ -1,0 +1,101 @@
+/* Alet tepsisi ve ortam sıcaklığı: köşe düğmeleri ve yaş çizgisiyle aynı dil. Yüzle yarışmaz; el değince uyanır. */
+#alet { opacity: 0; transition: opacity 700ms ease; }
+#alet.acik { opacity: 1; }
+.tepsi { position: fixed; right: calc(env(safe-area-inset-right) + 10px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 4px; pointer-events: auto; transition: opacity 220ms ease; }
+.tepsi.bos .al:not(.termo) { display: none; }
+.al { position: relative; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; outline: none; }
+.al svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: .42; transition: opacity 180ms ease, transform 160ms var(--cik); }
+.al:active svg { transform: scale(.97); }
+.al[aria-pressed="true"] svg, .al[aria-expanded="true"] svg { opacity: 1; }
+.al.bekler svg, .al.kurulur svg { opacity: .2; }
+/* Hatları derlenirken basılan alet: noktası nefes alır, hazır olunca durur. */
+.al.kurulur[aria-pressed="true"] svg { opacity: .42; }
+.al.kurulur[aria-pressed="true"]::after { transform: none; animation: alet-bekler 1.2s ease-in-out infinite alternate; }
+@keyframes alet-bekler { from { opacity: .15; } to { opacity: .9; } }
+.al:focus-visible { box-shadow: inset 0 0 0 1.5px #ece7de; }
+.al:focus-visible svg { opacity: 1; }
+/* Seçim noktası: yüzden yana, düğmenin kenarında. */
+.al::after { content: ''; position: absolute; left: 3px; top: 20.5px; width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: 0; transform: scale(.5); transition: opacity 140ms ease, transform 140ms var(--cik); }
+.al[aria-pressed="true"]:not(.bekler)::after { opacity: 1; transform: none; }
+/* Alet çalışırken tepsi geri çekilir. */
+.tepsi.calisir { opacity: .43; }
+.al span { position: absolute; right: 48px; top: 12px; white-space: nowrap; font-size: 13px; line-height: 20px; letter-spacing: .01em; opacity: 0; transform: translateX(3px); pointer-events: none; text-shadow: 0 0 10px rgb(0 0 0 / .8); transition: opacity 125ms ease, transform 125ms var(--cik); }
+.al span i { font-style: normal; opacity: .6; }
+.al span i:not(:empty)::before { content: ' · '; }
+.al kbd { font: inherit; opacity: .5; margin-left: .55em; font-variant-numeric: tabular-nums; }
+@media (hover: hover) and (pointer: fine) {
+  .al:hover svg { opacity: .95; }
+  .al.kurulur:not([aria-pressed="true"]):hover svg { opacity: .32; }
+  .al:hover span { opacity: .9; transform: none; transition-delay: 250ms; }
+  .tepsi.gezer .al span { transition: none; }
+  .tepsi.calisir:hover { opacity: 1; }
+}
+.al:focus-visible span { opacity: .9; transform: none; transition: none; }
+.termo { display: none; }
+/* Tuşla gelen seçimde geçiş yok. */
+.tepsi.hemen .al svg, .tepsi.hemen .al::after { transition: none; }
+
+/* Sıcaklık: solda dikey çizgi, üstü sıcak. */
+.isi { --boy: min(320px, 46vh); position: fixed; left: calc(env(safe-area-inset-left) + 10px); top: 50%; width: 48px; height: var(--boy); margin-top: calc(var(--boy) / -2); opacity: .5; pointer-events: auto; transition: opacity 220ms ease; }
+.isi.tut, .isi:focus-within:has(:focus-visible) { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .isi:hover { opacity: 1; } }
+#isi { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: pointer; outline: none; }
+#isi::before { content: ''; position: absolute; inset: -22px 0; }
+#isi .yol { position: absolute; left: 21.5px; top: 0; bottom: 0; width: 1px; background: rgb(236 231 222 / .42); }
+#isi .cent { position: absolute; left: 18.5px; bottom: calc(var(--p) * 100%); width: 7px; height: 1px; margin-bottom: -.5px; background: rgb(236 231 222 / .5); }
+#isi .uzun { width: 14px; background: rgb(236 231 222 / .75); }
+#isi .topuz { position: absolute; left: 0; bottom: 0; width: 100%; height: 0; will-change: transform; }
+#isi .topuz i { position: absolute; left: 16px; top: -6px; width: 12px; height: 12px; border-radius: 50%; background: var(--renk, #ece7de); box-shadow: 0 0 0 4px rgb(5 5 6 / .55); transition: transform 260ms var(--cik); }
+#alet .tut .topuz i { transform: scale(1.25); transition-duration: 160ms; }
+#isi:focus-visible .topuz i { box-shadow: 0 0 0 4px rgb(5 5 6 / .55), 0 0 0 5.5px #ece7de; }
+/* Uçlar: kar ve güneş, yanında tek sözcük; sayı yok. Topuz yaklaştıkça yanar (renk ve opaklık `ciz`den, yayla birlikte). */
+.uc { position: absolute; left: 14px; height: 16px; display: flex; align-items: center; gap: 7px; white-space: nowrap; opacity: .62; pointer-events: none; }
+.uc em { font-style: normal; font-weight: 500; font-size: 13px; line-height: 16px; letter-spacing: .02em; text-shadow: 0 0 10px rgb(0 0 0 / .8); }
+.uc svg { display: block; flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.uc.sicak { top: -36px; }
+.uc.soguk { bottom: -36px; }
+/* Oda sıcaklığına dönüş: uzun çentiğin ucunda yazısız nokta; topuz başka yerdeyken. */
+.oda { position: absolute; left: 34px; bottom: calc(var(--p) * 100% - 22px); width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.oda span { position: absolute; left: 4px; top: 19.5px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .6; transition: opacity 140ms ease, transform 160ms var(--cik); }
+@media (hover: hover) and (pointer: fine) { .oda:hover span { opacity: 1; transform: scale(1.4); } }
+.oda:active span { transform: scale(.9); }
+.oda:disabled { pointer-events: none; }
+.oda.yakin span, .oda:disabled span { opacity: 0; }
+.oda.yakin:not(:focus-visible) { pointer-events: none; }
+.oda:focus-visible { box-shadow: inset 0 0 0 1.5px #ece7de; }
+
+/* Aletin ipucu: sayfanınkiyle aynı yer ve ağırlık; ikisi üst üste gelmez. */
+.alet-ipucu { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 80px); margin: 0; padding: 0 20px; box-sizing: border-box; width: max-content; max-width: 100vw; text-align: center; text-wrap: balance; letter-spacing: .01em; pointer-events: none; opacity: 0; transform: translate(-50%, 4px); transition: opacity 200ms ease, transform 200ms var(--cik); text-shadow: 0 0 14px rgb(0 0 0 / .7); }
+.alet-ipucu.acik { opacity: .86; transform: translate(-50%, 0); }
+#ui:has(.alet-ipucu.acik) #ipucu.acik { opacity: 0; }
+
+@media (max-width: 699.98px) {
+  .tepsi { right: auto; left: 50%; top: auto; bottom: calc(env(safe-area-inset-bottom) + 74px); transform: translateX(-50%); flex-direction: row; gap: 8px; }
+  .al svg { filter: drop-shadow(0 0 5px rgb(0 0 0 / .7)); } /* altında boyun ve yaka var */
+  .al::after { left: 20.5px; top: auto; bottom: 3px; }
+  .al span { display: none; }
+  /* Üç simge üst üste, hâline göre biri: soğukta kar, sıcakta güneş, arada termometre. */
+  .termo { display: grid; }
+  .termo i { grid-area: 1 / 1; display: grid; opacity: 0; transform: scale(.9); transition: opacity 180ms ease, transform 180ms var(--cik); }
+  .termo[data-uc="orta"] .orta, .termo[data-uc="soguk"] .soguk, .termo[data-uc="sicak"] .sicak { opacity: 1; transform: none; }
+  .termo:not([data-uc="orta"]) svg { opacity: .85; }
+  .alet-ipucu, #ui:has(#alet):has(#yas) #ipucu { bottom: calc(env(safe-area-inset-bottom) + 130px); }
+  /* Yaş çizgisinin yeri: yüksekliği `src/yas/kaydirici.css` ile bir, iki yanda sözcüklere yer var. */
+  .isi { left: 50%; top: auto; bottom: calc(env(safe-area-inset-bottom) + 18px); width: min(380px, calc(100vw - 172px)); height: 48px; margin: 0; transform: translateX(-50%); opacity: 0; visibility: hidden; transition: opacity 180ms ease, visibility 0s 180ms; }
+  #alet.isida .isi { opacity: 1; visibility: visible; transition: opacity 180ms ease; }
+  #ui:has(#alet.isida) #yas { opacity: 0; visibility: hidden; pointer-events: none; }
+  #isi::before { inset: -6px -22px 0; }
+  #isi .yol { left: 0; right: 0; top: 33px; bottom: auto; width: auto; height: 1px; }
+  #isi .cent { left: calc(var(--p) * 100%); bottom: auto; top: 30px; width: 1px; height: 7px; margin: 0 0 0 -.5px; }
+  #isi .uzun { top: 27px; height: 13px; width: 1px; }
+  #isi .topuz { left: 0; top: 0; bottom: auto; width: 0; height: 100%; }
+  #isi .topuz i { left: -6px; top: 27.5px; }
+  /* Sözler çizginin iki yanında, onunla aynı hizada: simge dışta, sözcük içte. */
+  .uc.soguk, .uc.sicak { top: 25.5px; bottom: auto; left: auto; right: auto; gap: 6px; }
+  .uc.soguk { right: calc(100% + 20px); }
+  .uc.sicak { left: calc(100% + 20px); flex-direction: row-reverse; }
+  .oda { left: calc(var(--p) * 100% - 22px); bottom: auto; top: -20px; }
+  .oda span { left: 19.5px; top: 37px; }
+  #alet.hemen .isi { transition: none; }
+}
+@media (prefers-reduced-motion: reduce) { .al.kurulur[aria-pressed="true"]::after { animation: none; opacity: .45; } .al:active svg, .oda span, .oda:is(:hover, :active) span, .termo i, #alet .tut .topuz i, .al::after, .al span { transform: none; } .alet-ipucu { transform: translate(-50%, 0); } }
