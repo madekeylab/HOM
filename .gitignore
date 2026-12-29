@@ -1,0 +1,6 @@
+data/raw/*
+!data/raw/README.md
+node_modules/
+__pycache__/
+*.blend1
+.cache/

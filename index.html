@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>모란네조각</title>
+<meta name="claude:search" content="모란역 골목을 실제 도로와 건물 배치 그대로 옮긴 파스텔 미니어처 3D 탐험 게임. 공룡 캐릭터 키룡이로 골목을 걸으며 가게를 발견하고 도장을 모으고, 길 안내와 데이트 코스를 만든다. Korean 3D miniature town exploration map game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6EADB">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<link rel="stylesheet" href="src/ui/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="scene" aria-label="모란 골목 3D 지도"></canvas>
+<div id="google" hidden><div class="gwrap"><p id="gnote"></p><iframe id="gframe" title="구글 지도" referrerpolicy="no-referrer-when-downgrade"></iframe></div></div>
+<header id="top">
+  <div class="brand"><b>모란네조각</b><span id="where">골목을 준비하고 있어요</span></div>
+  <div class="seg" role="group" aria-label="지도 보기"><button data-view="aerial" aria-pressed="true">조감</button><button data-view="street" aria-pressed="false">골목</button><button data-view="google" aria-pressed="false">구글</button></div>
+</header>
+<div id="tools">
+  <button id="modeBtn" title="가상 탐험과 GPS 탐험 전환"></button>
+  <button id="centerBtn" aria-label="내 위치로"></button>
+  <button id="setBtn" aria-label="설정"></button>
+</div>
+<section id="nav" hidden aria-live="polite"></section>
+<button id="action" hidden></button>
+<div id="stick" aria-hidden="true"><i></i></div>
+<div id="toast" role="status"></div>
+<aside id="panel" hidden><button id="closePanel" aria-label="닫기"></button><div id="body"></div></aside>
+<nav id="tabs"><button data-tab="map" aria-pressed="true"></button><button data-tab="shops" aria-pressed="false"></button><button data-tab="book" aria-pressed="false"></button><button data-tab="course" aria-pressed="false"></button></nav>
+<a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · Overture Maps</a>
+<div id="splash"><div class="card"><div id="hero"></div><h1>모란네조각</h1><p>실제 모란 골목을 옮긴 미니어처 마을이에요.<br>키룡이와 걸으며 가게를 찾아보세요.</p><div class="bar"><i></i></div><button id="start" class="main" disabled>골목을 펼치는 중</button><small id="basis"></small></div></div>
+<script type="module" src="src/ui/app.js"></script>
+</body>
+</html>

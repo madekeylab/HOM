@@ -1,0 +1,75 @@
+# 개발 안내
+
+## 실행
+정적 파일이라 아무 웹서버로나 열린다. GPS는 HTTPS 또는 localhost에서만 동작한다.
+
+```bash
+npm start
+```
+
+## 자료 → 화면
+```
+data/raw (OSM·Overture 또는 gis/*.shp)
+  └ tools/gis/build_spatial.py      외곽선·도로·보행 그래프·출입구 → data/processed
+      └ tools/blender/build_town.py 외곽선에서 벽·지붕·소품 → .blend, GLB, 배치 정보
+          └ tools/blender/optimize.sh   GLB 경량화
+              └ src/ (Three.js)         화면·이동·길 안내·도장
+```
+
+파이썬 3.13, `pip install bpy duckdb geopandas shapely pyproj pillow numpy scipy` 가 필요하다(`bpy`가 Blender 역할을 한다).
+
+```bash
+python tools/gis/fetch_open_data.py
+```
+```bash
+python tools/gis/build_spatial.py
+```
+```bash
+python tools/blender/build_town.py
+```
+```bash
+sh tools/blender/optimize.sh
+```
+
+캐릭터는 `python tools/blender/build_characters.py`, 바닥 무늬는 `python tools/make_textures.py`.
+
+## 국토교통부 GIS건물통합정보로 바꾸기
+1. 배포처에서 성남시 SHP를 내려받는다(로그인 필요).
+2. `.shp .shx .dbf .prj` 를 `data/raw/gis/` 에 넣는다.
+3. `build_spatial.py` 부터 다시 실행한다.
+
+좌표계는 `.prj`에서 읽고, 없으면 추측하지 않고 멈춘다. 가게는 건물 ID를 다시 연결하므로 `spatial-report.json` 의 `shops` 와 `data/processed/shops.json` 의 `poiToBuildingM` 을 확인한다.
+
+## 좌표
+- 원점: WGS84 37.4308875, 127.131921875 = EPSG:5186 (211675.996, 536841.747)
+- Three.js: X 동쪽, Y 위, Z 남쪽. Blender: X 동쪽, Y 북쪽, Z 위. 모두 1단위 = 1 m
+- `src/navigation/geo.js`: 위경도 ↔ 게임 좌표
+- `data/processed/asset-manifest.json`: 건물 ID → 구역 타일, Blender 외피 메시의 정점 범위, 높이
+- `data/processed/buildings.geojson`: 원본 외곽선과 출처, 높이 추정 여부. `data/provenance.json`: 레이어별 출처·라이선스
+
+외곽선 모서리는 안쪽으로만 둥글린다. 건물·도로의 위치, 각도, 폭은 모양을 위해 바꾸지 않는다.
+
+## 코드
+| 위치 | 역할 |
+|---|---|
+| `src/world` | 렌더링, 카메라, 이동, 점토 재질과 탐험 안개 |
+| `src/navigation` | 좌표, 충돌, 경로 찾기, 음성 안내 |
+| `src/exploration` | 가본 곳 기록 (가상과 GPS를 따로 저장) |
+| `src/shops` | 저장소(`store.js`), 발견·방문·층·공유 규칙(`rules.js`) |
+| `src/stamps`, `src/timeline` | 도장 그림, 코스 이미지 |
+| `src/ui` | 화면과 진행 |
+
+기록은 브라우저 `moran4pc-v1`(localStorage)과 `moran4pc-media`(IndexedDB)에만 저장한다. 모란한조각·모란세조각의 저장소, DB, API는 쓰지 않는다. 서버를 붙일 때는 `store.js` 를 바꾼다.
+
+`data/shops.seed.json` 의 `verified: false` 는 공개 지도에서 온, 현장 확인 전 가게다.
+
+## 시험
+```bash
+npm test
+```
+```bash
+python tests/test_pipeline.py
+```
+```bash
+npm run test:e2e
+```

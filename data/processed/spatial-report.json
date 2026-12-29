@@ -1,0 +1,30 @@
+{
+ "rejected": {
+  "9㎡ 미만": 1
+ },
+ "route_edges_blocked_by_buildings": 2,
+ "buildings": 1187,
+ "sources": {
+  "East-Asia-Buildings(위성추출)": 758,
+  "OpenStreetMap": 429
+ },
+ "height": {
+  "estimated(공개 POI 최소층 반영)": 1,
+  "estimated": 1117,
+  "measured": 69
+ },
+ "roads": 293,
+ "road_width_estimated": 293,
+ "graph_nodes": 937,
+ "graph_edges": 1161,
+ "shops": 12,
+ "roundtrip_max_error_m": 2.636637672334766e-09,
+ "origin_epsg5186": [
+  211675.99612219483,
+  536841.7468836785
+ ],
+ "core": {
+  "radius": 200,
+  "buildings": 278
+ }
+}
