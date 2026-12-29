@@ -1,0 +1,14 @@
+# 서비스에 필요 없는 파일은 공개 주소에 올리지 않는다
+assets/source_blender
+data/raw
+data/provenance.json
+data/shops.seed.json
+data/processed/*.geojson
+data/processed/asset-manifest.json
+data/processed/spatial-report.json
+docs
+supabase
+tests
+tools
+*.md
+package.json
