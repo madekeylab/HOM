@@ -35,3 +35,4 @@ body.busy #action,body.busy #stick{display:none}.pop{animation:pop .45s cubic-be
 
 #stick.off{display:none!important}
 @media(pointer:coarse),(max-width:700px){#action{left:auto;right:16px;transform:none;max-width:calc(100vw - 172px);padding:0 20px;font-size:18px}}
+.kakao{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;border-radius:12px;background:#FEE500;color:#191600;font-size:17px;margin:10px 0}.kakao svg{width:22px;height:22px;fill:#191600}.tag.boss{background:var(--amber);margin-left:6px}.reply button{text-decoration:underline;font-size:13px;min-height:32px;padding:0 6px}

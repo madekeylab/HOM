@@ -56,10 +56,11 @@ sh tools/blender/optimize.sh
 | `src/navigation` | 좌표, 충돌, 경로 찾기, 음성 안내 |
 | `src/exploration` | 가본 곳 기록 (가상과 GPS를 따로 저장) |
 | `src/shops` | 저장소(`store.js`), 발견·방문·층·공유 규칙(`rules.js`) |
+| `src/server` | 로그인, 피드, 점주·관리자 서버 호출 |
 | `src/stamps`, `src/timeline` | 도장 그림, 코스 이미지 |
 | `src/ui` | 화면과 진행 |
 
-기록은 브라우저 `moran4pc-v1`(localStorage)과 `moran4pc-media`(IndexedDB)에만 저장한다. 모란한조각·모란세조각의 저장소, DB, API는 쓰지 않는다. 서버를 붙일 때는 `store.js` 를 바꾼다.
+로그인 전 기록은 브라우저 `moran4pc-v1`(localStorage)과 `moran4pc-media`(IndexedDB)에 저장한다. 모란한조각·모란세조각의 저장소, DB, API는 쓰지 않는다.
 
 `data/shops.seed.json` 의 `verified: false` 는 공개 지도에서 온, 현장 확인 전 가게다.
 
@@ -79,11 +80,20 @@ npm run test:e2e
 sh supabase/tests/run.sh
 ```
 
-## 서버 (만들었고 아직 화면과 연결하지 않음)
-Supabase 프로젝트 `moran4pc` (서울, `https://oozwhvgegpcuasrdadwf.supabase.co`)에 `supabase/migrations` 의 두 파일을 적용했다. `0001` 은 표와 권한, `0002` 는 가게 12곳이다. 다른 프로젝트에는 실행하지 않는다. 가게 등록 신청과 승인, 점주 인증, 이벤트, 피드, 답글, 신고, 방문 도장, 사진 보관함과 권한 규칙이 들어 있다.
+## 서버
+Supabase 프로젝트 `moran4pc` (서울, `https://oozwhvgegpcuasrdadwf.supabase.co`)에 `supabase/migrations` 의 세 파일을 적용했다. `0001` 은 표와 권한, `0002` 는 가게 12곳, `0003` 은 탈퇴다. 다른 프로젝트에는 실행하지 않는다. 가게 등록 신청과 승인, 점주 인증, 이벤트, 피드, 답글, 신고, 방문 도장, 사진 보관함과 권한 규칙이 들어 있다.
 - 가게 승인·점주 승인·글 숨김은 `admins` 표에 있는 계정만 할 수 있다. 첫 관리자는 Supabase SQL 편집기에서 직접 넣는다.
 - 방문 도장은 기기가 보낸 값이라 위조할 수 있다. 할인 같은 혜택의 근거로 쓰지 않는다. GPS 좌표는 저장하지 않는다.
-- 화면 쪽은 아직 `src/shops/store.js` 의 기기 저장만 쓴다.
+- 화면은 `src/server/api.js` 로 연결한다. 로그인하지 않았거나 서버에 닿지 않으면 `store.js` 의 기기 저장으로 움직인다.
+
+### 카카오 로그인 켜기
+1. 카카오 개발자 사이트에서 앱을 만들고, 카카오 로그인을 켠다.
+2. REST API 키의 리다이렉트 URI에 `https://oozwhvgegpcuasrdadwf.supabase.co/auth/v1/callback` 을 넣고 클라이언트 시크릿을 켠다.
+3. 동의항목에서 닉네임과 프로필 사진을 켠다.
+4. Supabase의 Authentication > Sign In / Providers > Kakao에 REST API 키와 시크릿을 넣고, Allow users without an email을 켠다.
+5. Authentication > URL Configuration에 서비스 주소를 Site URL과 Redirect URLs로 넣는다.
+
+켜면 화면의 로그인 버튼은 저절로 나타난다. `KOE205` 오류가 나면 이메일 동의항목 때문이니 비즈 앱으로 바꾸고 `account_email` 을 켠다.
 
 그래픽 방향은 2026-12-29에 승인되었다.
 

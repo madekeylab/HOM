@@ -11,6 +11,7 @@ end $$;
 -- 1 손님, 2 점주, 3 다른 손님, 9 관리자
 insert into auth.users select ('00000000-0000-0000-0000-00000000000' || i)::uuid from unnest(array[1, 2, 3, 9]) i;
 insert into admins values ('00000000-0000-0000-0000-000000000009');
+delete from shops; -- 시험은 가게 하나로 한다
 insert into shops (id, name, cat, building_id, lat, lng, status) values ('a', '가', 'cafe', 'b', 37.43, 127.13, 'approved');
 do $do$
 declare i int; pid uuid; cid uuid; sid text; ins text := $$insert into shops (name, cat, building_id, floor, lat, lng) values ('새 가게', 'bar', 'b', -1, 37.43, 127.13)$$;
@@ -68,4 +69,7 @@ begin
   perform pg_temp.t('1', '방문 날짜·층 인증 위조 불가', $$insert into visits (shop_id, day, floor_verified) values ('a', '2020-01-01', true)$$, 'denied');
   perform pg_temp.t('2', '점주도 남의 방문 기록은 못 봄', 'select count(*) from visits', '0');
   perform pg_temp.t('1', '관리자 명단은 못 봄', 'select count(*) from admins', 'denied');
+  perform pg_temp.t('anon', '로그인 없이 탈퇴 함수 불가', 'select delete_me()', 'denied');
+  perform pg_temp.t('1', '탈퇴', 'select delete_me()', '1');
+  perform pg_temp.t('9', '탈퇴하면 글·답글도 사라지고 다른 사람 글은 남음', 'select count(*) from posts', '1');
 end $do$;
