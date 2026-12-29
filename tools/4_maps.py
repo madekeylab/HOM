@@ -41,7 +41,7 @@ def one(i):
     for t in(3,5,10,14): top=np.maximum(top,np.clip(am-np.roll(am,t,0),0,1)*(1-t/24))
     snow=G(np.clip(up*.75+top,0,1)*(1-.92*np.clip(face*1.3,0,1)),(0,0),1.5)*am
     chin=p[152,1];neck=chin+fw*.12;head=1/(1+np.exp((yy-neck)/(fw*.13)));grab=np.clip(np.maximum(face,np.where(yy<chin+fw*.1,skin,0)),0,1)
-    aux=np.dstack([G(grab,(0,0),2),head,snow]);cv2.imwrite(f'{OUT}/{i}/aux.png',cv2.resize((aux*255).clip(0,255).astype(np.uint8),(256,384),interpolation=cv2.INTER_AREA))
+    aux=np.dstack([G(grab,(0,0),2),head,snow]);cv2.imwrite(f'{OUT}/{i}/zones.png',cv2.resize((aux*255).clip(0,255).astype(np.uint8),(256,384),interpolation=cv2.INTER_AREA))
     # 눈: 감은 사진을 정렬해 조각으로
     x0,y0,x1,y1=box;bw=x1-x0;ed=cv2.resize(cv2.imread(f'eye/{i}.png')[...,:3],(1024,1024));px=np.clip(np.arange(x0,x1),0,W-1);py=np.clip(np.arange(y0,y1),0,H-1);cr=cv2.resize(comp[np.ix_(py,px)],(1024,1024),interpolation=cv2.INTER_CUBIC);L=(lm[:,:2]-[x0,y0])*1024/bw
     msk=np.full((1024,1024),255,np.uint8);msk[:60]=msk[-60:]=0;msk[:,:60]=msk[:,-60:]=0
