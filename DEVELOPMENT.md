@@ -73,3 +73,16 @@ python tests/test_pipeline.py
 ```bash
 npm run test:e2e
 ```
+
+데이터베이스 권한 규칙(임시 PostgreSQL 16에서 실행하고, 외부에 연결하지 않는다)
+```bash
+sh supabase/tests/run.sh
+```
+
+## 서버 (설계만 있고 아직 연결하지 않음)
+`supabase/migrations/0001_moran4pc.sql` 은 **새 Supabase 프로젝트** 전용이다. 가게 등록 신청과 승인, 점주 인증, 이벤트, 피드, 답글, 신고, 방문 도장, 사진 보관함과 권한 규칙이 들어 있다.
+- 가게 승인·점주 승인·글 숨김은 `admins` 표에 있는 계정만 할 수 있다. 첫 관리자는 Supabase SQL 편집기에서 직접 넣는다.
+- 방문 도장은 기기가 보낸 값이라 위조할 수 있다. 할인 같은 혜택의 근거로 쓰지 않는다. GPS 좌표는 저장하지 않는다.
+- 화면 쪽은 아직 `src/shops/store.js` 의 기기 저장만 쓴다.
+
+그래픽 방향은 2026-12-29에 승인되었다.
