@@ -10,7 +10,7 @@
   const URL_ = (CFG.API_URL || '').trim();
   const TOKEN_KEY = 'mk-admin-token';
   const DB_KEY = 'mk-db-v1';
-  const SHEETS = ['products', 'sales', 'requests', 'purchases', 'payments'];
+  const SHEETS = ['products', 'sales', 'requests', 'bookings', 'customers', 'purchases', 'payments'];
   // 고객용 화면에 절대 보내지 않는 항목 (구매가, 구매처 링크 등)
   const PRIVATE_FIELDS = ['cost', 'link', 'linkPdd', 'link1688', 'linkTaobao', 'linkCoupang', 'minStock', 'preferredSite', 'internalMemo'];
 
@@ -72,6 +72,11 @@
     upsert({ sheet, item }) {
       need(SHEETS.includes(sheet), '잘못된 시트');
       const d = db.load(); const list = d[sheet];
+      if (sheet === 'bookings') {
+        const b = Object.assign({}, list.find((x) => x.id === item.id), item);
+        need(/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') && /^\d{2}:\d{2}$/.test(b.time || ''), '예약 날짜와 시간을 확인하세요');
+        need(b.name, '이름을 입력하세요');
+      }
       const now = new Date().toISOString();
       if (item.id) {
         const i = list.findIndex((x) => x.id === item.id);
@@ -108,8 +113,17 @@
       need(item && item.name && item.phone, '이름과 연락처를 입력하세요');
       need(item.agree, '개인정보 수집에 동의해 주세요');
       const d = db.load();
-      const row = Object.assign({}, item, { id: id('R'), createdAt: new Date().toISOString(), status: '접수' });
+      const row = Object.assign({}, item, { id: id('R'), createdAt: new Date().toISOString(), status: '접수', source: String(item.source || '').slice(0, 20) || '홈페이지' });
       d.requests.push(row); db.save(d); return { id: row.id };
+    },
+    importRequests({ items }) {
+      need(Array.isArray(items) && items.length > 0 && items.length <= 1000, '한 번에 1~1000건까지 가져올 수 있습니다');
+      const d = db.load(); const now = new Date().toISOString();
+      items.forEach((it, i) => {
+        need(it.name || it.phone, '이름이나 연락처가 없는 줄이 있습니다');
+        d.requests.push(Object.assign({ createdAt: now, status: '완료', agree: false }, it, { id: id('R') + i.toString(36).padStart(2, '0'), updatedAt: now }));
+      });
+      db.save(d); return { count: items.length };
     },
     createPayment({ productId, qty, customer }) {
       const d = db.load(); const p = d.products.find((x) => x.id === productId);

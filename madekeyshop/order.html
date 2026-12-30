@@ -122,6 +122,9 @@
   qs.getAll('service').forEach((s) => { const el = $(`input[name=services][value="${CSS.escape(s)}"]`); if (el) el.checked = true; });
   if (qs.get('message')) $('#message').value = qs.get('message');
 
+  // 채널별 링크: order.html?from=instagram → 유입 경로가 자동으로 기록됨
+  const source = MK.SOURCE_CODES[(qs.get('from') || '').toLowerCase()] || '홈페이지';
+
   $('#phone').addEventListener('input', (e) => (e.target.value = phoneFmt(e.target.value)));
 
   const checked = (name) => $$(`input[name=${name}]:checked`).map((e) => e.value);
@@ -132,7 +135,7 @@
       name: $('#name').value.trim(), phone: $('#phone').value.trim(),
       services: checked('services'), details: checked('details'),
       product: $('#product').value.trim(), wishDate: $('#wishDate').value, budget: $('#budget').value,
-      contactBy: checked('contactBy')[0] || '', message: $('#message').value.trim(), agree: $('#agree').checked,
+      contactBy: checked('contactBy')[0] || '', message: $('#message').value.trim(), agree: $('#agree').checked, source,
     };
     if (!item.name) { $('#name').focus(); return toast('이름을 입력해 주세요'); }
     if (item.phone.replace(/\D/g, '').length < 9) { $('#phone').focus(); return toast('연락처를 확인해 주세요'); }

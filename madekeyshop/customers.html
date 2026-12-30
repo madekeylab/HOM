@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>고객 · 메이드키 관리</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  tr.row { cursor: pointer; }
+  .nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .nums div { background: var(--soft); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--muted); } .nums b { display: block; font-size: 17px; color: var(--ink); }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div><h1>고객</h1><p>의뢰, 예약, 판매 기록을 연락처로 묶어 보여 줍니다. 따로 등록하지 않아도 됩니다.</p></div>
+  </div>
+  <div class="panel">
+    <div class="toolbar">
+      <input type="search" id="search" placeholder="이름 · 연락처 · 취향 · 의뢰 내용 검색" aria-label="검색">
+      <select id="sort" aria-label="정렬"><option value="last">최근 방문순</option><option value="count">의뢰 많은 순</option><option value="paid">결제 금액순</option></select>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>고객</th><th>최근 기록</th><th class="num">의뢰</th><th class="num">의뢰 결제</th><th class="num">제품 구매</th><th class="num">남은 금액</th><th>취향 · 메모</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="7" class="empty">불러오는 중…</td></tr></tbody>
+    </table></div>
+    <p class="small muted" id="count" style="margin:10px 0 0"></p>
+  </div>
+</main>
+
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/work.js"></script>
+<script>
+(async () => {
+  const { $, $$, esc, num, won, asList, localDate, toast, openModal, guard } = MK;
+  const W = MKW;
+  MK.adminShell('customers.html');
+  await MK.ensureAdmin();
+  let D, list = [];
+  async function load() { D = await W.load(); list = W.buildCustomers(D); render(); }
+  const taste = (c) => (c.card ? [c.card.favSwitch, c.card.favSound, c.card.favLayout, c.card.memo].filter(Boolean).join(' · ') : '');
+  function render() {
+    const q = $('#search').value.trim().toLowerCase(), qd = W.digits(q), s = $('#sort').value;
+    const v = list.filter((c) => !q || (qd.length >= 3 && W.digits(c.phone).includes(qd)) || [c.name, c.phone, taste(c), c.card && c.card.keyboard, ...c.requests.map((r) => `${r.message} ${r.product} ${asList(r.services).join(' ')} ${r.adminMemo || ''}`)].join(' ').toLowerCase().includes(q))
+      .sort((a, b) => (s === 'count' ? b.requests.length - a.requests.length : s === 'paid' ? b.paid + b.bought - a.paid - a.bought : 0) || b.last.localeCompare(a.last));
+    $('#rows').innerHTML = v.length ? v.slice(0, 300).map((c) => `<tr class="row" data-key="${esc(c.key)}">
+      <td style="white-space:nowrap"><button class="link">${esc(c.name || '이름 없음')}</button><div class="cell-sub">${esc(c.phone || '연락처 없음')}</div></td>
+      <td class="small" style="white-space:nowrap">${esc(c.last || '–')}</td><td class="num">${c.requests.length}</td><td class="num">${won(c.paid)}</td><td class="num">${won(c.bought)}</td>
+      <td class="num ${c.owed ? 'neg' : ''}">${c.owed ? won(c.owed) : '–'}</td><td class="small" style="min-width:160px">${esc(taste(c)) || '<span class="muted">–</span>'}</td></tr>`).join('') : `<tr><td colspan="7" class="empty">${list.length ? '조건에 맞는 고객이 없습니다.' : '의뢰나 예약을 등록하면 고객이 자동으로 나타납니다.'}</td></tr>`;
+    $('#count').textContent = v.length > 300 ? `${v.length}명 중 300명을 보여 줍니다. 검색해서 좁혀 보세요.` : `${v.length}명`;
+  }
+  function openCard(c) {
+    const k = c.card || {}, { input, field } = W;
+    const m = openModal(`<h2>${esc(c.name || '이름 없음')} <span class="muted small">${c.phone ? `<a href="tel:${W.digits(c.phone)}">${esc(c.phone)}</a>` : '연락처 없음'}</span></h2>
+      <div class="nums"><div>의뢰<b>${c.requests.length}건</b></div><div>의뢰 결제<b>${won(c.paid)}</b></div><div>제품 구매<b>${won(c.bought)}</b></div><div>남은 금액<b class="${c.owed ? 'neg' : ''}">${won(c.owed)}</b></div></div>
+      <form id="kf"><h3>취향과 정보</h3><div class="form-grid">
+        ${input('kSwitch', '좋아하는 스위치', k.favSwitch)}${input('kSound', '좋아하는 소리', k.favSound)}${input('kLayout', '선호 배열', k.favLayout)}${input('kBoard', '사용 키보드', k.keyboard)}
+        ${input('kJob', '직업', k.job)}${input('kArea', '사는 곳', k.area)}${input('kStamps', '도장', k.stamps, 'type="number" min="0"')}
+        ${field('kMemo', '메모', `<textarea id="kMemo">${esc(k.memo || '')}</textarea>`, 'full')}</div>
+        <div class="actions"><button type="button" id="kNew">새 의뢰</button><button type="button" id="kBook">새 예약</button><span style="flex:1"></span><button class="primary" type="submit">정보 저장</button></div></form>
+      <h3 class="sec">지난 기록</h3>
+      ${[...c.requests.map((r) => ({ d: localDate(r.createdAt), h: `<button class="link" data-r="${esc(r.id)}">${esc(asList(r.services).join(', ') || '의뢰')}</button> ${W.statusTag(r.status)}<div class="cell-sub">${esc([r.product, r.message, num(r.quote) ? won(r.quote) : ''].filter(Boolean).join(' · '))}</div>` })),
+        ...c.bookings.map((b) => ({ d: b.date, h: `<button class="link" data-b="${esc(b.id)}">예약 ${esc(b.time)}</button> ${W.typeTag(b)} ${W.statusTag(b.status)}<div class="cell-sub">${esc(b.memo || '')}</div>` })),
+        ...c.sales.map((s) => ({ d: s.date, h: `${esc(s.productName)} ×${num(s.qty)} <span class="tag">판매</span><div class="cell-sub">${won(s.revenue)} · ${esc(s.channel || '')}</div>` }))]
+        .sort((a, b) => b.d.localeCompare(a.d)).map((x) => `<div class="task" style="grid-template-columns:92px minmax(0,1fr)"><span class="small muted">${esc(x.d)}</span><span class="what">${x.h}</span></div>`).join('') || '<p class="muted small">기록이 없습니다.</p>'}`, { wide: true, confirmClose: true });
+    const q = (s) => m.el.querySelector(s), who = { name: c.name, phone: c.phone };
+    q('#kf').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const item = Object.assign({}, who, { favSwitch: q('#kSwitch').value.trim(), favSound: q('#kSound').value.trim(), favLayout: q('#kLayout').value.trim(), keyboard: q('#kBoard').value.trim(), job: q('#kJob').value.trim(), area: q('#kArea').value.trim(), stamps: q('#kStamps').value === '' ? '' : num(q('#kStamps').value), memo: q('#kMemo').value.trim() });
+      if (k.id) item.id = k.id;
+      const btn = q('[type=submit]'); btn.disabled = true;
+      try { await guard(() => API.call('upsert', { sheet: 'customers', item }), '저장 실패'); m.close(); toast('저장했습니다'); load(); } catch (err) { btn.disabled = false; }
+    });
+    const leave = (fn) => { if (m.isDirty() && !confirm('저장하지 않은 고객 정보가 있습니다. 계속할까요?')) return; m.close(); fn(); };
+    q('#kNew').addEventListener('click', () => leave(() => W.openRequest(who, D, load)));
+    q('#kBook').addEventListener('click', () => leave(() => W.openBooking(who, D, load)));
+    m.el.addEventListener('click', (e) => {
+      const x = e.target.closest('[data-r],[data-b]'); if (!x) return;
+      leave(() => (x.dataset.r ? W.openRequest(D.requests.find((r) => r.id === x.dataset.r), D, load) : W.openBooking(D.bookings.find((b) => b.id === x.dataset.b), D, load)));
+    });
+  }
+  $('#search').addEventListener('input', render); $('#sort').addEventListener('change', render);
+  $('#rows').addEventListener('click', (e) => { const tr = e.target.closest('tr.row'); if (tr) openCard(list.find((c) => c.key === tr.dataset.key)); });
+  load();
+})();
+</script>
+</body>
+</html>

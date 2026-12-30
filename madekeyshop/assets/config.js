@@ -20,6 +20,9 @@ window.MK_CONFIG = {
   CONTACT_KAKAO: '',
   SHOP_ADDRESS: '',
 
+  // 리뷰 요청 문구에 넣을 주소 (네이버 플레이스 리뷰 링크 등). 비워 두면 주소 없이 문구만 나옵니다.
+  REVIEW_URL: '',
+
   // 택배 배송비 (원). 0이면 무료배송.
   SHIPPING_FEE: 3500,
 };

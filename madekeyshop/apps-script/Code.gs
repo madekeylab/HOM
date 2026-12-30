@@ -2,14 +2,16 @@
  * 메이드키 서버 (Google Apps Script)
  *
  * 하는 일
- *  - 구글 시트를 데이터베이스로 사용 (제품 / 판매 / 주문의뢰 / 발주 / 결제 시트)
+ *  - 구글 시트를 데이터베이스로 사용 (제품 / 판매 / 주문의뢰 / 예약 / 고객 / 발주 / 결제 시트)
  *  - 주문의뢰가 들어오면 시트에 저장하고, 드라이브 MadeKey/주문의뢰/메이드키_주문의뢰.xlsx 를 새로 만듦
+ *  - 예약을 구글 캘린더에 등록 (휴대폰 캘린더 앱이 방문 전에 알림)
+ *  - 새 주문의뢰와 매일 아침 할 일을 이메일로 알림
  *  - 제품 사진을 드라이브 MadeKey/사진 폴더에 저장
  *  - 토스페이먼츠 결제 승인(시크릿 키는 여기서만 사용) 후 재고 차감 · 판매 기록
  *
  * 설치: docs/설치가이드.md 참고
  *  1) 구글 시트 새로 만들기 → 확장 프로그램 → Apps Script → 이 파일 내용 붙여넣기
- *  2) 프로젝트 설정 → 스크립트 속성: ADMIN_PASSWORD (필수), TOSS_SECRET_KEY (결제 시)
+ *  2) 프로젝트 설정 → 스크립트 속성: ADMIN_PASSWORD (필수), NOTIFY_EMAIL (이메일 알림), TOSS_SECRET_KEY (결제 시)
  *  3) 편집기에서 setup 함수 한 번 실행 (권한 허용)
  *  4) 배포 → 새 배포 → 웹 앱 (실행: 나, 액세스: 모든 사용자) → URL을 assets/config.js의 API_URL에
  *
@@ -23,9 +25,13 @@ const CONFIG = {
   REQUEST_XLSX_NAME: '메이드키_주문의뢰.xlsx',
   EXPORT_REQUESTS_XLSX: true,         // 주문의뢰 접수 때마다 엑셀 파일 새로 만들기
   MAX_IMAGE_BYTES: 5 * 1024 * 1024,
+  CALENDAR_SYNC: true,                // 예약을 구글 캘린더에도 등록
+  CALENDAR_NAME: '메이드키 예약',      // 없으면 새로 만듦
+  REMIND_MINUTES: [60, 10],           // 예약 몇 분 전에 휴대폰으로 알릴지
+  DAILY_REPORT_HOUR: 9,               // 매일 할 일 메일을 보내는 시각 (9 = 오전 9시대)
 };
 
-const SHEETS = { products: '제품', sales: '판매', requests: '주문의뢰', purchases: '발주', payments: '결제' };
+const SHEETS = { products: '제품', sales: '판매', requests: '주문의뢰', bookings: '예약', customers: '고객', purchases: '발주', payments: '결제' };
 
 // 시트 맨 윗줄에 보이는 한글 제목 (키 → 제목)
 const LABELS = {
@@ -43,26 +49,35 @@ const LABELS = {
   // 주문의뢰
   phone: '연락처', services: '서비스 종류', details: '세부 서비스', product: '관련 제품', wishDate: '희망 일정', budget: '예산',
   contactBy: '연락 방법', message: '요청사항', agree: '개인정보 동의', status: '상태', adminMemo: '관리자 메모',
+  source: '유입 경로', dueDate: '완료 예정일', followUpDate: '다음 연락일', followUpNote: '연락할 내용',
+  quote: '견적 금액', deposit: '선금', balance: '받은 잔금', checks: '검사·마무리', doneAt: '완료일시',
+  // 예약
+  time: '시간', duration: '소요 시간(분)', type: '예약 종류', people: '인원', requestId: '주문의뢰 ID', eventId: '캘린더 ID',
+  // 고객
+  favSwitch: '좋아하는 스위치', favSound: '좋아하는 소리', favLayout: '선호 배열', keyboard: '사용 키보드', job: '직업', area: '사는 곳', stamps: '도장',
   // 발주
   site: '구매처', unitCny: '위안 단가', shipping: '배송비', url: '주문 링크', receivedAt: '입고일시',
   // 결제
   amount: '결제 금액', customerName: '고객명', customerPhone: '고객 연락처', delivery: '수령 방법', address: '주소',
   paymentKey: '결제키', method: '결제 수단', approvedAt: '승인일시', failReason: '실패 사유',
 };
-const LABEL_OVERRIDES = { sales: { cost: '원가', date: '판매일' }, purchases: { unitCost: '개당 원가(원)', date: '발주일' }, requests: { createdAt: '접수일시' } };
+const LABEL_OVERRIDES = { sales: { cost: '원가', date: '판매일' }, purchases: { unitCost: '개당 원가(원)', date: '발주일' }, requests: { createdAt: '접수일시' }, bookings: { date: '예약일' } };
 
 // 시트별 기본 열 순서 (나머지는 처음 쓰일 때 오른쪽에 추가)
 const BASE_COLUMNS = {
   products: ['id', 'category', 'name', 'brand', 'cost', 'price', 'stock', 'minStock', 'showroom', 'preferredSite', 'linkPdd', 'link1688', 'linkTaobao', 'linkCoupang', 'link', 'photo', 'description', 'internalMemo', 'createdAt', 'updatedAt'],
   sales: ['date', 'productName', 'category', 'qty', 'unitPrice', 'revenue', 'unitCost', 'cost', 'margin', 'channel', 'customer', 'memo', 'orderId', 'productId', 'id', 'createdAt'],
-  requests: ['createdAt', 'status', 'name', 'phone', 'services', 'details', 'product', 'wishDate', 'budget', 'contactBy', 'message', 'adminMemo', 'agree', 'id', 'updatedAt'],
+  requests: ['createdAt', 'status', 'name', 'phone', 'services', 'details', 'product', 'wishDate', 'budget', 'contactBy', 'message', 'adminMemo', 'agree', 'id', 'updatedAt',
+    'source', 'dueDate', 'followUpDate', 'followUpNote', 'quote', 'deposit', 'balance', 'checks', 'doneAt'],
+  bookings: ['date', 'time', 'duration', 'type', 'status', 'name', 'phone', 'people', 'source', 'memo', 'requestId', 'eventId', 'id', 'createdAt', 'updatedAt'],
+  customers: ['name', 'phone', 'favSwitch', 'favSound', 'favLayout', 'keyboard', 'job', 'area', 'stamps', 'memo', 'id', 'createdAt', 'updatedAt'],
   purchases: ['date', 'productName', 'site', 'qty', 'unitCny', 'unitCost', 'shipping', 'status', 'url', 'memo', 'receivedAt', 'productId', 'id', 'createdAt', 'updatedAt'],
   payments: ['createdAt', 'status', 'id', 'productName', 'qty', 'unitPrice', 'shipping', 'amount', 'customerName', 'customerPhone', 'delivery', 'address', 'memo', 'method', 'approvedAt', 'paymentKey', 'failReason', 'productId'],
 };
 
 const NUMERIC = ['cost', 'price', 'stock', 'minStock', 'force', 'actuationForce', 'bottomOut', 'springLength', 'qty', 'unitPrice', 'unitCost',
-  'revenue', 'margin', 'unitCny', 'shipping', 'amount'];
-const LISTS = ['services', 'details', 'mods'];
+  'revenue', 'margin', 'unitCny', 'shipping', 'amount', 'quote', 'deposit', 'balance', 'duration', 'people', 'stamps'];
+const LISTS = ['services', 'details', 'mods', 'checks'];
 const BOOLS = ['showroom', 'agree'];
 // 시트에는 한글로 보이게 저장하는 값
 const VALUE_MAPS = {
@@ -104,8 +119,9 @@ function handle_(action, d) {
   switch (action) {
     case 'ping': return true;
     case 'list': return readAll_(sheetKey_(d.sheet)).map(clean_);
-    case 'upsert': return clean_(upsert_(sheetKey_(d.sheet), d.item || {}));
-    case 'remove': return remove_(sheetKey_(d.sheet), d.id);
+    case 'upsert': return d.sheet === 'bookings' ? saveBooking_(d.item || {}) : clean_(upsert_(sheetKey_(d.sheet), d.item || {}));
+    case 'remove': if (d.sheet === 'bookings') removeBookingEvent_(d.id); return remove_(sheetKey_(d.sheet), d.id);
+    case 'importRequests': return importRequests_(d);
     case 'uploadImage': return uploadImage_(d);
     case 'recordSale': return clean_(applySale_(d));
     case 'cancelSale': return cancelSale_(d);
@@ -136,13 +152,111 @@ function submitRequest_(d) {
     id: newId_('R'), createdAt: now_(), status: '접수',
     name: str_(it.name), phone: str_(it.phone), services: list_(it.services), details: list_(it.details),
     product: str_(it.product), wishDate: str_(it.wishDate), budget: str_(it.budget), contactBy: str_(it.contactBy),
-    message: str_(it.message), agree: true,
+    message: str_(it.message), agree: true, source: str_(it.source).slice(0, 20) || '홈페이지',
   };
   insert_('requests', row);
   if (CONFIG.EXPORT_REQUESTS_XLSX) {
     try { exportRequestsXlsx_(); } catch (err) { console.error('엑셀 저장 실패', err); } // 접수 자체는 성공 처리
   }
+  notify_('새 주문의뢰: ' + row.name, [
+    row.name + ' · ' + row.phone, '서비스: ' + row.services.concat(row.details).join(', '),
+    '유입 경로: ' + row.source, '희망 일정: ' + (row.wishDate || '없음'), '', row.message,
+  ].join('\n'));
   return { id: row.id };
+}
+
+/** 예전 기록 여러 건을 한 번에 추가 (주문의뢰 화면의 '기존 기록 가져오기') */
+function importRequests_(d) {
+  const items = Array.isArray(d.items) ? d.items : [];
+  need_(items.length > 0 && items.length <= 1000, '한 번에 1~1000건까지 가져올 수 있습니다');
+  const rows = items.map(function (it, i) {
+    need_(it.name || it.phone, '이름이나 연락처가 없는 줄이 있습니다');
+    return Object.assign({ createdAt: now_(), status: '완료', agree: false }, it, { id: newId_('R') + i.toString(36).padStart(2, '0'), updatedAt: now_() });
+  });
+  insertMany_('requests', rows);
+  return { count: rows.length };
+}
+
+// ===================== 예약 · 캘린더 =====================
+function saveBooking_(item) {
+  const cur = item.id ? find_(readAll_('bookings'), item.id) : null;
+  const b = Object.assign({}, cur || {}, item);
+  need_(/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') && /^\d{2}:\d{2}$/.test(b.time || ''), '예약 날짜와 시간을 확인하세요');
+  need_(b.name, '이름을 입력하세요');
+  const saved = upsert_('bookings', item);
+  let calendarError = '';
+  if (CONFIG.CALENDAR_SYNC) {
+    // 캘린더가 실패해도 예약 저장은 유지하고, 화면에 이유를 알림
+    try {
+      const eventId = syncBookingEvent_(saved);
+      if (eventId !== (saved.eventId || '')) { saved.eventId = eventId; write_('bookings', saved); }
+    } catch (err) { console.error('캘린더 등록 실패', err); calendarError = String(err && err.message || err); }
+  }
+  const out = clean_(saved);
+  if (calendarError) out.calendarError = calendarError;
+  return out;
+}
+
+function calendar_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('CALENDAR_ID');
+  if (id) { const c = CalendarApp.getCalendarById(id); if (c) return c; }
+  const c = CalendarApp.getOwnedCalendarsByName(CONFIG.CALENDAR_NAME)[0] || CalendarApp.createCalendar(CONFIG.CALENDAR_NAME, { timeZone: 'Asia/Seoul' });
+  props.setProperty('CALENDAR_ID', c.getId());
+  return c;
+}
+
+/** 예약 내용에 맞게 캘린더 일정을 만들거나 고치고 일정 ID를 돌려줌. 취소된 예약은 일정을 지움 */
+function syncBookingEvent_(b) {
+  const cal = calendar_();
+  let ev = b.eventId ? cal.getEventById(b.eventId) : null;
+  if (b.status === '취소') { if (ev) ev.deleteEvent(); return ''; }
+  const start = new Date(b.date + 'T' + b.time + ':00+09:00');
+  const end = new Date(start.getTime() + (num_(b.duration) || 60) * 60000);
+  const title = '[' + (b.type || '예약') + '] ' + b.name + (num_(b.people) > 1 ? ' ' + num_(b.people) + '명' : '');
+  const desc = [b.phone, b.source, b.memo].filter(String).join('\n');
+  if (ev) { ev.setTitle(title); ev.setTime(start, end); ev.setDescription(desc); }
+  else {
+    ev = cal.createEvent(title, start, end, { description: desc });
+    ev.removeAllReminders();
+    CONFIG.REMIND_MINUTES.forEach(function (m) { ev.addPopupReminder(m); });
+  }
+  return ev.getId();
+}
+
+function removeBookingEvent_(id) {
+  const b = find_(readAll_('bookings'), id);
+  if (!b || !b.eventId) return;
+  try { const ev = calendar_().getEventById(b.eventId); if (ev) ev.deleteEvent(); } catch (err) { console.error('캘린더 삭제 실패', err); }
+}
+
+// ===================== 이메일 알림 =====================
+function notify_(subject, body) {
+  const to = PropertiesService.getScriptProperties().getProperty('NOTIFY_EMAIL');
+  if (!to) return false;
+  try { MailApp.sendEmail(to, '[메이드키] ' + subject, body); return true; } catch (err) { console.error('메일 발송 실패', err); return false; }
+}
+
+/** 매일 아침 자동 실행 (setup에서 등록): 오늘 예약, 연락할 고객, 완료 예정, 미수금. assets/work.js의 tasks와 규칙을 같게 유지 */
+function dailyReport() {
+  const t = today_(), OPEN = ['접수', '상담중', '작업중'];
+  const reqs = readAll_('requests').filter(function (r) { return r.status !== '취소'; });
+  const books = readAll_('bookings').filter(function (b) { return b.status === '예정'; });
+  const owed = function (r) { return Math.max(0, num_(r.quote) - num_(r.deposit) - num_(r.balance)); };
+  const who = function (x) { return x.name + (x.phone ? ' ' + x.phone : ''); };
+  const sections = [
+    ['오늘 예약', books.filter(function (b) { return b.date === t; }).sort(function (a, b) { return a.time < b.time ? -1 : 1; })
+      .map(function (b) { return b.time + ' ' + b.type + ' · ' + who(b) + (b.memo ? ' · ' + b.memo : ''); })],
+    ['방문 확인이 안 된 지난 예약', books.filter(function (b) { return b.date < t; }).map(function (b) { return b.date + ' ' + who(b); })],
+    ['연락할 고객', reqs.filter(function (r) { return r.followUpDate && r.followUpDate <= t; })
+      .map(function (r) { return who(r) + ' · ' + (r.followUpNote || '연락하기') + (r.followUpDate < t ? ' (' + r.followUpDate + '부터 밀림)' : ''); })],
+    ['완료 예정', reqs.filter(function (r) { return OPEN.indexOf(r.status) >= 0 && r.dueDate && r.dueDate <= t; })
+      .map(function (r) { return who(r) + ' · ' + list_(r.services).join(', ') + (r.dueDate < t ? ' (' + r.dueDate + ' 예정, 지남)' : ''); })],
+    ['아직 확인하지 않은 의뢰', reqs.filter(function (r) { return r.status === '접수'; }).map(function (r) { return who(r) + ' · ' + list_(r.services).join(', '); })],
+    ['완료했지만 받을 돈이 남은 의뢰', reqs.filter(function (r) { return r.status === '완료' && owed(r) > 0; }).map(function (r) { return who(r) + ' · ' + owed(r) + '원'; })],
+  ].filter(function (s) { return s[1].length; });
+  if (!sections.length) return false;
+  return notify_(t + ' 할 일', sections.map(function (s) { return '■ ' + s[0] + ' (' + s[1].length + ')\n' + s[1].map(function (l) { return '- ' + l; }).join('\n'); }).join('\n\n'));
 }
 
 function applySale_(d) {
@@ -382,11 +496,29 @@ function write_(key, obj) {
 function insert_(key, obj) {
   const h = ensureColumns_(key, obj);
   const row = h.sh.getLastRow() + 1;
+  ensureRows_(h.sh, row);
   const values = h.keys.map(function (k) { return k in obj ? encode_(k, obj[k]) : ''; });
   const formats = h.keys.map(function (k) { return format_(k); });
   h.sh.getRange(row, 1, 1, values.length).setNumberFormats([formats]).setValues([values]);
   obj._row = row;
   return obj;
+}
+
+/** 시트의 줄이 모자라면 늘림 (기본 1000줄을 넘으면 쓰기가 실패하므로) */
+function ensureRows_(sh, last) {
+  const max = sh.getMaxRows();
+  if (last > max) sh.insertRowsAfter(max, last - max + 200);
+}
+
+function insertMany_(key, list) {
+  const all = Object.assign.apply(null, [{}].concat(list));
+  const h = ensureColumns_(key, all);
+  const values = list.map(function (o) { return h.keys.map(function (k) { return k in o ? encode_(k, o[k]) : ''; }); });
+  const formats = h.keys.map(function (k) { return format_(k); });
+  const first = h.sh.getLastRow() + 1;
+  ensureRows_(h.sh, first + list.length - 1);
+  h.sh.getRange(first, 1, list.length, h.keys.length)
+    .setNumberFormats(list.map(function () { return formats; })).setValues(values);
 }
 
 function upsert_(key, item) {
@@ -420,6 +552,7 @@ function encode_(k, v) {
 }
 
 function decode_(k, v) {
+  if (v instanceof Date && k === 'time') return Utilities.formatDate(v, ss_().getSpreadsheetTimeZone(), 'HH:mm'); // 시트에 직접 입력한 시간
   if (v instanceof Date) return /At$/.test(k) ? v.toISOString() : Utilities.formatDate(v, 'Asia/Seoul', 'yyyy-MM-dd');
   if (LISTS.indexOf(k) >= 0) return list_(v);
   if (BOOLS.indexOf(k) >= 0) return !(v === false || String(v).toUpperCase() === 'FALSE');
@@ -467,6 +600,11 @@ function setup() {
   console.log('드라이브 폴더: ' + root.getUrl());
   console.log(props.getProperty('ADMIN_PASSWORD') ? '✓ ADMIN_PASSWORD 설정됨' : '✗ ADMIN_PASSWORD가 없습니다. 프로젝트 설정 → 스크립트 속성에서 추가하세요.');
   console.log(props.getProperty('TOSS_SECRET_KEY') ? '✓ TOSS_SECRET_KEY 설정됨' : '- TOSS_SECRET_KEY 없음 (온라인 결제를 쓸 때 추가)');
+  console.log(props.getProperty('NOTIFY_EMAIL') ? '✓ NOTIFY_EMAIL 설정됨' : '- NOTIFY_EMAIL 없음 (이메일 알림을 받으려면 추가)');
+  if (CONFIG.CALENDAR_SYNC) console.log('예약 캘린더: ' + calendar_().getName());
+  // 매일 아침 할 일 메일 (다시 실행해도 하나만 유지)
+  ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === 'dailyReport') ScriptApp.deleteTrigger(tr); });
+  ScriptApp.newTrigger('dailyReport').timeBased().everyDays(1).atHour(CONFIG.DAILY_REPORT_HOUR).inTimezone('Asia/Seoul').create();
   // 외부 요청 권한을 미리 받아 둠 (엑셀 변환, 결제 승인에 필요)
   UrlFetchApp.fetch('https://www.google.com', { muteHttpExceptions: true });
   console.log('설치 완료. 이제 배포 → 새 배포 → 웹 앱으로 배포하세요.');

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>예약·일정 · 메이드키 관리</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .sched { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+  .sched .panel + .panel { margin-top: 0; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+  .cal > * { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .cal .h { padding: 6px; font-size: 12px; color: var(--muted); text-align: center; }
+  .day { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; border-radius: 0; border-width: 0 1px 1px 0; min-height: 104px; padding: 6px; text-align: left; white-space: normal; vertical-align: top; overflow: hidden; }
+  .day.out { background: #faf9f6; color: var(--muted); }
+  .day .d { display: inline-grid; align-self: flex-start; place-items: center; min-width: 24px; height: 24px; font-size: 13px; border-radius: 12px; }
+  .day.today .d { background: var(--ink); color: #fff; }
+  .day.sel { box-shadow: inset 0 0 0 2px var(--accent); }
+  .ev { display: block; font-size: 12px; line-height: 1.35; padding: 2px 5px; margin-top: 3px; border-radius: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ev.off { text-decoration: line-through; opacity: .6; }
+  .ev.todo { border: 1px dashed var(--muted); color: var(--muted); }
+  .cnt { display: none; }
+  .nav { display: flex; align-items: center; gap: 8px; } .nav h2 { min-width: 112px; text-align: center; margin: 0; }
+  @media (max-width: 960px) { .sched { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 620px) { .day { min-height: 54px; padding: 4px; text-align: center; } .day .d { align-self: center; } .ev { display: none; } .cnt { display: block; font-size: 11px; font-weight: 700; color: var(--accent); } .sched .panel { padding: 12px; } }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div><h1>예약·일정</h1><p id="syncNote"></p></div>
+    <button class="primary" id="newBtn">새 예약</button>
+  </div>
+  <div class="sched">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="nav"><button id="prev" aria-label="이전 달">‹</button><h2 id="month"></h2><button id="next" aria-label="다음 달">›</button><button id="todayBtn">오늘</button></div>
+        <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="showTodo" checked> 완료 예정 · 연락일 표시</label>
+      </div>
+      <div class="cal" id="cal"></div>
+    </div>
+    <div class="panel"><div class="panel-head"><h2 id="selTitle"></h2><button class="sm" id="addHere">이 날 예약 추가</button></div><div id="agenda"></div></div>
+  </div>
+</main>
+
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/work.js"></script>
+<script>
+(async () => {
+  const { $, esc, num, pad, asList, todayISO, toast } = MK;
+  const W = MKW;
+  MK.adminShell('schedule.html');
+  $('#syncNote').textContent = API.mode === 'remote' ? '예약은 구글 캘린더 "메이드키 예약"에도 등록되어 방문 60분, 10분 전에 휴대폰으로 알려 줍니다.' : '데모 모드에서는 구글 캘린더 알림이 연결되지 않습니다.';
+  await MK.ensureAdmin();
+  let D = { requests: [], bookings: [], customers: [], sales: [] };
+  let sel = W.isDate(location.hash.slice(1)) ? location.hash.slice(1) : todayISO(), ym = sel.slice(0, 7);
+  async function load() { D = await W.load(); render(); }
+
+  const todos = (day) => D.requests.filter((r) => r.status !== '취소').flatMap((r) => [
+    r.dueDate === day && W.OPEN.includes(r.status) && { r, label: '완료 예정', text: asList(r.services).join(', ') },
+    r.followUpDate === day && { r, label: '연락', text: r.followUpNote || '연락하기' },
+  ]).filter(Boolean);
+
+  function render() {
+    const [y, mo] = ym.split('-').map(Number), first = `${ym}-01`, offset = new Date(y, mo - 1, 1).getDay();
+    const weeks = Math.ceil((offset + new Date(y, mo, 0).getDate()) / 7), todo = $('#showTodo').checked, today = todayISO();
+    $('#month').textContent = `${y}년 ${mo}월`;
+    $('#cal').innerHTML = [...'일월화수목금토'].map((d) => `<div class="h">${d}</div>`).join('') + Array.from({ length: weeks * 7 }, (_, i) => {
+      const day = W.addDays(first, i - offset), bs = D.bookings.filter((b) => b.date === day).sort(W.byTime), ts = todo ? todos(day) : [];
+      const evs = [...bs.map((b) => `<span class="ev${b.status === '취소' || b.status === '노쇼' ? ' off' : ''}" style="background:${W.typeOf(b).color}1f;color:${W.typeOf(b).color}">${esc(b.time)} ${esc(b.name)}</span>`), ...ts.map((t) => `<span class="ev todo">${t.label} ${esc(t.r.name)}</span>`)];
+      const n = bs.filter((b) => b.status !== '취소').length + ts.length;
+      return `<button class="day${day.slice(0, 7) === ym ? '' : ' out'}${day === today ? ' today' : ''}${day === sel ? ' sel' : ''}" data-day="${day}" aria-label="${W.fmtDay(day)}, 일정 ${n}건"><span class="d">${+day.slice(8)}</span>${evs.slice(0, 3).join('')}${evs.length > 3 ? `<span class="ev">외 ${evs.length - 3}건</span>` : ''}${n ? `<span class="cnt">${n}건</span>` : ''}</button>`;
+    }).join('');
+    const bs = D.bookings.filter((b) => b.date === sel).sort(W.byTime), ts = todos(sel);
+    $('#selTitle').textContent = W.fmtDay(sel);
+    $('#agenda').innerHTML = (bs.map((b) => `<div class="task"><span class="when">${esc(b.time)}<br><span class="small muted">~${W.endTime(b)}</span></span>
+        <span class="what"><button class="link" data-b="${esc(b.id)}">${esc(b.name)}</button>${num(b.people) > 1 ? ` ${num(b.people)}명` : ''} ${W.typeTag(b)} ${b.status !== '예정' ? W.statusTag(b.status) : ''}<div class="cell-sub">${esc([b.phone, b.memo].filter(Boolean).join(' · '))}</div></span>
+        <span class="do">${b.status === '예정' ? `<button class="sm" data-done="${esc(b.id)}">방문완료</button>` : ''}</span></div>`).join('')
+      + ts.map((t) => `<div class="task"><span class="when small">${t.label}</span><span class="what"><button class="link" data-r="${esc(t.r.id)}">${esc(t.r.name)}</button><div class="cell-sub">${esc(t.text)}</div></span></div>`).join(''))
+      || '<p class="empty">이 날은 일정이 없습니다.</p>';
+  }
+  const go = (n) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); ym = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; render(); };
+  $('#prev').addEventListener('click', () => go(-1)); $('#next').addEventListener('click', () => go(1));
+  $('#todayBtn').addEventListener('click', () => { sel = todayISO(); ym = sel.slice(0, 7); render(); });
+  $('#showTodo').addEventListener('change', render);
+  $('#cal').addEventListener('click', (e) => { const b = e.target.closest('[data-day]'); if (b) { sel = b.dataset.day; ym = sel.slice(0, 7); render(); $(`[data-day="${sel}"]`).focus(); } });
+  const add = () => W.openBooking({ date: sel }, D, load);
+  $('#newBtn').addEventListener('click', add); $('#addHere').addEventListener('click', add);
+  $('#agenda').addEventListener('click', async (e) => {
+    const x = e.target.closest('[data-b],[data-r],[data-done]'); if (!x) return;
+    if (x.dataset.b) W.openBooking(D.bookings.find((b) => b.id === x.dataset.b), D, load);
+    if (x.dataset.r) W.openRequest(D.requests.find((r) => r.id === x.dataset.r), D, load);
+    if (x.dataset.done) { x.disabled = true; try { const s = await W.saveBooking({ id: x.dataset.done, status: '방문완료' }); if (!s.calendarError) toast('방문완료로 바꿨습니다'); } finally { load(); } }
+  });
+  load();
+})();
+</script>
+</body>
+</html>

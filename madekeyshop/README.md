@@ -1,13 +1,16 @@
 # 메이드키 관리 프로그램 (madekeyshop)
 
-키보드 매장 메이드키의 주문의뢰 · 재고 · 판매/매출 · 재주문 · 쇼룸/결제를 한 곳에서 관리하는 웹 프로그램입니다.
+키보드 매장 메이드키의 의뢰 · 예약 · 고객 · 재고 · 판매/매출 · 재주문 · 쇼룸/결제를 한 곳에서 관리하는 웹 프로그램입니다.
 설치 없이 브라우저로 열어 쓰는 HTML 파일들과, 데이터를 구글 시트·드라이브에 저장하는 Google Apps Script 서버로 되어 있습니다.
 
 ## 페이지
 
 | 페이지 | 파일 | 누가 | 하는 일 |
 |---|---|---|---|
-| 대시보드 | `index.html` | 사장님 | 오늘/이번 달 매출, 재고 부족, 새 주문의뢰 목록과 상태 관리 |
+| 오늘 | `index.html` | 사장님 | 오늘 예약, 연락할 고객, 완료 예정, 새 의뢰, 미수금, 매출 |
+| 의뢰 | `requests.html` | 사장님 | 의뢰 등록 · 상태 · 견적/선금/잔금 · 검사 항목, 문자 문구, 채널별 접수 링크, 기존 기록 가져오기 |
+| 예약 · 일정 | `schedule.html` | 사장님 | 달력, 예약 등록(시간 겹침 표시), 완료 예정일과 연락일 표시 |
+| 고객 | `customers.html` | 사장님 | 연락처로 묶은 의뢰 · 예약 · 구매 이력, 취향, 도장 |
 | 재고 현황 | `inventory.html` | 사장님 | 키캡 · 스위치 · 완제품 키보드 · 커스텀 키보드 등록/수정, 사진, 구매처 링크 |
 | 판매 · 매출 | `sales.html` | 사장님 | 판매 등록(재고 자동 차감), 제품별 매출 · 원가 · 마진 · 재고 |
 | 재주문 · 발주 | `restock.html` | 사장님 | 재고 부족 제품을 핀둬둬 · 1688 · 타오바오 · 쿠팡에서 바로 열기, 발주 기록, 입고 처리(재고 자동 증가) |
@@ -36,17 +39,20 @@
 
 ```
 madekeyshop/
-├─ index.html, inventory.html, sales.html, restock.html   관리자 페이지
+├─ index.html, requests.html, schedule.html, customers.html,
+│  inventory.html, sales.html, restock.html   관리자 페이지
 ├─ order.html, showroom.html, pay-success.html, pay-fail.html   고객 페이지
 ├─ assets/
 │  ├─ config.js     ← 설정 (API 주소, 결제 키, 매장 연락처, 배송비)
 │  ├─ api.js        데이터 연결 (구글 서버 / 데모 모드)
 │  ├─ common.js     서비스 목록, 제품 분류와 항목, 구매처 정의, 공통 기능
+│  ├─ work.js       의뢰서 · 예약 창, 할 일 계산, 문자 문구, 예약 종류 · 검사 항목 목록
 │  └─ style.css     공통 디자인
 ├─ apps-script/
 │  ├─ Code.gs        구글 서버 코드
 │  └─ appsscript.json  서버 권한·배포 설정
 ├─ samples/sample-data.js   데모용 예시 데이터
+├─ tests/server.test.js     서버 시험 (node --test tests/server.test.js)
 └─ docs/
    ├─ 설치가이드.md     구글 연동 · 결제 · 웹에 올리기
    ├─ 구매처_가이드.md   핀둬둬 · 1688 · 타오바오 · 쿠팡 재주문 방법과 한계
@@ -56,6 +62,8 @@ madekeyshop/
 ## 자주 바꾸는 것
 
 - **서비스 종류 / 세부 서비스 / 커스텀 항목 / 스위치 종류** → `assets/common.js` 맨 위의 목록을 고치면 모든 페이지에 반영됩니다.
+- **예약 종류 / 검사 항목 / 문자 문구** → `assets/work.js` 맨 위 목록과 `messages`.
+- **예약 알림 시각 / 아침 메일 시각** → `apps-script/Code.gs`의 `CONFIG.REMIND_MINUTES`, `DAILY_REPORT_HOUR`.
 - **배송비** → `assets/config.js`의 `SHIPPING_FEE`와 `apps-script/Code.gs`의 `CONFIG.SHIPPING_FEE`를 같이 바꾸세요. 실제 결제 금액은 서버 값으로 계산됩니다.
 - **매장 연락처** → `assets/config.js`의 `CONTACT_PHONE`, `CONTACT_KAKAO`, `SHOP_ADDRESS`.
 

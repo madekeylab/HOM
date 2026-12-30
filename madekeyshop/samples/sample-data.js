@@ -36,9 +36,11 @@ window.MK_SAMPLE = function () {
   ];
 
   const requests = [
-    { id: 'R-1', createdAt: iso(0, 11), status: '접수', name: '박예시', phone: '010-0000-0003', services: ['윤활', '청소'], details: ['풀윤활', '기판청소'], product: '', wishDate: day(-3), budget: '10만원 이하', contactBy: '문자', message: '쓰던 키보드 소리가 커서 윤활이랑 청소 같이 맡기고 싶어요.', agree: true },
-    { id: 'R-2', createdAt: iso(1, 16), status: '상담중', name: '최예시', phone: '010-0000-0004', services: ['커스텀 주문제작'], details: ['밀맥스', '무게추가', '커스텀윤활'], product: '커스텀 #01 무게 알루 65', wishDate: day(-10), budget: '40~50만원', contactBy: '카카오톡', message: '#01 같은 느낌으로 75% 배열로 제작 가능할까요?', agree: true },
-    { id: 'R-3', createdAt: iso(3, 13), status: '완료', name: '정예시', phone: '010-0000-0005', services: ['클래스 체험'], details: ['아티산키캡 클래스'], product: '', wishDate: day(1), budget: '', contactBy: '전화', message: '2명 예약합니다.', agree: true },
+    { id: 'R-1', createdAt: iso(0, 11), status: '접수', name: '박예시', phone: '010-0000-0003', services: ['윤활', '청소'], details: ['풀윤활', '기판청소'], product: '', wishDate: day(-3), budget: '10만원 이하', contactBy: '문자', message: '쓰던 키보드 소리가 커서 윤활이랑 청소 같이 맡기고 싶어요.', agree: true, source: '인스타그램' },
+    { id: 'R-2', createdAt: iso(1, 16), status: '상담중', name: '최예시', phone: '010-0000-0004', services: ['커스텀 주문제작'], details: ['밀맥스', '무게추가', '커스텀윤활'], product: '커스텀 #01 무게 알루 65', wishDate: day(-10), budget: '40~50만원', contactBy: '카카오톡', message: '#01 같은 느낌으로 75% 배열로 제작 가능할까요?', agree: true, source: '당근', quote: 450000, deposit: 100000, dueDate: day(-7), followUpDate: day(0), followUpNote: '하우징 색상 정했는지 확인' },
+    { id: 'R-3', createdAt: iso(3, 13), status: '완료', name: '정예시', phone: '010-0000-0005', services: ['클래스 체험'], details: ['아티산키캡 클래스'], product: '', wishDate: day(1), budget: '', contactBy: '전화', message: '2명 예약합니다.', agree: true, source: '네이버 예약', quote: 60000, balance: 60000 },
+    { id: 'R-4', createdAt: iso(6, 15), status: '작업중', name: '한예시', phone: '010-0000-0006', services: ['윤활', '흡음'], details: ['커스텀윤활'], product: 'MK75', wishDate: '', budget: '', contactBy: '문자', message: '통통거리는 소리를 줄이고 싶음', agree: true, source: '매장 방문', quote: 70000, deposit: 30000, dueDate: day(1), checks: ['키 눌림'] },
+    { id: 'R-5', createdAt: iso(12, 17), status: '완료', name: '최예시', phone: '010-0000-0004', services: ['청소'], details: ['일반청소'], product: '', wishDate: '', budget: '', contactBy: '카카오톡', message: '커피를 쏟음', agree: true, source: '매장 방문', quote: 50000, deposit: 20000, checks: ['키 눌림', '스테빌 균형'] },
   ];
 
   const purchases = [
@@ -46,5 +48,15 @@ window.MK_SAMPLE = function () {
     { id: 'O-2', createdAt: iso(0), date: day(0), productId: 'P-kb3', productName: 'MK98 풀배열 무선', site: 'coupang', qty: 2, unitCny: '', unitCost: 76000, shipping: 0, status: '주문예정', url: '', memo: '' },
   ];
 
-  return { products, sales, requests, purchases, payments: [] };
+  const bookings = [
+    { id: 'B-1', createdAt: iso(1), date: day(0), time: '14:00', duration: 60, type: '타건·상담', status: '예정', name: '박예시', phone: '010-0000-0003', people: 1, source: '인스타그램', memo: '저소음 위주로 준비', requestId: 'R-1' },
+    { id: 'B-2', createdAt: iso(1), date: day(0), time: '16:30', duration: 120, type: '클래스', status: '예정', name: '정예시', phone: '010-0000-0005', people: 2, source: '네이버 예약', memo: '아티산 키캡' },
+    { id: 'B-3', createdAt: iso(4), date: day(1), time: '11:00', duration: 30, type: '찾으러 옴', status: '예정', name: '한예시', phone: '010-0000-0006', people: 1, source: '매장 방문', memo: '', requestId: 'R-4' },
+    { id: 'B-4', createdAt: iso(0), date: day(-3), time: '13:00', duration: 60, type: '맡기기', status: '예정', name: '최예시', phone: '010-0000-0004', people: 1, source: '당근', memo: '', requestId: 'R-2' },
+  ];
+  const customers = [
+    { id: 'C-1', createdAt: iso(12), name: '최예시', phone: '010-0000-0004', favSwitch: '저압 리니어', favSound: '낮고 단단한 소리', favLayout: '75%', keyboard: 'MK65', job: '', area: '', stamps: 2, memo: '무거운 하우징 선호' },
+  ];
+
+  return { products, sales, requests, bookings, customers, purchases, payments: [] };
 };

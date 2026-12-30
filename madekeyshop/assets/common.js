@@ -15,6 +15,10 @@
   ];
   const REQUEST_STATUSES = ['접수', '상담중', '작업중', '완료', '취소'];
 
+  // 의뢰가 들어온 경로. SOURCE_CODES는 주문의뢰 링크 뒤에 붙이는 값 (order.html?from=instagram)
+  const SOURCES = ['매장 방문', '전화', '네이버 예약', '스마트스토어', '인스타그램', '당근', '카카오톡', '홈페이지', '소개', '기타'];
+  const SOURCE_CODES = { instagram: '인스타그램', daangn: '당근', smartstore: '스마트스토어', kakao: '카카오톡', naver: '네이버 예약', store: '매장 방문' };
+
   // ---------------- 재고 분류와 항목 ----------------
   const MODS = ['흡음', '윤활', '납추가(무게추가)', '오링', '밀맥스', '스테빌 튜닝', '필름', '폼 추가', '테이프 모드'];
   const KEYBOARD_FIELDS = [
@@ -92,19 +96,24 @@
   }
 
   // 모달: openModal(html) → 닫기 함수 반환
-  function openModal(html, { wide = false } = {}) {
+  // confirmClose: 입력한 내용이 있으면 바깥 클릭·Esc·×로 닫을 때 한 번 확인
+  function openModal(html, { wide = false, confirmClose = false } = {}) {
     const wrap = document.createElement('div');
     wrap.className = 'modal-backdrop';
     wrap.innerHTML = `<div class="modal${wide ? ' wide' : ''}" role="dialog" aria-modal="true"><button class="modal-x" aria-label="닫기">×</button>${html}</div>`;
     const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
-    const onKey = (e) => { if (e.key === 'Escape') close(); };
-    wrap.addEventListener('mousedown', (e) => { if (e.target === wrap) close(); });
-    wrap.querySelector('.modal-x').addEventListener('click', close);
+    let dirty = false;
+    const ask = () => { if (!confirmClose || !dirty || confirm('저장하지 않은 내용이 있습니다. 닫을까요?')) close(); };
+    // 모달이 겹쳐 있으면 맨 위 것만 닫음
+    const onKey = (e) => { if (e.key === 'Escape' && $$('.modal-backdrop').pop() === wrap) { e.stopImmediatePropagation(); ask(); } };
+    wrap.addEventListener('input', () => (dirty = true));
+    wrap.addEventListener('mousedown', (e) => { if (e.target === wrap) ask(); });
+    wrap.querySelector('.modal-x').addEventListener('click', ask);
     document.addEventListener('keydown', onKey);
     document.body.appendChild(wrap);
     const first = wrap.querySelector('input,select,textarea');
     if (first) setTimeout(() => first.focus(), 30);
-    return { el: wrap.querySelector('.modal'), close };
+    return { el: wrap.querySelector('.modal'), close, ask, isDirty: () => dirty, setClean: () => (dirty = false) };
   }
 
   // 사진 줄이기 (용량 절약): 긴 변 max px, JPEG
@@ -162,7 +171,10 @@
 
   // ---------------- 관리자 화면 틀 ----------------
   const ADMIN_NAV = [
-    ['index.html', '대시보드'],
+    ['index.html', '오늘'],
+    ['requests.html', '의뢰'],
+    ['schedule.html', '예약·일정'],
+    ['customers.html', '고객'],
     ['inventory.html', '재고 현황'],
     ['sales.html', '판매·매출'],
     ['restock.html', '재주문·발주'],
@@ -180,6 +192,8 @@
         ${CUSTOMER_NAV.map(([h, l]) => `<a href="${h}" target="_blank" class="ext">${l}</a>`).join('')}</nav>
       <span class="mode-badge ${window.API && API.mode === 'remote' ? 'remote' : 'local'}">${window.API && API.mode === 'remote' ? '구글 연동' : '데모 모드'}</span>`;
     document.body.prepend(header);
+    const cur = header.querySelector('[aria-current]'), nav = header.querySelector('nav');
+    if (cur) nav.scrollLeft = cur.offsetLeft - nav.offsetLeft - 40; // 휴대폰에서 현재 메뉴가 보이게
   }
 
   // 관리자 로그인 (구글 연동 모드에서만 필요)
@@ -211,7 +225,7 @@
   }
 
   window.MK = {
-    CFG, SERVICES, SERVICE_DETAILS, REQUEST_STATUSES, MODS, CATEGORIES, SITES, PURCHASE_STATUSES, SALE_CHANNELS,
+    CFG, SERVICES, SERVICE_DETAILS, REQUEST_STATUSES, SOURCES, SOURCE_CODES, MODS, CATEGORIES, SITES, PURCHASE_STATUSES, SALE_CHANNELS,
     $, $$, esc, num, won, pct, pad, todayISO, nowISO, fmtDateTime, localDate, uid, phoneFmt, asList,
     toast, openModal, resizeImage, placeholder, photoOf, specList, downloadCsv, adminShell, ensureAdmin, guard,
   };

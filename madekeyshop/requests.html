@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>의뢰 · 메이드키 관리</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  tr.row { cursor: pointer; }
+  .links { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  #pasteBox { min-height: 160px; font-size: 13px; white-space: pre; }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div><h1>의뢰</h1><p>매장, 전화, 채널로 들어온 의뢰를 한곳에서 관리합니다.</p></div>
+    <div class="toolbar" style="margin:0"><button id="linksBtn">채널별 접수 링크</button><button id="importBtn">기존 기록 가져오기</button><button class="primary" id="newBtn">새 의뢰 등록</button></div>
+  </div>
+  <div class="panel">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="toolbar">
+      <input type="search" id="search" placeholder="이름 · 연락처 · 내용 검색" aria-label="검색">
+      <select id="srcFilter" aria-label="유입 경로"></select>
+      <button id="csvBtn">엑셀(CSV)</button>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>접수일</th><th>고객</th><th>의뢰</th><th>유입 경로</th><th>완료 예정</th><th>다음 연락</th><th class="num">견적 / 남은 금액</th><th>상태</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="8" class="empty">불러오는 중…</td></tr></tbody>
+    </table></div>
+  </div>
+</main>
+
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/work.js"></script>
+<script>
+(async () => {
+  const { $, $$, esc, num, won, REQUEST_STATUSES, SOURCES, SOURCE_CODES, toast, openModal, guard, fmtDateTime, localDate, asList, downloadCsv, todayISO } = MK;
+  const W = MKW;
+  MK.adminShell('requests.html');
+  await MK.ensureAdmin();
+  let D = { requests: [], bookings: [], customers: [], sales: [] }, tab = 'open', shown = [];
+  $('#srcFilter').innerHTML = '<option value="">모든 경로</option>' + SOURCES.map((s) => `<option>${s}</option>`).join('');
+
+  async function load() { D = await W.load(); render(); }
+  const inTab = (r, t) => (t === 'open' ? W.OPEN.includes(r.status) : t === 'unpaid' ? W.owed(r) > 0 : t === '' ? true : r.status === t);
+  function render() {
+    const TABS = [['open', '진행 중'], ...REQUEST_STATUSES.map((s) => [s, s]), ['unpaid', '남은 금액 있음'], ['', '전체']];
+    $('#tabs').innerHTML = TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${l} <span class="count">${D.requests.filter((r) => inTab(r, k)).length}</span></button>`).join('');
+    const q = $('#search').value.trim().toLowerCase(), qd = W.digits(q), src = $('#srcFilter').value, today = todayISO();
+    shown = D.requests.filter((r) => inTab(r, tab) && (!src || r.source === src))
+      .filter((r) => !q || (qd.length >= 3 && W.digits(r.phone).includes(qd)) || [r.name, r.phone, asList(r.services).join(' '), asList(r.details).join(' '), r.message, r.product, r.adminMemo].join(' ').toLowerCase().includes(q))
+      .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    const day = (v, active) => (W.isDate(v) ? `${W.fmtDay(v)}${active && v <= today ? `<div class="cell-sub neg">${W.dday(v)}</div>` : ''}` : '–');
+    $('#rows').innerHTML = shown.length ? shown.map((r) => `<tr class="row" data-id="${esc(r.id)}">
+      <td class="small" style="white-space:nowrap">${localDate(r.createdAt)}</td>
+      <td><button class="link">${esc(r.name || '이름 없음')}</button><div class="cell-sub" style="white-space:nowrap">${esc(r.phone || '')}</div></td>
+      <td class="small" style="min-width:180px">${asList(r.services).map(esc).join(', ') || '–'}<div class="cell-sub">${esc([asList(r.details).join(', '), r.message].filter(Boolean).join(' · ').slice(0, 60))}</div></td>
+      <td class="small" style="white-space:nowrap">${esc(r.source || '–')}</td>
+      <td class="small" style="white-space:nowrap">${day(r.dueDate, W.OPEN.includes(r.status))}</td>
+      <td class="small" style="white-space:nowrap">${day(r.followUpDate, r.status !== '취소')}</td>
+      <td class="num small">${num(r.quote) ? won(r.quote) : '–'}${W.owed(r) ? `<div class="neg">${won(W.owed(r))} 남음</div>` : ''}</td>
+      <td><select data-status aria-label="${esc(r.name)} 상태" class="sm">${REQUEST_STATUSES.map((s) => `<option${s === r.status ? ' selected' : ''}>${s}</option>`).join('')}</select></td>
+    </tr>`).join('') : `<tr><td colspan="8" class="empty">${D.requests.length ? '조건에 맞는 의뢰가 없습니다.' : '아직 의뢰가 없습니다. 새 의뢰를 등록하거나 고객에게 접수 링크를 보내 보세요.'}</td></tr>`;
+  }
+  const byId = (id) => D.requests.find((r) => r.id === id);
+
+  $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; render(); } });
+  $('#search').addEventListener('input', render); $('#srcFilter').addEventListener('change', render);
+  $('#rows').addEventListener('click', (e) => { const tr = e.target.closest('tr.row'); if (tr && !e.target.closest('select')) W.openRequest(byId(tr.dataset.id), D, load); });
+  $('#rows').addEventListener('change', async (e) => {
+    const r = byId(e.target.closest('tr').dataset.id), patch = W.statusPatch(r, e.target.value);
+    if (!patch) { e.target.value = r.status; return; }
+    try { await W.saveReq(Object.assign({ id: r.id }, patch)); toast(`${r.name}: ${patch.status}`); } finally { load(); }
+  });
+  $('#newBtn').addEventListener('click', () => W.openRequest({}, D, load));
+  $('#csvBtn').addEventListener('click', () => {
+    if (!shown.length) return toast('내보낼 의뢰가 없습니다');
+    downloadCsv(`메이드키_의뢰_${todayISO()}.csv`, ['접수일시', '상태', '이름', '연락처', '유입 경로', '서비스', '세부 서비스', '제품', '예산', '요청사항', '희망일', '완료 예정일', '다음 연락일', '연락할 내용', '견적', '선금', '받은 잔금', '남은 금액', '관리자 메모'],
+      shown.map((r) => [fmtDateTime(r.createdAt), r.status, r.name, r.phone, r.source, asList(r.services).join(', '), asList(r.details).join(', '), r.product, r.budget, r.message, r.wishDate, r.dueDate, r.followUpDate, r.followUpNote, r.quote, r.deposit, r.balance, W.owed(r), r.adminMemo]));
+  });
+  $('#linksBtn').addEventListener('click', () => {
+    const base = new URL('order.html', location.href).href.split(/[?#]/)[0];
+    const m = openModal(`<h2>채널별 접수 링크</h2><p class="muted small">채널마다 다른 링크를 걸어 두면 의뢰가 어디서 왔는지 자동으로 기록됩니다.</p>
+      <div class="links">${Object.entries(SOURCE_CODES).map(([c, l]) => `<button data-url="${esc(base + '?from=' + c)}">${l} 링크 복사</button>`).join('')}</div>
+      <p class="small muted" style="margin:14px 0 0;overflow-wrap:anywhere">${esc(base)}?from=…</p>${/^https?:/.test(base) && !/localhost|127\.0\.0\.1/.test(base) && API.mode === 'remote' ? '' : '<p class="notice" style="margin:12px 0 0">고객이 쓰려면 프로그램을 웹에 올리고 구글 연동까지 마친 뒤 복사하세요.</p>'}`);
+    m.el.addEventListener('click', (e) => { const b = e.target.closest('[data-url]'); if (b) W.copy(b.dataset.url); });
+  });
+
+  // ---------- 기존 기록 가져오기 (노션 · 구글 시트 · 엑셀 표 붙여넣기) ----------
+  function parseTable(text) {
+    const sep = text.includes('\t') ? '\t' : ','; const rows = []; let row = [], cell = '', quoted = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; } else cell += c; }
+      else if (c === '"' && cell === '') quoted = true;
+      else if (c === sep) { row.push(cell); cell = ''; }
+      else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+      else if (c !== '\r') cell += c;
+    }
+    row.push(cell); rows.push(row);
+    return rows.map((r) => r.map((x) => x.trim())).filter((r) => r.some(Boolean));
+  }
+  const COLS = { name: /이름|성함|고객/, phone: /연락처|전화|휴대폰|핸드폰/, date: /방문일|접수일|날짜|일자|일정/, message: /^내용|의뢰|요청/, budget: /예산/, quote: /가격|금액|견적/, memo: /메모|처리|비고|후기/ };
+  function parseDate(s) {
+    s = String(s || '').trim(); let m = s.match(/(\d{4}|\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/), y, mo, d;
+    if (m) { y = +m[1] < 100 ? 2000 + +m[1] : +m[1]; mo = +m[2]; d = +m[3]; }
+    else return ''; // 연도가 없는 날짜는 추측하지 않고 메모에 그대로 남김
+    const t = new Date(y, mo - 1, d); return t.getMonth() === mo - 1 && t.getDate() === d ? `${y}-${MK.pad(mo)}-${MK.pad(d)}` : '';
+  }
+  function toRequests(text) {
+    const t = parseTable(text); if (t.length < 2) return { error: '제목 줄과 내용을 함께 붙여 넣으세요' };
+    const idx = {}; t[0].forEach((h, i) => { const k = Object.keys(COLS).find((k) => !(k in idx) && COLS[k].test(h)); if (k) idx[k] = i; });
+    if (!('name' in idx) && !('phone' in idx)) return { error: '첫 줄에서 이름이나 연락처 열을 찾지 못했습니다' };
+    const sig = (r) => [r.name, W.digits(r.phone), r.message].join('|');
+    const have = new Set(D.requests.map(sig)), items = []; let dup = 0, skip = 0, undated = 0;
+    t.slice(1).forEach((r) => {
+      const g = (k) => (k in idx ? r[idx[k]] || '' : '');
+      if (!g('name') && !g('phone')) { skip++; return; }
+      const date = parseDate(g('date'));
+      const extra = t[0].map((h, i) => (r[i] && !Object.values(idx).includes(i) ? `${h || '기타'}: ${r[i]}` : '')).filter(Boolean);
+      const price = /^[\s₩\d,]+원?$/.test(g('quote')) ? num(g('quote')) : '';
+      const it = { name: g('name') || '이름 없음', phone: /[^\d\s-]/.test(g('phone')) ? g('phone') : MK.phoneFmt(g('phone')), message: g('message'), budget: g('budget'), status: '완료', services: [], agree: false,
+        adminMemo: ['[예전 기록]', !date && g('date') && `날짜: ${g('date')}`, g('quote') && `가격: ${g('quote')}`, g('memo'), ...extra].filter(Boolean).join('\n') };
+      if (price) { it.quote = price; it.balance = price; }
+      if (date) it.createdAt = new Date(date + 'T12:00:00').toISOString(); else undated++;
+      if (have.has(sig(it))) { dup++; return; }
+      have.add(sig(it)); items.push(it);
+    });
+    return { items, dup, skip, undated, found: Object.keys(idx).map((k) => t[0][idx[k]]) };
+  }
+  $('#importBtn').addEventListener('click', () => {
+    const m = openModal(`<h2>기존 기록 가져오기</h2>
+      <p class="small muted">노션이나 구글 시트의 표를 제목 줄까지 선택해 복사한 뒤 붙여 넣으세요. 완료된 의뢰로 저장되어 고객 이력에 나타납니다.</p>
+      <textarea id="pasteBox" aria-label="표 붙여넣기" placeholder="이름&#9;방문일&#9;연락처&#9;내용&#9;예산"></textarea>
+      <div id="preview" class="small" style="margin-top:12px"></div>
+      <div class="actions"><button class="primary" id="doImport" disabled>가져오기</button></div>`, { wide: true, confirmClose: true });
+    let R = null; const btn = m.el.querySelector('#doImport');
+    m.el.querySelector('#pasteBox').addEventListener('input', (e) => {
+      R = e.target.value.trim() ? toRequests(e.target.value) : null; const p = m.el.querySelector('#preview');
+      btn.disabled = !(R && R.items && R.items.length && R.items.length <= 1000); btn.textContent = R && R.items ? `${R.items.length}건 가져오기` : '가져오기';
+      p.innerHTML = !R ? '' : R.error ? `<p class="neg">${esc(R.error)}</p>` : `<p><b>${R.items.length}건</b>을 가져옵니다. 찾은 열: ${R.found.map(esc).join(', ')}${R.dup ? ` · 이미 있는 ${R.dup}건 제외` : ''}${R.skip ? ` · 이름과 연락처가 없는 ${R.skip}줄 제외` : ''}${R.undated ? ` · 날짜를 알 수 없는 ${R.undated}건은 오늘 날짜로 저장` : ''}${R.items.length > 1000 ? '<br><span class="neg">1000건씩 나누어 붙여 넣으세요.</span>' : ''}</p>
+        <div class="table-wrap"><table><thead><tr><th>날짜</th><th>이름</th><th>연락처</th><th>내용</th></tr></thead><tbody>${R.items.slice(0, 5).map((x) => `<tr><td>${x.createdAt ? localDate(x.createdAt) : '모름'}</td><td>${esc(x.name)}</td><td>${esc(x.phone)}</td><td>${esc(x.message.slice(0, 60))}</td></tr>`).join('')}</tbody></table></div>`;
+    });
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try { const r = await guard(() => API.call('importRequests', { items: R.items }), '가져오기 실패'); m.close(); toast(`${r.count}건을 가져왔습니다`); load(); } catch (e) { btn.disabled = false; }
+    });
+  });
+
+  await load();
+  const open = byId(decodeURIComponent(location.hash.slice(1))); if (open) W.openRequest(open, D, load);
+  if (location.hash === '#new') W.openRequest({}, D, load);
+})();
+</script>
+</body>
+</html>
