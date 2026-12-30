@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>주문의뢰 · 메이드키</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  body { background: #f1efe9; }
+  .hero { background: #1b1b19; color: #f4f1ea; padding: 40px 20px 72px; text-align: center; }
+  .hero .logo { background: #f4f1ea; color: #1b1b19; width: 40px; height: 40px; font-size: 14px; border-radius: 10px; }
+  .hero h1 { font-size: 26px; margin: 14px 0 6px; }
+  .hero p { margin: 0; color: #b9b5aa; font-size: 15px; }
+  .sheet { max-width: 680px; margin: -44px auto 60px; padding: 0 16px; }
+  .sheet form, .done { background: #fff; border-radius: 18px; padding: 28px; box-shadow: 0 8px 30px rgba(0, 0, 0, .06); }
+  .step { padding: 4px 0 22px; border-bottom: 1px solid var(--line); margin-bottom: 22px; }
+  .step:last-of-type { border-bottom: 0; }
+  .step h2 { display: flex; align-items: center; gap: 10px; font-size: 17px; }
+  .step h2 .n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #1b1b19; color: #fff; font-size: 12px; }
+  .step .hint { font-size: 13px; color: var(--muted); margin: -6px 0 12px; }
+  .group-label { font-size: 12px; color: var(--muted); margin: 14px 0 6px; font-weight: 600; letter-spacing: .02em; }
+  .chip span { padding: 9px 15px; font-size: 15px; }
+  .chip input:checked + span { background: #1b1b19; border-color: #1b1b19; }
+  .form-grid { grid-template-columns: 1fr 1fr; }
+  .req { color: var(--bad); }
+  .agree { background: var(--soft); border-radius: 10px; padding: 14px; font-size: 13px; color: var(--muted); }
+  .agree details summary { cursor: pointer; color: var(--ink); }
+  .agree label { display: flex; gap: 8px; align-items: center; color: var(--ink); font-size: 15px; margin-top: 10px; }
+  .agree input { width: 18px; height: 18px; }
+  .submit { width: 100%; padding: 15px; font-size: 16px; border-radius: 12px; background: #1b1b19; border-color: #1b1b19; color: #fff; margin-top: 8px; }
+  .done { text-align: center; padding: 44px 28px; }
+  .done .check { width: 64px; height: 64px; border-radius: 50%; background: var(--good-soft); color: var(--good); display: inline-grid; place-items: center; font-size: 32px; }
+  .contact { text-align: center; font-size: 13px; color: var(--muted); margin-top: 18px; }
+  @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } .sheet form { padding: 22px 18px; } }
+</style>
+</head>
+<body>
+<div class="hero">
+  <span class="logo">MK</span>
+  <h1><span class="shop-name">메이드키</span> 주문의뢰</h1>
+  <p>키보드 구매 · 커스텀 제작 · 윤활 · 흡음 · 청소 · 클래스</p>
+</div>
+
+<div class="sheet">
+  <form id="orderForm" novalidate>
+    <div class="step">
+      <h2><span class="n">1</span>고객 정보</h2>
+      <div class="form-grid">
+        <div class="field"><label for="name">이름 <span class="req">*</span></label><input id="name" required autocomplete="name"></div>
+        <div class="field"><label for="phone">연락처 <span class="req">*</span></label><input id="phone" required inputmode="tel" autocomplete="tel" placeholder="010-0000-0000"></div>
+      </div>
+    </div>
+
+    <div class="step">
+      <h2><span class="n">2</span>서비스 종류 <span class="req">*</span></h2>
+      <p class="hint">여러 개 고를 수 있습니다.</p>
+      <div class="chips" id="services"></div>
+    </div>
+
+    <div class="step">
+      <h2><span class="n">3</span>세부 서비스</h2>
+      <p class="hint">필요한 작업을 모두 골라 주세요. 잘 모르겠으면 비워 두고 요청사항에 적어 주세요.</p>
+      <div id="details"></div>
+    </div>
+
+    <div class="step">
+      <h2><span class="n">4</span>추가 정보</h2>
+      <div class="form-grid">
+        <div class="field" style="grid-column:1/-1"><label for="product">관련 제품 · 모델명</label><input id="product" placeholder="예: 쇼룸의 MK75, 사용 중인 키보드 모델"></div>
+        <div class="field"><label for="wishDate">희망 일정</label><input id="wishDate" type="date"></div>
+        <div class="field"><label for="budget">예산</label>
+          <select id="budget"><option value="">선택 안 함</option><option>10만원 이하</option><option>10~20만원</option><option>20~40만원</option><option>40~50만원</option><option>50만원 이상</option><option>상담 후 결정</option></select>
+        </div>
+        <div class="field" style="grid-column:1/-1"><span class="label">연락 받을 방법</span>
+          <div class="chips" id="contactBy"></div>
+        </div>
+        <div class="field" style="grid-column:1/-1"><label for="message">요청사항</label><textarea id="message" placeholder="원하는 타건감·소리, 현재 상태, 인원(클래스) 등을 자유롭게 적어 주세요."></textarea></div>
+      </div>
+    </div>
+
+    <div class="agree">
+      <details><summary>개인정보 수집 · 이용 안내</summary>
+        <p>수집 항목: 이름, 연락처, 요청 내용<br>이용 목적: 주문 상담, 견적 안내, 작업 진행 연락<br>보유 기간: 상담·작업 완료 후 1년 (요청 시 즉시 삭제)<br>동의하지 않을 수 있으나, 이 경우 주문의뢰 접수가 어렵습니다.</p>
+      </details>
+      <label><input type="checkbox" id="agree"> 개인정보 수집 · 이용에 동의합니다 <span class="req">*</span></label>
+    </div>
+
+    <button class="submit" type="submit" id="submitBtn">주문의뢰 보내기</button>
+    <p class="contact" id="contactLine"></p>
+  </form>
+
+  <div class="done hidden" id="done">
+    <div class="check">✓</div>
+    <h2 style="font-size:22px;margin:16px 0 6px">주문의뢰가 접수되었습니다</h2>
+    <p class="muted">확인 후 남겨 주신 연락처로 빠르게 연락드리겠습니다.</p>
+    <p class="small muted" id="doneId"></p>
+    <div class="actions" style="justify-content:center">
+      <a class="btn" href="showroom.html">쇼룸 구경하기</a>
+      <button class="primary" id="again">새 주문의뢰</button>
+    </div>
+  </div>
+</div>
+
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script>
+(() => {
+  const { $, $$, esc, SERVICES, SERVICE_DETAILS, toast, phoneFmt, CFG } = MK;
+  document.title = `주문의뢰 · ${CFG.SHOP_NAME}`;
+  $$('.shop-name').forEach((e) => (e.textContent = CFG.SHOP_NAME));
+  const chip = (name, v) => `<label class="chip"><input type="checkbox" name="${name}" value="${esc(v)}"><span>${esc(v)}</span></label>`;
+  $('#services').innerHTML = SERVICES.map((s) => chip('services', s)).join('');
+  $('#details').innerHTML = SERVICE_DETAILS.map((g) => `<div class="group-label">${g.group}</div><div class="chips">${g.items.map((i) => chip('details', i)).join('')}</div>`).join('');
+  $('#contactBy').innerHTML = ['전화', '문자', '카카오톡'].map((c) => `<label class="chip"><input type="radio" name="contactBy" value="${c}"${c === '문자' ? ' checked' : ''}><span>${c}</span></label>`).join('');
+  const contact = [CFG.CONTACT_PHONE && `전화 ${esc(CFG.CONTACT_PHONE)}`, CFG.CONTACT_KAKAO && `카카오톡 ${esc(CFG.CONTACT_KAKAO)}`, CFG.SHOP_ADDRESS && esc(CFG.SHOP_ADDRESS)].filter(Boolean);
+  $('#contactLine').innerHTML = contact.length ? '문의 · ' + contact.join(' · ') : '';
+
+  // 쇼룸 등에서 넘어온 경우 미리 채우기: order.html?product=이름&service=커스텀 주문제작
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('product')) $('#product').value = qs.get('product');
+  qs.getAll('service').forEach((s) => { const el = $(`input[name=services][value="${CSS.escape(s)}"]`); if (el) el.checked = true; });
+  if (qs.get('message')) $('#message').value = qs.get('message');
+
+  $('#phone').addEventListener('input', (e) => (e.target.value = phoneFmt(e.target.value)));
+
+  const checked = (name) => $$(`input[name=${name}]:checked`).map((e) => e.value);
+
+  $('#orderForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const item = {
+      name: $('#name').value.trim(), phone: $('#phone').value.trim(),
+      services: checked('services'), details: checked('details'),
+      product: $('#product').value.trim(), wishDate: $('#wishDate').value, budget: $('#budget').value,
+      contactBy: checked('contactBy')[0] || '', message: $('#message').value.trim(), agree: $('#agree').checked,
+    };
+    if (!item.name) { $('#name').focus(); return toast('이름을 입력해 주세요'); }
+    if (item.phone.replace(/\D/g, '').length < 9) { $('#phone').focus(); return toast('연락처를 확인해 주세요'); }
+    if (!item.services.length) { $('#services').scrollIntoView({ behavior: 'smooth', block: 'center' }); return toast('서비스 종류를 하나 이상 골라 주세요'); }
+    if (!item.agree) return toast('개인정보 수집 · 이용에 동의해 주세요');
+    const btn = $('#submitBtn'); btn.disabled = true; btn.textContent = '보내는 중…';
+    try {
+      const r = await API.call('submitRequest', { item });
+      $('#orderForm').classList.add('hidden');
+      $('#done').classList.remove('hidden');
+      $('#doneId').textContent = r && r.id ? `접수번호 ${r.id}` : '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      toast('접수하지 못했습니다: ' + err.message, 4000);
+    } finally { btn.disabled = false; btn.textContent = '주문의뢰 보내기'; }
+  });
+  $('#again').addEventListener('click', () => {
+    $('#orderForm').reset(); $('#done').classList.add('hidden'); $('#orderForm').classList.remove('hidden');
+    $('input[name=contactBy][value="문자"]').checked = true;
+  });
+})();
+</script>
+</body>
+</html>

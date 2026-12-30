@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>결제 확인 · 메이드키</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  body { background: #121211; color: #f4f1ea; min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+  .box { background: #fff; color: var(--ink); border-radius: 20px; padding: 40px 28px; width: min(460px, 100%); text-align: center; }
+  .icon { width: 68px; height: 68px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 32px; background: var(--soft); }
+  .icon.ok { background: var(--good-soft); color: var(--good); }
+  .icon.err { background: var(--bad-soft); color: var(--bad); }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; text-align: left; background: var(--soft); border-radius: 12px; padding: 14px 16px; font-size: 14px; margin: 20px 0 0; }
+  dt { color: var(--muted); } dd { margin: 0; text-align: right; }
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="icon" id="icon">⋯</div>
+  <h1 id="title" style="font-size:22px;margin:16px 0 6px">결제를 확인하고 있습니다</h1>
+  <p class="muted" id="msg">잠시만 기다려 주세요. 이 창을 닫지 마세요.</p>
+  <div id="detail"></div>
+  <div class="actions" style="justify-content:center;margin-top:22px">
+    <a class="btn" href="showroom.html">쇼룸으로</a>
+    <a class="btn primary hidden" id="ask" href="order.html">문의 남기기</a>
+  </div>
+</div>
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script>
+(async () => {
+  const { $, esc, won, num } = MK;
+  const qs = new URLSearchParams(location.search);
+  const orderId = qs.get('orderId'), amount = qs.get('amount'), paymentKey = qs.get('paymentKey');
+  const ok = (pay) => {
+    $('#icon').className = 'icon ok'; $('#icon').textContent = '✓';
+    $('#title').textContent = '결제가 완료되었습니다';
+    $('#msg').textContent = pay.delivery === '택배' ? '주문 확인 후 발송해 드리겠습니다. 감사합니다!' : '준비되면 연락드릴게요. 매장에서 찾아가세요. 감사합니다!';
+    $('#detail').innerHTML = `<dl>
+      <dt>주문번호</dt><dd>${esc(pay.id || orderId)}</dd>
+      <dt>상품</dt><dd>${esc(pay.productName || '')}${num(pay.qty) > 1 ? ' ×' + num(pay.qty) : ''}</dd>
+      <dt>수령 방법</dt><dd>${esc(pay.delivery || '')}</dd>
+      <dt>결제 금액</dt><dd><b>${won(pay.amount || amount)}</b></dd>
+      ${pay.method ? `<dt>결제 수단</dt><dd>${esc(pay.method)}</dd>` : ''}</dl>`;
+  };
+  const fail = (message) => {
+    $('#icon').className = 'icon err'; $('#icon').textContent = '!';
+    $('#title').textContent = '결제를 완료하지 못했습니다';
+    $('#msg').textContent = message + ' 카드 승인이 났다면 자동으로 취소되며, 문제가 계속되면 문의해 주세요.';
+    $('#ask').classList.remove('hidden');
+  };
+  if (!orderId || !amount) return fail('결제 정보가 없습니다.');
+  try {
+    // 데모 모드는 쇼룸에서 이미 확정됨. 다시 불러도 같은 결과를 돌려줍니다(중복 처리 안 됨).
+    const pay = await API.call('confirmPayment', { orderId, amount: Number(amount), paymentKey: paymentKey || 'demo' });
+    ok(pay);
+    history.replaceState(null, '', location.pathname + '?orderId=' + encodeURIComponent(orderId) + '&amount=' + amount + '&done=1');
+  } catch (e) { fail(e.message); }
+})();
+</script>
+</body>
+</html>

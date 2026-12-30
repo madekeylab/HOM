@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>결제 취소 · 메이드키</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  body { background: #121211; min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+  .box { background: #fff; border-radius: 20px; padding: 40px 28px; width: min(460px, 100%); text-align: center; }
+  .icon { width: 68px; height: 68px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 32px; background: var(--bad-soft); color: var(--bad); }
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="icon">×</div>
+  <h1 style="font-size:22px;margin:16px 0 6px">결제가 완료되지 않았습니다</h1>
+  <p class="muted" id="msg">결제를 취소했거나 오류가 났습니다. 요금은 청구되지 않았습니다.</p>
+  <div class="actions" style="justify-content:center;margin-top:22px">
+    <a class="btn" href="order.html">문의 남기기</a>
+    <a class="btn primary" href="showroom.html">다시 시도</a>
+  </div>
+</div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const code = q.get('code'), message = q.get('message');
+  if (code === 'PAY_PROCESS_CANCELED' || code === 'USER_CANCEL') document.getElementById('msg').textContent = '결제를 취소하셨습니다. 요금은 청구되지 않았습니다.';
+  else if (message) document.getElementById('msg').textContent = message + ' (요금은 청구되지 않았습니다)';
+</script>
+</body>
+</html>

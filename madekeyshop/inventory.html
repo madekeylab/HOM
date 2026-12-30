@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>재고 현황 · 메이드키</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div><h1>재고 현황</h1><p>키캡 · 스위치 · 완제품 키보드 · 커스텀 키보드</p></div>
+    <div class="toolbar" style="margin:0">
+      <button id="exportBtn">CSV 내보내기</button>
+      <button class="primary" id="addBtn">+ 제품 추가</button>
+    </div>
+  </div>
+
+  <section class="cards" id="summary"></section>
+
+  <div class="panel">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="toolbar">
+      <input type="search" id="search" placeholder="이름 · 브랜드 · 스위치 · 키캡 검색">
+      <select id="stockFilter" aria-label="재고 필터">
+        <option value="">재고 전체</option><option value="low">재고 부족</option><option value="out">품절</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th></th><th>제품</th><th>사양</th><th class="num">구매가</th><th class="num">판매가</th><th class="num">개당 마진</th>
+          <th class="num">재고</th><th>쇼룸</th><th>구매처</th><th></th>
+        </tr></thead>
+        <tbody id="rows"><tr><td colspan="10" class="empty">불러오는 중…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script>
+(async () => {
+  const { $, $$, esc, num, won, pct, CATEGORIES, SITES, toast, openModal, resizeImage, photoOf, specList, asList, downloadCsv, guard } = MK;
+  MK.adminShell('inventory.html');
+  await MK.ensureAdmin();
+
+  let products = [];
+  let tab = new URLSearchParams(location.search).get('cat') || 'all';
+
+  async function load() {
+    products = await guard(() => API.call('list', { sheet: 'products' }), '재고를 불러오지 못했습니다');
+    render();
+  }
+
+  const stockState = (p) => num(p.stock) <= 0 ? 'out' : num(p.stock) <= num(p.minStock || 0) ? 'low' : 'ok';
+
+  function render() {
+    // 요약
+    const total = products.reduce((s, p) => s + num(p.stock), 0);
+    const costValue = products.reduce((s, p) => s + num(p.stock) * num(p.cost), 0);
+    const saleValue = products.reduce((s, p) => s + num(p.stock) * num(p.price), 0);
+    const low = products.filter((p) => stockState(p) !== 'ok').length;
+    $('#summary').innerHTML = `
+      <div class="card"><div class="label">등록 제품</div><div class="value">${products.length}종</div><div class="sub">재고 합계 ${total.toLocaleString()}개</div></div>
+      <div class="card"><div class="label">재고 원가 합계</div><div class="value">${won(costValue)}</div><div class="sub">구매가 × 재고</div></div>
+      <div class="card"><div class="label">재고 판매가 합계</div><div class="value">${won(saleValue)}</div><div class="sub">예상 마진 ${won(saleValue - costValue)}</div></div>
+      <a class="card" href="restock.html"><div class="label">재고 부족 · 품절</div><div class="value ${low ? 'neg' : ''}">${low}종</div><div class="sub">재주문 페이지로 →</div></a>`;
+
+    // 탭
+    const counts = { all: products.length };
+    Object.keys(CATEGORIES).forEach((k) => (counts[k] = products.filter((p) => p.category === k).length));
+    $('#tabs').innerHTML = [['all', '전체'], ...Object.entries(CATEGORIES).map(([k, c]) => [k, c.label])]
+      .map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}">${l} <span class="count">${counts[k]}</span></button>`).join('');
+
+    // 목록
+    const q = $('#search').value.trim().toLowerCase();
+    const sf = $('#stockFilter').value;
+    const list = products
+      .filter((p) => tab === 'all' || p.category === tab)
+      .filter((p) => !sf || (sf === 'out' ? stockState(p) === 'out' : stockState(p) !== 'ok'))
+      .filter((p) => !q || [p.name, p.brand, p.switchName, p.keycapName, p.switchType, p.description].join(' ').toLowerCase().includes(q))
+      .sort((a, b) => (a.category || '').localeCompare(b.category || '') || (a.name || '').localeCompare(b.name || '', 'ko'));
+
+    $('#rows').innerHTML = list.length ? list.map((p) => {
+      const st = stockState(p);
+      const m = num(p.price) - num(p.cost);
+      const specs = specList(p).map(([k, v]) => `${esc(k)} ${esc(v)}`).join(' · ');
+      const links = Object.values(SITES).filter((s) => p[s.key]).map((s) => `<a class="tag" href="${esc(p[s.key])}" target="_blank" rel="noopener">${s.label}</a>`).join(' ')
+        + (p.link ? ` <a class="tag" href="${esc(p.link)}" target="_blank" rel="noopener">링크</a>` : '');
+      return `<tr>
+        <td><img class="thumb" src="${esc(photoOf(p))}" alt="" loading="lazy"></td>
+        <td><div class="cell-title">${esc(p.name)}</div><div class="cell-sub">${esc(p.brand || '')} · ${esc(CATEGORIES[p.category]?.label || '')}</div></td>
+        <td class="small muted" style="max-width:300px">${specs || '–'}</td>
+        <td class="num">${won(p.cost)}</td>
+        <td class="num">${won(p.price)}</td>
+        <td class="num ${m >= 0 ? 'pos' : 'neg'}">${won(m)}<div class="cell-sub">${pct(m, num(p.price))}</div></td>
+        <td class="num"><span class="tag ${st === 'out' ? 'bad' : st === 'low' ? 'warn' : 'good'}">${st === 'out' ? '품절' : num(p.stock) + '개'}</span></td>
+        <td>${p.showroom === false ? '<span class="tag">숨김</span>' : '<span class="tag info">노출</span>'}</td>
+        <td>${links || '<span class="muted small">–</span>'}</td>
+        <td style="white-space:nowrap"><button class="ghost sm" data-edit="${p.id}">수정</button><button class="ghost sm" data-copy="${p.id}">복제</button><button class="ghost sm danger" data-del="${p.id}">삭제</button></td>
+      </tr>`;
+    }).join('') : `<tr><td colspan="10" class="empty">${products.length ? '조건에 맞는 제품이 없습니다.' : '아직 등록된 제품이 없습니다. <b>+ 제품 추가</b>를 눌러 시작하세요.'}</td></tr>`;
+  }
+
+  // ---------- 제품 입력 폼 ----------
+  function fieldHtml(f, v) {
+    const id = 'f-' + f.k;
+    if (f.type === 'select') {
+      const opts = f.options.slice(); if (v && !opts.includes(v)) opts.push(v);
+      return `<div class="field"><label for="${id}">${f.label}</label><select id="${id}" name="${f.k}">${opts.map((o) => `<option value="${esc(o)}"${o === (v ?? '') ? ' selected' : ''}>${o === '' ? '선택 안 함' : esc(o)}</option>`).join('')}</select></div>`;
+    }
+    if (f.type === 'chips') {
+      const sel = asList(v);
+      return `<div class="field full"><span class="label">${f.label}</span><div class="chips">${f.options.map((o) => `<label class="chip"><input type="checkbox" name="${f.k}" value="${esc(o)}"${sel.includes(o) ? ' checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div></div>`;
+    }
+    return `<div class="field"><label for="${id}">${f.label}</label><input id="${id}" name="${f.k}" type="${f.type === 'number' ? 'number' : 'text'}" step="any" value="${esc(v ?? '')}" placeholder="${esc(f.placeholder || '')}"></div>`;
+  }
+
+  function openForm(item = null, copy = false) {
+    const p = item ? Object.assign({}, item) : { category: tab !== 'all' ? tab : 'keycap', showroom: true, stock: 0, minStock: 1 };
+    if (copy) { delete p.id; p.name = p.name + ' (복사)'; }
+    let photo = p.photo || '';
+    const m = openModal(`
+      <h2>${item && !copy ? '제품 수정' : '제품 추가'}</h2>
+      <form id="pForm">
+        <div class="form-grid">
+          <div class="field"><label for="f-category">분류</label><select id="f-category" name="category">${Object.entries(CATEGORIES).map(([k, c]) => `<option value="${k}"${p.category === k ? ' selected' : ''}>${c.label}</option>`).join('')}</select></div>
+          <div class="field"><label for="f-name">이름 *</label><input id="f-name" name="name" required value="${esc(p.name || '')}"></div>
+          <div class="field"><label for="f-brand">브랜드</label><input id="f-brand" name="brand" value="${esc(p.brand || '')}"></div>
+          <div class="field"><label for="f-cost">구매가 (원)</label><input id="f-cost" name="cost" type="number" min="0" value="${esc(p.cost ?? '')}"></div>
+          <div class="field"><label for="f-price">판매가 (원)</label><input id="f-price" name="price" type="number" min="0" value="${esc(p.price ?? '')}"></div>
+          <div class="field"><label>개당 마진</label><div id="marginPreview" style="padding:9px 0;font-weight:600">–</div></div>
+          <div class="field"><label for="f-stock">재고 수량</label><input id="f-stock" name="stock" type="number" value="${esc(p.stock ?? 0)}"></div>
+          <div class="field"><label for="f-minStock">재고 알림 기준</label><input id="f-minStock" name="minStock" type="number" min="0" value="${esc(p.minStock ?? 1)}" title="재고가 이 숫자 이하가 되면 '재고 부족'으로 표시"></div>
+        </div>
+
+        <h3 style="margin-top:20px" id="catTitle"></h3>
+        <div class="form-grid" id="catFields"></div>
+
+        <h3 style="margin-top:20px">사진</h3>
+        <div class="photo-drop">
+          <img id="photoPreview" alt="">
+          <div style="display:grid;gap:6px">
+            <input type="file" id="photoFile" accept="image/*">
+            <div style="display:flex;gap:6px"><input type="url" id="photoUrl" placeholder="또는 이미지 주소 붙여넣기" style="flex:1"><button type="button" class="sm" id="photoClear">지우기</button></div>
+          </div>
+        </div>
+
+        <h3 style="margin-top:20px">구매처 링크 <span class="muted small" style="font-weight:400">— 재고가 떨어지면 재주문 페이지에서 바로 열립니다</span></h3>
+        <div class="form-grid">
+          ${Object.entries(SITES).map(([k, s]) => `<div class="field"><label for="f-${s.key}">${s.label}</label><input id="f-${s.key}" name="${s.key}" type="url" value="${esc(p[s.key] || '')}" placeholder="상품 페이지 주소"></div>`).join('')}
+          <div class="field"><label for="f-link">기타 구매링크</label><input id="f-link" name="link" type="url" value="${esc(p.link || '')}"></div>
+          <div class="field"><label for="f-preferredSite">주 구매처</label><select id="f-preferredSite" name="preferredSite"><option value="">선택 안 함</option>${Object.entries(SITES).map(([k, s]) => `<option value="${k}"${p.preferredSite === k ? ' selected' : ''}>${s.label}</option>`).join('')}</select></div>
+        </div>
+
+        <h3 style="margin-top:20px">쇼룸</h3>
+        <div class="form-grid">
+          <div class="field full"><label class="chip" style="width:max-content"><input type="checkbox" name="showroom" ${p.showroom === false ? '' : 'checked'}><span>쇼룸에 노출</span></label></div>
+          <div class="field full"><label for="f-description">고객용 소개글</label><textarea id="f-description" name="description" placeholder="쇼룸에 보이는 설명 (타건감, 소리, 추천 대상 등)">${esc(p.description || '')}</textarea></div>
+          <div class="field full"><label for="f-internalMemo">내부 메모 (고객에게 안 보임)</label><input id="f-internalMemo" name="internalMemo" value="${esc(p.internalMemo || '')}"></div>
+        </div>
+        <div class="actions"><button type="button" id="cancel">취소</button><button class="primary" type="submit">저장</button></div>
+      </form>`, { wide: true });
+    const f = m.el.querySelector('#pForm');
+
+    const drawCat = () => {
+      const c = CATEGORIES[f.category.value];
+      m.el.querySelector('#catTitle').textContent = c.label + ' 정보';
+      m.el.querySelector('#catFields').innerHTML = c.fields.map((fd) => fieldHtml(fd, p[fd.k])).join('');
+    };
+    const drawMargin = () => {
+      const mg = num(f.price.value) - num(f.cost.value);
+      const el = m.el.querySelector('#marginPreview');
+      el.textContent = f.price.value ? `${won(mg)} (${pct(mg, num(f.price.value))})` : '–';
+      el.className = mg >= 0 ? 'pos' : 'neg';
+    };
+    const drawPhoto = () => { m.el.querySelector('#photoPreview').src = photo || photoOf({ name: f.name.value, category: f.category.value }); };
+    f.category.addEventListener('change', () => { drawCat(); drawPhoto(); });
+    f.price.addEventListener('input', drawMargin); f.cost.addEventListener('input', drawMargin);
+    f.name.addEventListener('input', () => { if (!photo) drawPhoto(); });
+    m.el.querySelector('#photoFile').addEventListener('change', async (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      try { photo = await resizeImage(file, API.mode === 'remote' ? 1400 : 800, API.mode === 'remote' ? 0.85 : 0.75); drawPhoto(); }
+      catch (err) { toast(err.message); }
+    });
+    m.el.querySelector('#photoUrl').addEventListener('change', (e) => { if (e.target.value) { photo = e.target.value.trim(); drawPhoto(); } });
+    m.el.querySelector('#photoClear').addEventListener('click', () => { photo = ''; m.el.querySelector('#photoFile').value = ''; m.el.querySelector('#photoUrl').value = ''; drawPhoto(); });
+    m.el.querySelector('#cancel').addEventListener('click', m.close);
+    drawCat(); drawMargin(); drawPhoto();
+
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = f.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = '저장 중…';
+      try {
+        const out = { id: p.id, category: f.category.value };
+        const numeric = new Set(['cost', 'price', 'stock', 'minStock']);
+        CATEGORIES[out.category].fields.forEach((fd) => { if (fd.type === 'number') numeric.add(fd.k); });
+        for (const el of f.elements) {
+          if (!el.name || el.name === 'category' || el.type === 'file') continue;
+          if (el.type === 'checkbox' && el.name === 'showroom') { out.showroom = el.checked; continue; }
+          if (el.type === 'checkbox') { (out[el.name] = out[el.name] || []); if (el.checked) out[el.name].push(el.value); continue; }
+          out[el.name] = numeric.has(el.name) ? (el.value === '' ? '' : num(el.value)) : el.value.trim();
+        }
+        // 다른 분류의 항목이 남지 않도록 정리
+        const keep = new Set(CATEGORIES[out.category].fields.map((fd) => fd.k));
+        Object.values(CATEGORIES).forEach((c) => c.fields.forEach((fd) => { if (!keep.has(fd.k)) out[fd.k] = ''; }));
+        // 새로 고른 사진이면 업로드 (구글 연동 시 드라이브에 저장)
+        if (photo && photo.startsWith('data:') && photo !== p.photo) {
+          const r = await API.call('uploadImage', { dataUrl: photo, filename: out.name });
+          photo = r.url;
+        }
+        out.photo = photo;
+        await API.call('upsert', { sheet: 'products', item: out });
+        m.close(); toast('저장했습니다'); await load();
+      } catch (err) {
+        toast('저장 실패: ' + err.message, 3500);
+        btn.disabled = false; btn.textContent = '저장';
+      }
+    });
+  }
+
+  // ---------- 이벤트 ----------
+  $('#tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tab]'); if (!b) return;
+    tab = b.dataset.tab; history.replaceState(null, '', tab === 'all' ? 'inventory.html' : '?cat=' + tab); render();
+  });
+  $('#search').addEventListener('input', render);
+  $('#stockFilter').addEventListener('change', render);
+  $('#addBtn').addEventListener('click', () => openForm());
+  $('#rows').addEventListener('click', async (e) => {
+    const t = e.target.closest('button'); if (!t) return;
+    const p = products.find((x) => x.id === (t.dataset.edit || t.dataset.copy || t.dataset.del));
+    if (t.dataset.edit) openForm(p);
+    if (t.dataset.copy) openForm(p, true);
+    if (t.dataset.del && confirm(`'${p.name}'을(를) 삭제할까요?\n판매 기록은 남습니다.`)) {
+      await guard(() => API.call('remove', { sheet: 'products', id: p.id }), '삭제 실패');
+      toast('삭제했습니다'); load();
+    }
+  });
+  $('#exportBtn').addEventListener('click', () => {
+    if (!products.length) return toast('내보낼 제품이 없습니다');
+    const extra = [...new Set(Object.values(CATEGORIES).flatMap((c) => c.fields.map((f) => f.k)))];
+    const labels = Object.fromEntries(Object.values(CATEGORIES).flatMap((c) => c.fields.map((f) => [f.k, f.label])));
+    downloadCsv(`메이드키_재고_${MK.todayISO()}.csv`,
+      ['분류', '이름', '브랜드', '구매가', '판매가', '재고', '재고 알림 기준', ...extra.map((k) => labels[k]), ...Object.values(SITES).map((s) => s.label + ' 링크'), '기타 링크'],
+      products.map((p) => [CATEGORIES[p.category]?.label, p.name, p.brand, p.cost, p.price, p.stock, p.minStock, ...extra.map((k) => asList(p[k]).join(' / ')), ...Object.values(SITES).map((s) => p[s.key] || ''), p.link || '']));
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

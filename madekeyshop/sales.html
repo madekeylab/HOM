@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>판매·매출 · 메이드키</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div><h1>판매 현황 · 매출</h1><p>제품별 매출, 원가, 마진과 현재 재고</p></div>
+    <div class="toolbar" style="margin:0">
+      <select id="period" aria-label="기간">
+        <option value="month">이번 달</option><option value="lastMonth">지난달</option><option value="today">오늘</option>
+        <option value="year">올해</option><option value="all">전체 기간</option><option value="custom">기간 지정</option>
+      </select>
+      <span id="customRange" class="hidden"><input type="date" id="from"> ~ <input type="date" id="to"></span>
+      <button class="primary" id="saleBtn">+ 판매 등록</button>
+    </div>
+  </div>
+
+  <section class="cards" id="summary"></section>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>제품별 판매</h2>
+      <div class="toolbar" style="margin:0">
+        <select id="catFilter" aria-label="분류"><option value="">전체 분류</option></select>
+        <select id="sortBy" aria-label="정렬">
+          <option value="revenue">매출 높은 순</option><option value="margin">마진 높은 순</option><option value="qty">판매 수량 순</option><option value="rate">마진율 순</option>
+        </select>
+        <button id="exportProducts">CSV</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>제품</th><th>분류</th><th class="num">판매 수량</th><th class="num">매출</th><th class="num">원가</th><th class="num">마진</th><th class="num">마진율</th><th class="num">현재 재고</th></tr></thead>
+        <tbody id="productRows"></tbody>
+        <tfoot id="productFoot"></tfoot>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>판매 기록</h2>
+      <div class="toolbar" style="margin:0">
+        <input type="search" id="search" placeholder="제품 · 고객 · 메모 검색">
+        <select id="channelFilter" aria-label="판매 채널"><option value="">전체 채널</option></select>
+        <button id="exportSales">CSV</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>날짜</th><th>제품</th><th>채널</th><th class="num">수량</th><th class="num">판매 단가</th><th class="num">매출</th><th class="num">원가</th><th class="num">마진</th><th>고객 · 메모</th><th></th></tr></thead>
+        <tbody id="saleRows"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script>
+(async () => {
+  const { $, esc, num, won, pct, CATEGORIES, SALE_CHANNELS, toast, openModal, guard, downloadCsv, pad, todayISO } = MK;
+  MK.adminShell('sales.html');
+  await MK.ensureAdmin();
+
+  let products = [], sales = [];
+  $('#catFilter').insertAdjacentHTML('beforeend', Object.entries(CATEGORIES).map(([k, c]) => `<option value="${k}">${c.label}</option>`).join(''));
+  $('#channelFilter').insertAdjacentHTML('beforeend', SALE_CHANNELS.map((c) => `<option>${c}</option>`).join(''));
+
+  async function load() {
+    [products, sales] = await guard(() => Promise.all([API.call('list', { sheet: 'products' }), API.call('list', { sheet: 'sales' })]), '불러오기 실패');
+    render();
+  }
+
+  function range() {
+    const d = new Date(), y = d.getFullYear(), m = d.getMonth();
+    const iso = (dt) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+    switch ($('#period').value) {
+      case 'today': return [todayISO(), todayISO()];
+      case 'month': return [iso(new Date(y, m, 1)), iso(new Date(y, m + 1, 0))];
+      case 'lastMonth': return [iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))];
+      case 'year': return [`${y}-01-01`, `${y}-12-31`];
+      case 'custom': return [$('#from').value || '0000-00-00', $('#to').value || '9999-12-31'];
+      default: return ['0000-00-00', '9999-12-31'];
+    }
+  }
+
+  function render() {
+    const [from, to] = range();
+    const inRange = sales.filter((s) => s.date >= from && s.date <= to);
+    const T = inRange.reduce((a, s) => ({ rev: a.rev + num(s.revenue), cost: a.cost + num(s.cost), margin: a.margin + num(s.margin), qty: a.qty + num(s.qty) }), { rev: 0, cost: 0, margin: 0, qty: 0 });
+    $('#summary').innerHTML = `
+      <div class="card"><div class="label">매출</div><div class="value">${won(T.rev)}</div><div class="sub">${inRange.length}건 · ${T.qty}개 판매</div></div>
+      <div class="card"><div class="label">원가 비용</div><div class="value">${won(T.cost)}</div><div class="sub">판매 당시 구매가 기준</div></div>
+      <div class="card"><div class="label">마진</div><div class="value ${T.margin >= 0 ? 'pos' : 'neg'}">${won(T.margin)}</div><div class="sub">마진율 ${pct(T.margin, T.rev)}</div></div>
+      <div class="card"><div class="label">남은 재고 원가</div><div class="value">${won(products.reduce((s, p) => s + num(p.stock) * num(p.cost), 0))}</div><div class="sub">재고 ${products.reduce((s, p) => s + num(p.stock), 0)}개</div></div>`;
+
+    // 제품별 집계 (판매 기록이 없는 제품도 재고 확인용으로 표시)
+    const cat = $('#catFilter').value;
+    const by = new Map();
+    products.forEach((p) => by.set(p.id, { id: p.id, name: p.name, category: p.category, stock: num(p.stock), minStock: num(p.minStock), exists: true, qty: 0, rev: 0, cost: 0, margin: 0 }));
+    inRange.forEach((s) => {
+      if (!by.has(s.productId)) by.set(s.productId, { id: s.productId, name: s.productName, category: s.category, stock: null, exists: false, qty: 0, rev: 0, cost: 0, margin: 0 });
+      const r = by.get(s.productId); r.qty += num(s.qty); r.rev += num(s.revenue); r.cost += num(s.cost); r.margin += num(s.margin);
+    });
+    const key = $('#sortBy').value;
+    const rows = [...by.values()].filter((r) => !cat || r.category === cat)
+      .sort((a, b) => key === 'rate' ? (b.rev ? b.margin / b.rev : -1) - (a.rev ? a.margin / a.rev : -1) : (key === 'qty' ? b.qty - a.qty : key === 'margin' ? b.margin - a.margin : b.rev - a.rev) || a.name.localeCompare(b.name, 'ko'));
+    render.productRows = rows;
+    $('#productRows').innerHTML = rows.length ? rows.map((r) => `<tr>
+      <td class="cell-title">${esc(r.name)}${r.exists ? '' : ' <span class="tag">삭제된 제품</span>'}</td>
+      <td><span class="tag">${esc(CATEGORIES[r.category]?.label || '')}</span></td>
+      <td class="num">${r.qty || '<span class="muted">0</span>'}</td>
+      <td class="num">${won(r.rev)}</td><td class="num">${won(r.cost)}</td>
+      <td class="num ${r.margin >= 0 ? 'pos' : 'neg'}">${won(r.margin)}</td>
+      <td class="num">${pct(r.margin, r.rev)}</td>
+      <td class="num">${r.stock === null ? '–' : `<span class="tag ${r.stock <= 0 ? 'bad' : r.stock <= r.minStock ? 'warn' : 'good'}">${r.stock <= 0 ? '품절' : r.stock + '개'}</span>`}</td>
+    </tr>`).join('') : '<tr><td colspan="8" class="empty">제품이 없습니다.</td></tr>';
+    const F = rows.reduce((a, r) => ({ qty: a.qty + r.qty, rev: a.rev + r.rev, cost: a.cost + r.cost, margin: a.margin + r.margin }), { qty: 0, rev: 0, cost: 0, margin: 0 });
+    $('#productFoot').innerHTML = rows.length ? `<tr><td colspan="2">합계</td><td class="num">${F.qty}</td><td class="num">${won(F.rev)}</td><td class="num">${won(F.cost)}</td><td class="num">${won(F.margin)}</td><td class="num">${pct(F.margin, F.rev)}</td><td></td></tr>` : '';
+
+    // 판매 기록
+    const q = $('#search').value.trim().toLowerCase(), ch = $('#channelFilter').value;
+    const list = inRange.filter((s) => (!ch || s.channel === ch) && (!q || [s.productName, s.customer, s.memo].join(' ').toLowerCase().includes(q)))
+      .sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
+    render.saleRows = list;
+    $('#saleRows').innerHTML = list.length ? list.map((s) => `<tr>
+      <td style="white-space:nowrap">${esc(s.date)}</td>
+      <td class="cell-title">${esc(s.productName)}</td>
+      <td><span class="tag ${s.channel === '쇼룸 결제' ? 'info' : ''}">${esc(s.channel)}</span></td>
+      <td class="num">${num(s.qty)}</td><td class="num">${won(s.unitPrice)}</td><td class="num">${won(s.revenue)}</td>
+      <td class="num">${won(s.cost)}</td><td class="num ${num(s.margin) >= 0 ? 'pos' : 'neg'}">${won(s.margin)}</td>
+      <td class="small muted" style="max-width:240px">${esc([s.customer, s.memo].filter(Boolean).join(' · '))}</td>
+      <td><button class="ghost sm danger" data-cancel="${s.id}">취소</button></td>
+    </tr>`).join('') : '<tr><td colspan="10" class="empty">이 기간의 판매 기록이 없습니다.</td></tr>';
+  }
+
+  // ---------- 판매 등록 ----------
+  function openSale() {
+    const avail = products.filter((p) => num(p.stock) > 0).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    if (!avail.length) return toast('재고가 있는 제품이 없습니다. 재고 현황에서 먼저 등록하세요.');
+    const m = openModal(`
+      <h2>판매 등록</h2>
+      <form id="sForm"><div class="form-grid">
+        <div class="field full"><label for="s-product">제품</label><select id="s-product" required>${avail.map((p) => `<option value="${p.id}">${esc(p.name)} — ${esc(CATEGORIES[p.category]?.label || '')} (재고 ${num(p.stock)})</option>`).join('')}</select></div>
+        <div class="field"><label for="s-qty">수량</label><input id="s-qty" type="number" min="1" value="1" required></div>
+        <div class="field"><label for="s-price">판매 단가 (원)</label><input id="s-price" type="number" min="0" required></div>
+        <div class="field"><label for="s-date">판매일</label><input id="s-date" type="date" value="${todayISO()}" required></div>
+        <div class="field"><label for="s-channel">채널</label><select id="s-channel">${SALE_CHANNELS.filter((c) => c !== '쇼룸 결제').map((c) => `<option>${c}</option>`).join('')}</select></div>
+        <div class="field"><label for="s-customer">고객</label><input id="s-customer" placeholder="이름 / 연락처"></div>
+        <div class="field"><label for="s-memo">메모</label><input id="s-memo"></div>
+        <div class="field full notice info" id="s-preview"></div>
+      </div>
+      <div class="actions"><button type="button" id="s-cancel">취소</button><button class="primary" type="submit">판매 등록</button></div></form>`);
+    const el = (id) => m.el.querySelector(id);
+    const cur = () => products.find((p) => p.id === el('#s-product').value);
+    const preview = () => {
+      const p = cur(), q = num(el('#s-qty').value), pr = num(el('#s-price').value);
+      const rev = q * pr, cost = q * num(p.cost);
+      el('#s-preview').innerHTML = `매출 <b>${won(rev)}</b> · 원가 ${won(cost)} · 마진 <b>${won(rev - cost)}</b> (${pct(rev - cost, rev)}) · 판매 후 재고 <b>${num(p.stock) - q}개</b>`;
+      el('#s-qty').max = num(p.stock);
+    };
+    el('#s-product').addEventListener('change', () => { el('#s-price').value = num(cur().price); preview(); });
+    el('#s-qty').addEventListener('input', preview); el('#s-price').addEventListener('input', preview);
+    el('#s-cancel').addEventListener('click', m.close);
+    el('#s-price').value = num(cur().price); preview();
+    el('#sForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await API.call('recordSale', { productId: el('#s-product').value, qty: num(el('#s-qty').value), unitPrice: num(el('#s-price').value),
+          date: el('#s-date').value, channel: el('#s-channel').value, customer: el('#s-customer').value.trim(), memo: el('#s-memo').value.trim() });
+        m.close(); toast('판매를 등록하고 재고를 줄였습니다'); load();
+      } catch (err) { toast('등록 실패: ' + err.message, 3500); }
+    });
+  }
+
+  // ---------- 이벤트 ----------
+  $('#saleBtn').addEventListener('click', openSale);
+  $('#period').addEventListener('change', () => { $('#customRange').classList.toggle('hidden', $('#period').value !== 'custom'); render(); });
+  ['#from', '#to', '#catFilter', '#sortBy', '#channelFilter'].forEach((s) => $(s).addEventListener('change', render));
+  $('#search').addEventListener('input', render);
+  $('#saleRows').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-cancel]'); if (!b) return;
+    const s = sales.find((x) => x.id === b.dataset.cancel);
+    const m = openModal(`<h2>판매 취소</h2><p><b>${esc(s.productName)}</b> ${s.qty}개 (${won(s.revenue)}) 판매 기록을 삭제합니다.</p>
+      ${s.channel === '쇼룸 결제' ? '<p class="notice">쇼룸 결제 건입니다. 카드 결제 취소(환불)는 토스페이먼츠 상점관리자에서 따로 해야 합니다.</p>' : ''}
+      <label class="chip"><input type="checkbox" id="restore" checked><span>재고 ${s.qty}개 되돌리기</span></label>
+      <div class="actions"><button id="no">닫기</button><button class="primary" id="yes">판매 취소</button></div>`);
+    m.el.querySelector('#no').addEventListener('click', m.close);
+    m.el.querySelector('#yes').addEventListener('click', async () => {
+      await guard(() => API.call('cancelSale', { id: s.id, restoreStock: m.el.querySelector('#restore').checked }), '취소 실패');
+      m.close(); toast('판매를 취소했습니다'); load();
+    });
+  });
+  $('#exportProducts').addEventListener('click', () => downloadCsv(`메이드키_제품별매출_${todayISO()}.csv`,
+    ['제품', '분류', '판매수량', '매출', '원가', '마진', '마진율', '현재재고'],
+    (render.productRows || []).map((r) => [r.name, CATEGORIES[r.category]?.label || '', r.qty, r.rev, r.cost, r.margin, pct(r.margin, r.rev), r.stock ?? ''])));
+  $('#exportSales').addEventListener('click', () => downloadCsv(`메이드키_판매기록_${todayISO()}.csv`,
+    ['날짜', '제품', '분류', '채널', '수량', '판매단가', '매출', '원가', '마진', '고객', '메모', '주문번호'],
+    (render.saleRows || []).map((s) => [s.date, s.productName, CATEGORIES[s.category]?.label || '', s.channel, s.qty, s.unitPrice, s.revenue, s.cost, s.margin, s.customer, s.memo, s.orderId])));
+
+  load();
+})();
+</script>
+</body>
+</html>
