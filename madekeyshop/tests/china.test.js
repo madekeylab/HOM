@@ -7,7 +7,8 @@ test('기존 주문내역 시트 형식 (물품·색상·갯수·가격·한화)
   assert.equal(r.items.length, 3);
   assert.deepEqual(pick(r.items[0], 'name', 'option', 'qty', 'unitCny', 'site'), ['라임', '', 1000, 0.58, '1688']);
   assert.deepEqual(pick(r.items[1], 'option', 'qty', 'unitCny'), ['은색', 1, 205]);
-  assert.deepEqual(r.items[2].issues, ['수량']);
+  assert.deepEqual(r.items[2].issues, ['수량']); assert.equal(r.items[2].qty, ''); // 조용히 1개로 채우지 않음
+  assert.equal(C.guessName({ productName: '파인애플 XDA' }), '键帽');
 });
 test('1688 형식 표: 합쳐진 칸 이어받기, 취소 주문 제외, 배송비는 한 번만', () => {
   const H = '订单编号\t卖家公司名\t货品总价(元)\t运费(元)\t实付款(元)\t订单状态\t订单创建时间\t货品标题\t单价(元)\t数量\t型号\t物流公司\t运单号';

@@ -139,6 +139,8 @@
     el('#prev').addEventListener('click', (e) => { if (e.target.closest('[data-x]')) { items.splice(e.target.closest('tr').dataset.i, 1); draw(); } });
     el('#addRow').addEventListener('click', () => { items.push({ name: '', option: '', qty: 1, unitCny: '', shipCny: 0, orderNo: '', courier: '', trackingNo: '', date: '', seller: '', url: '', site: el('#iSite').value, issues: [] }); draw(); });
     el('#iSave').addEventListener('click', async () => {
+      const noQty = items.filter((x) => String(x.qty).trim() === '');
+      if (noQty.length) { if (!confirm(`수량이 비어 있는 줄이 ${noQty.length}개 있습니다. 모두 1개로 저장할까요?\n[취소]를 누르면 빨간 칸을 직접 채울 수 있습니다.`)) return; noQty.forEach((x) => (x.qty = 1)); }
       const at = items.findIndex((x) => !String(x.name).trim() || !(num(x.qty) > 0));
       if (at >= 0) return toast(`${at + 1}번째 줄의 상품 이름과 수량을 확인하세요`);
       const noPrice = items.filter((x) => String(x.unitCny).trim() === '').length;
@@ -209,7 +211,8 @@
     el('#ready').addEventListener('change', (e) => (e.target.checked ? localStorage.setItem('mk-fill-ready', '1') : localStorage.removeItem('mk-fill-ready')));
     let groups = [];
     const draw = () => {
-      const by = {}; C.parcels(list.filter(toDeclare), num($('#usdRate').value)).forEach((p) => (by[p.courier] = by[p.courier] || []).push(p));
+      const names = new Map(list.filter((o) => o.declareName).map((o) => [o.productName, o.declareName])); // 전에 고친 품명을 다시 씀
+      const by = {}; C.parcels(list.filter(toDeclare).map((o) => Object.assign({}, o, { declareName: o.declareName || names.get(o.productName) || '' })), num($('#usdRate').value)).forEach((p) => (by[p.courier] = by[p.courier] || []).push(p));
       groups = []; Object.keys(by).sort((a, b) => !a - !b).forEach((c) => { for (let i = 0; i < by[c].length; i += 20) groups.push({ c, l: by[c].slice(i, i + 20) }); }); // 한 번에 20개씩
       el('#groups').innerHTML = groups.length ? groups.map((g, i) => `<div class="group" data-g="${i}">
         <div class="panel-head"><h3>${esc(g.c || '택배사 모름')} · 택배 ${g.l.length}개</h3><div class="toolbar" style="margin:0"><button class="sm" data-copy>내용 복사</button><button class="sm primary" data-open>중한E젯 열기</button><button class="sm" data-done>등록했어요</button></div></div>

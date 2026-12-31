@@ -154,7 +154,6 @@
       if (x.unitCny === '' && x.total !== '' && x.qty && (count[x.orderNo] || 1) === 1) x.unitCny = Math.round(Math.max(0, x.total - x.shipCny) / x.qty * 100) / 100;
       x.name = x.name.replace(/\s+/g, ' ').slice(0, 200); x.option = x.option.replace(/\s+/g, ' ').slice(0, 200);
       x.issues = [!x.qty && '수량', x.unitCny === '' && '단가'].filter(Boolean);
-      if (x.qty === '') x.qty = 1;
       delete x.total; delete x.status;
     });
     return { items, warn };
@@ -246,7 +245,7 @@
 
   // ---------------- 배대지 신고 ----------------
   const DECLARE = [ // 상품명 낱말 → 신고 품명
-    [/键帽|키캡(?!.*키링)/, '键帽'], [/钥匙扣|키링/, '钥匙扣'], [/耗材|필라멘트|PLA|PETG/i, '3D打印耗材'], [/鼠标|마우스/, '鼠标'], [/轴体|开关|스위치|리니어|택타일|[축軸轴]\s*($|\s|\()/, '键盘轴体'], [/键盘|키보드/, '键盘'], [/包装袋|자봉|폴리백|지퍼백/, '包装袋'],
+    [/键帽|키캡(?!.*키링)|XDA/i, '键帽'], [/钥匙扣|키링/, '钥匙扣'], [/耗材|필라멘트|PLA|PETG/i, '3D打印耗材'], [/鼠标|마우스/, '鼠标'], [/轴体|开关|스위치|리니어|택타일|[축軸轴]\s*($|\s|\()/, '键盘轴体'], [/键盘|키보드|유선|3모드|3채널/, '键盘'], [/包装袋|자봉|폴리백|지퍼백/, '包装袋'],
   ];
   const guessName = (p) => { const s = p.productName + ' ' + (p.option || ''); const f = DECLARE.find(([re]) => re.test(p.productName)) || DECLARE.find(([re]) => re.test(s)); return f ? f[1] : String(p.productName).slice(0, 30); };
   const hasBattery = (p) => /无线|蓝牙|三模|双模|2\.4G|3모드|3채널|무선|블루투스|电池|배터리/i.test(p.productName + ' ' + (p.option || ''));
