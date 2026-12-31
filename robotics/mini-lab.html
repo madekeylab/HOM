@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>미니 3D 작업대</title>
+<style>
+body{margin:0;height:100dvh;overflow:hidden;background:#d9e2df;font:15px/1.5 system-ui,sans-serif;color:#17211f}
+canvas{display:block;touch-action:none}
+#bar{position:fixed;left:16px;right:16px;top:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;padding:8px 16px;border:1px solid #17211f;border-radius:6px;background:#fff;cursor:pointer}
+#run{background:#17211f;color:#fff}
+#msg{background:#fff;padding:8px 14px;border-radius:6px}
+#tip{position:fixed;display:none;pointer-events:none;background:#17211f;color:#fff;padding:4px 10px;border-radius:4px;font-size:13px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<div id="bar"><button id="run">실행</button><button id="clear">전선 제거</button><span id="msg" role="status">3D를 불러오는 중…</span></div>
+<div id="tip"></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const $ = (id) => document.getElementById(id), say = (t) => { $('msg').textContent = t; };
+
+// 1. 무대: 렌더러, 카메라, 조명. 단위는 1 = 1mm
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.append(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#d9e2df');
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.5;
+const camera = new THREE.PerspectiveCamera(38, 1, 1, 1000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(3, 0, 0); controls.enableDamping = true; controls.maxPolarAngle = 1.45;
+const sun = new THREE.DirectionalLight('#fff', 2.2);
+sun.position.set(-50, 90, 40); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90 });
+scene.add(sun);
+
+// 2. 부품 도구: 기본 도형을 조합한다
+const mat = (color, roughness = 0.6, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+const add = (parent, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; parent.add(o); return o; };
+const box = (p, w, h, d, m, x, y, z) => add(p, new THREE.BoxGeometry(w, h, d), m, x, y, z);
+const label = (p, text, w, x, y, z) => {            // 실크스크린 글자 = 캔버스에 쓴 텍스처
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.font = '700 44px ui-monospace,monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 34);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
+  o.rotation.x = -Math.PI / 2; o.position.set(x, y, z); p.add(o);
+};
+const metal = mat('#c9ced1', 0.3, 1), black = mat('#17191b'), gold = mat('#e0b04a', 0.3, 1);
+const pins = [];
+const pin = (p, id, info, x, z, y = 5.5) => {       // 핀 = 데이터 + 클릭 영역
+  box(p, 2.5, 5, 2.5, black, x, y - 2.5, z);
+  const o = box(p, 1.3, 0.5, 1.3, gold.clone(), x, y, z);
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(5, 8, 7), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.set(x, y - 1, z); hit.userData = { id, info, dot: o }; p.add(hit); pins.push(hit);
+};
+box(scene, 170, 2, 120, mat('#5b7780', 0.95), 10, -3, 0);
+const grid = new THREE.GridHelper(120, 12, '#a9bec4', '#7b949c'); grid.position.set(10, -1.95, 0); scene.add(grid);
+
+// 3. 보드: 실제 치수(mm)를 넣는다
+const board = new THREE.Group(); board.position.x = -18; scene.add(board);
+box(board, 68.6, 1.6, 53.4, mat('#0b7a75', 0.5), 0, 0, 0);
+box(board, 16, 11, 12, metal, -29, 6.3, -13);                       // USB
+box(board, 14, 11, 9, black, -28, 6.3, 18);                         // 전원 잭
+box(board, 35, 3.6, 8, black, 8, 3.4, 11);                          // MCU
+for (let i = 0; i < 14; i++) for (const s of [-1, 1]) box(board, 0.6, 2.4, 1.6, metal, -8.5 + i * 2.54, 1.9, 11 + s * 4.6);
+label(board, 'MINI LAB', 26, 8, 0.86, -3);
+[['D13', '디지털 출력: 0V와 5V를 오갑니다'], ['D12', '디지털 입출력'], ['5V', '5V 전원'], ['GND', '접지']].forEach(([n, t], i) => {
+  pin(board, 'UNO.' + n, t, 2 + i * 8, -23); label(board, n, 9, 2 + i * 8, 0.86, -17.5);
+});
+
+// 4. LED 모듈
+const mod = new THREE.Group(); mod.position.x = 50; scene.add(mod);
+box(mod, 22, 1.6, 26, mat('#23282b', 0.5), 0, 0, 0);
+const ledMat = new THREE.MeshPhysicalMaterial({ color: '#d8322a', roughness: 0.2, transmission: 0.25, emissive: '#ff2a18', emissiveIntensity: 0 });
+add(mod, new THREE.CylinderGeometry(2.9, 2.9, 1, 32), ledMat, 0, 1.4, 5);
+add(mod, new THREE.CylinderGeometry(2.5, 2.5, 5, 32), ledMat, 0, 4.3, 5);
+add(mod, new THREE.SphereGeometry(2.5, 32, 16), ledMat, 0, 6.8, 5);
+const glow = new THREE.PointLight('#ff3a22', 0, 70); glow.position.set(0, 12, 5); mod.add(glow);
+pin(mod, 'LED.SIG', '신호 입력', -5, -9); pin(mod, 'LED.GND', '접지', 5, -9);
+label(mod, 'SIG', 9, -5, 0.86, -4); label(mod, 'GND', 9, 5, 0.86, -4);
+
+// 5. 전선: 두 핀을 곡선으로 잇고 관으로 만든다
+let wires = [], from = null, running = false;
+const COLORS = ['#f2b51d', '#22282b', '#2f7de1', '#d9402f'];
+const same = (w, a, b) => (w.a === a && w.b === b) || (w.a === b && w.b === a);
+function connect(p, q) {
+  const [A, B] = [p, q].map((o) => o.userData.dot.getWorldPosition(new THREE.Vector3()));
+  const lift = 10 + A.distanceTo(B) * 0.22;
+  const curve = new THREE.CubicBezierCurve3(A, A.clone().add({ x: 0, y: lift, z: -6 }), B.clone().add({ x: 0, y: lift, z: -6 }), B);
+  const mesh = add(scene, new THREE.TubeGeometry(curve, 48, 0.8, 10), mat(COLORS[wires.length % 4], 0.45), 0, 0, 0);
+  wires.push({ a: p.userData.id, b: q.userData.id, mesh });
+}
+const wired = (a, b) => wires.some((w) => same(w, a, b));
+const mark = (o, on) => { o.userData.dot.material.emissive.set(on ? '#ff5a1f' : '#000'); o.userData.dot.scale.setScalar(on ? 1.8 : 1); };
+const stop = () => { running = false; $('run').textContent = '실행'; };
+
+// 6. 클릭: 화면 좌표에서 광선을 쏴 핀을 찾는다
+const ray = new THREE.Raycaster(), pt = new THREE.Vector2(); let down = null;
+const pick = (e) => { pt.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(pt, camera); return ray.intersectObjects(pins)[0]?.object; };
+const cv = renderer.domElement;
+cv.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+cv.addEventListener('pointermove', (e) => {
+  const p = pick(e), t = $('tip'); cv.style.cursor = p ? 'crosshair' : 'grab'; t.style.display = p ? 'block' : 'none';
+  if (p) { t.textContent = `${p.userData.id} · ${p.userData.info}`; t.style.left = Math.max(8, Math.min(e.clientX + 14, innerWidth - t.offsetWidth - 8)) + 'px'; t.style.top = e.clientY + 14 + 'px'; }
+});
+cv.addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;   // 드래그는 회전
+  const p = pick(e); if (!p) return;
+  if (!from) { from = p; mark(p, true); say(`${p.userData.id} 선택됨. 연결할 핀을 클릭하세요.`); return; }
+  mark(from, false);
+  if (from !== p && !wired(from.userData.id, p.userData.id)) { connect(from, p); say(`연결됨: ${from.userData.id} → ${p.userData.id}`); }
+  else say('선택을 취소했습니다.');
+  from = null;
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && from) { mark(from, false); from = null; say('선택을 취소했습니다.'); } });
+
+// 7. 실행: 배선을 검사하고 스케치의 동작을 흉내 낸다
+$('run').onclick = () => {
+  if (running) { stop(); return say('멈췄습니다.'); }
+  if (!wired('UNO.D13', 'LED.SIG')) return say('UNO.D13과 LED.SIG를 연결하세요.');
+  if (!wired('UNO.GND', 'LED.GND')) return say('UNO.GND와 LED.GND를 연결하세요. 전류가 돌아올 길이 필요합니다.');
+  running = true; $('run').textContent = '정지'; say('LED가 0.5초마다 깜빡입니다.');
+};
+$('clear').onclick = () => { stop(); wires.forEach((w) => { scene.remove(w.mesh); w.mesh.geometry.dispose(); w.mesh.material.dispose(); }); wires = []; say('전선을 모두 제거했습니다.'); };
+
+function resize() {
+  camera.aspect = innerWidth / innerHeight;
+  const k = Math.max(1, 1.4 / camera.aspect);      // 세로 화면에서는 멀리서 본다
+  camera.position.set(3, 112 * k, 118 * k); camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+}
+addEventListener('resize', resize); resize();
+say('UNO.D13 핀을 클릭한 다음 LED.SIG 핀을 클릭하세요.');
+renderer.setAnimationLoop((t) => {
+  const on = running && Math.floor(t / 500) % 2 === 0;
+  ledMat.emissiveIntensity = on ? 3 : 0; glow.intensity = on ? 1500 : 0;
+  controls.update(); renderer.render(scene, camera);
+});
+window.lab = { pins, camera, wires: () => wires, lit: () => glow.intensity > 0 };
+</script></body></html>
