@@ -95,14 +95,47 @@
       if (restoreStock) { const p = d.products.find((x) => x.id === s.productId); if (p) p.stock = n(p.stock) + n(s.qty); }
       d.sales = d.sales.filter((x) => x.id !== sid); db.save(d); return true;
     },
-    receivePurchase({ id: pid, updateCost }) {
+    receivePurchase({ id: pid, updateCost, landed, noStock, productId }) {
       const d = db.load(); const po = d.purchases.find((x) => x.id === pid); need(po, '발주 기록을 찾을 수 없습니다', 'not_found');
       need(po.status !== '입고완료', '이미 입고 처리된 발주입니다');
-      const p = d.products.find((x) => x.id === po.productId); need(p, '제품을 찾을 수 없습니다', 'not_found');
-      p.stock = n(p.stock) + n(po.qty);
-      if (updateCost && n(po.unitCost) > 0) p.cost = n(po.unitCost);
+      let p = null;
+      if (!noStock) {
+        p = d.products.find((x) => x.id === (productId || po.productId)); need(p, '제품을 찾을 수 없습니다', 'not_found');
+        p.stock = n(p.stock) + n(po.qty);
+        const cost = n(po.unitCost) + (landed && n(po.qty) ? (n(po.shipping) + n(po.freight)) / n(po.qty) : 0);
+        if (updateCost && n(po.unitCost) > 0) p.cost = Math.round(cost);
+        po.productId = p.id;
+      }
       po.status = '입고완료'; po.receivedAt = new Date().toISOString();
       db.save(d); return { purchase: po, product: p };
+    },
+    importPurchases({ items }) {
+      need(Array.isArray(items) && items.length > 0 && items.length <= 500, '한 번에 1~500줄까지 저장할 수 있습니다');
+      const d = db.load(), now = new Date().toISOString(), key = (x) => [x.orderNo, x.productName, x.option || ''].join('|');
+      const old = d.purchases.filter((x) => x.orderNo); let added = 0, updated = 0, same = 0;
+      items.forEach((it, i) => {
+        need(it.productName && n(it.qty) > 0, '상품 이름과 수량을 확인하세요');
+        const at = it.orderNo ? old.findIndex((x) => key(x) === key(it)) : -1;
+        if (at < 0) {
+          d.purchases.push(Object.assign({ createdAt: now, date: now.slice(0, 10) }, it, { id: id('O') + i.toString(36).padStart(2, '0'), status: it.trackingNo ? '배송중' : '주문완료', updatedAt: now })); added++; return;
+        }
+        const cur = old.splice(at, 1)[0];
+        if (cur.trackingNo || !it.trackingNo) { same++; return; }
+        cur.trackingNo = it.trackingNo; cur.courier = it.courier || cur.courier || '';
+        if (['주문예정', '주문완료'].includes(cur.status)) cur.status = '배송중';
+        cur.updatedAt = now; updated++;
+      });
+      db.save(d); return { added, updated, same };
+    },
+    patchPurchases({ items }) {
+      need(Array.isArray(items) && items.length > 0, '고칠 주문이 없습니다');
+      const d = db.load(), now = new Date().toISOString();
+      items.forEach((it) => {
+        const cur = d.purchases.find((x) => x.id === it.id); need(cur, '발주 기록을 찾을 수 없습니다', 'not_found');
+        need(cur.status !== '입고완료' && it.status !== '입고완료', '입고는 입고 처리로만 바꿀 수 있습니다');
+        Object.assign(cur, it, { updatedAt: now });
+      });
+      db.save(d); return { count: items.length };
     },
     publicProducts() {
       return db.load().products

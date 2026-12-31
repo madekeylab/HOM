@@ -60,7 +60,7 @@
     taobao: { label: '타오바오', key: 'linkTaobao', color: '#ff5000', search: (q) => 'https://s.taobao.com/search?q=' + encodeURIComponent(q) },
     coupang: { label: '쿠팡', key: 'linkCoupang', color: '#346aff', search: (q) => 'https://www.coupang.com/np/search?q=' + encodeURIComponent(q) },
   };
-  const PURCHASE_STATUSES = ['주문예정', '주문완료', '배송중', '입고완료', '취소'];
+  const PURCHASE_STATUSES = ['주문예정', '주문완료', '배송중', '배대지 등록', '한국행', '입고완료', '취소'];
   const SALE_CHANNELS = ['매장', '쇼룸 결제', '스마트스토어', '당근', '기타'];
 
   // ---------------- 도우미 ----------------
@@ -178,6 +178,7 @@
     ['inventory.html', '재고 현황'],
     ['sales.html', '판매·매출'],
     ['restock.html', '재주문·발주'],
+    ['china.html', '중국 주문'],
   ];
   const CUSTOMER_NAV = [['order.html', '주문의뢰 ↗'], ['showroom.html', '쇼룸 ↗']];
 

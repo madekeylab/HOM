@@ -49,6 +49,7 @@
           <a href="inventory.html"><span>재고 현황</span><span>→</span></a>
           <a href="sales.html"><span>판매 · 매출</span><span>→</span></a>
           <a href="restock.html"><span>재주문 · 발주</span><span id="lowBadge">→</span></a>
+          <a href="china.html"><span>중국 주문</span><span id="cnBadge">→</span></a>
         </div>
       </div>
       <div class="panel">
@@ -79,7 +80,7 @@
   await MK.ensureAdmin();
 
   let D;
-  async function load() { D = await W.load(['products', 'sales', 'requests', 'bookings', 'customers', 'payments']); render(); }
+  async function load() { D = await W.load(['products', 'sales', 'requests', 'bookings', 'customers', 'payments', 'purchases']); render(); }
 
   function render() {
     const today = todayISO(), ym = today.slice(0, 7);
@@ -95,6 +96,8 @@
       <a class="card" href="restock.html"><div class="label">재고 부족 · 품절</div><div class="value ${low.length ? 'neg' : ''}">${low.length}종</div><div class="sub">전체 ${D.products.length}종 중</div></a>
 `;
     $('#lowBadge').innerHTML = low.length ? `<span class="tag bad">${low.length}</span>` : '→';
+    const cn = new Set(D.purchases.filter((o) => o.trackingNo && o.status === '배송중' && !o.forecastAt).map((o) => o.trackingNo)).size;
+    $('#cnBadge').innerHTML = cn ? `<span class="tag warn">입고등록 ${cn}</span>` : '→';
 
     const reqLine = (r) => `<button class="link" data-r="${esc(r.id)}">${esc(r.name)}</button> <span class="small muted">${esc(r.phone || '')}</span>`;
     const late = (d) => (d < today ? `<span class="late">${W.dday(d)}</span>` : '오늘');

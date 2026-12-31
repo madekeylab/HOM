@@ -95,3 +95,26 @@ test('아침 메일: 해당하는 항목만', () => {
   for (const n of ['내일손님', '취소손님', '연락나중', '취소의뢰']) assert.ok(!b.includes(n), n);
 });
 test('setup을 여러 번 실행해도 아침 알림은 하나', () => { const s = server(); s.ctx.setup(); s.ctx.setup(); assert.equal(s.triggers.length, 1); assert.ok(s.sheets['예약'] && s.sheets['고객']); });
+test('중국 주문: 추가, 송장만 채우기, 중복 안 만듦', () => {
+  const s = server(), it = { orderNo: '1234567890123456789', productName: '조커축', option: '보라', qty: 300, unitCny: 0.29, unitCost: 56.6, site: '1688' };
+  assert.deepEqual(s.call('importPurchases', { items: [it, { productName: '번호 없음', qty: 1 }] }), { added: 2, updated: 0, same: 0 });
+  assert.deepEqual(s.call('importPurchases', { items: [{ ...it, trackingNo: '073100000000001', courier: '中通' }] }), { added: 0, updated: 1, same: 0 });
+  assert.deepEqual(s.call('importPurchases', { items: [{ ...it, trackingNo: '999' }] }), { added: 0, updated: 0, same: 1 });
+  const o = s.call('list', { sheet: 'purchases' })[0];
+  assert.deepEqual([o.orderNo, o.trackingNo, o.courier, o.status, o.unitCny, o.site], ['1234567890123456789', '073100000000001', '中通', '배송중', 0.29, '1688']);
+  assert.equal(s.raw('importPurchases', { items: [{ productName: 'x', qty: 0 }] }).ok, false);
+  assert.equal(s.raw('importPurchases', { items: [it] }, 'x').code, 'unauthorized');
+});
+test('배대지 등록·한국 출고·입고: 배송비 포함 원가, 재고에 안 넣기', () => {
+  const s = server(); s.call('upsert', { sheet: 'products', item: { id: 'P1', name: '조커축', category: 'switch', stock: 5, cost: 100 } });
+  s.call('importPurchases', { items: [{ productName: '조커축', qty: 100, unitCost: 56.6, shipping: 1000, trackingNo: 'T1' }, { productName: '폴리백', qty: 500, trackingNo: 'T1' }] });
+  const [a, b] = s.call('list', { sheet: 'purchases' });
+  s.call('patchPurchases', { items: [{ id: a.id, status: '한국행', freight: 3000 }, { id: b.id, status: '한국행', freight: 500 }] });
+  assert.equal(s.raw('patchPurchases', { items: [{ id: a.id, status: '입고완료' }] }).ok, false);
+  const r = s.call('receivePurchase', { id: a.id, productId: 'P1', landed: true, updateCost: true });
+  assert.equal(r.product.stock, 105); assert.equal(r.product.cost, 97); assert.equal(r.purchase.productId, 'P1');
+  assert.equal(s.raw('receivePurchase', { id: b.id }).code, 'not_found');
+  assert.equal(s.call('receivePurchase', { id: b.id, noStock: true }).purchase.status, '입고완료');
+  assert.equal(s.raw('receivePurchase', { id: a.id, productId: 'P1' }).ok, false);
+  assert.equal(s.raw('patchPurchases', { items: [{ id: a.id, status: '취소' }] }).ok, false);
+});

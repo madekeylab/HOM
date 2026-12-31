@@ -57,6 +57,8 @@ const LABELS = {
   favSwitch: '좋아하는 스위치', favSound: '좋아하는 소리', favLayout: '선호 배열', keyboard: '사용 키보드', job: '직업', area: '사는 곳', stamps: '도장',
   // 발주
   site: '구매처', unitCny: '위안 단가', shipping: '배송비', url: '주문 링크', receivedAt: '입고일시',
+  orderNo: '구매 주문번호', option: '옵션', seller: '판매자', courier: '중국 택배사', trackingNo: '중국 송장번호', declareName: '신고 품명',
+  forecastAt: '배대지 등록일시', freight: '국제 배송비', krTracking: '한국 송장번호',
   // 결제
   amount: '결제 금액', customerName: '고객명', customerPhone: '고객 연락처', delivery: '수령 방법', address: '주소',
   paymentKey: '결제키', method: '결제 수단', approvedAt: '승인일시', failReason: '실패 사유',
@@ -71,12 +73,13 @@ const BASE_COLUMNS = {
     'source', 'dueDate', 'followUpDate', 'followUpNote', 'quote', 'deposit', 'balance', 'checks', 'doneAt'],
   bookings: ['date', 'time', 'duration', 'type', 'status', 'name', 'phone', 'people', 'source', 'memo', 'requestId', 'eventId', 'id', 'createdAt', 'updatedAt'],
   customers: ['name', 'phone', 'favSwitch', 'favSound', 'favLayout', 'keyboard', 'job', 'area', 'stamps', 'memo', 'id', 'createdAt', 'updatedAt'],
-  purchases: ['date', 'productName', 'site', 'qty', 'unitCny', 'unitCost', 'shipping', 'status', 'url', 'memo', 'receivedAt', 'productId', 'id', 'createdAt', 'updatedAt'],
+  purchases: ['date', 'productName', 'site', 'qty', 'unitCny', 'unitCost', 'shipping', 'status', 'url', 'memo', 'receivedAt', 'productId', 'id', 'createdAt', 'updatedAt',
+    'orderNo', 'option', 'seller', 'courier', 'trackingNo', 'declareName', 'forecastAt', 'freight', 'krTracking'],
   payments: ['createdAt', 'status', 'id', 'productName', 'qty', 'unitPrice', 'shipping', 'amount', 'customerName', 'customerPhone', 'delivery', 'address', 'memo', 'method', 'approvedAt', 'paymentKey', 'failReason', 'productId'],
 };
 
 const NUMERIC = ['cost', 'price', 'stock', 'minStock', 'force', 'actuationForce', 'bottomOut', 'springLength', 'qty', 'unitPrice', 'unitCost',
-  'revenue', 'margin', 'unitCny', 'shipping', 'amount', 'quote', 'deposit', 'balance', 'duration', 'people', 'stamps'];
+  'revenue', 'margin', 'unitCny', 'shipping', 'freight', 'amount', 'quote', 'deposit', 'balance', 'duration', 'people', 'stamps'];
 const LISTS = ['services', 'details', 'mods', 'checks'];
 const BOOLS = ['showroom', 'agree'];
 // 시트에는 한글로 보이게 저장하는 값
@@ -122,6 +125,8 @@ function handle_(action, d) {
     case 'upsert': return d.sheet === 'bookings' ? saveBooking_(d.item || {}) : clean_(upsert_(sheetKey_(d.sheet), d.item || {}));
     case 'remove': if (d.sheet === 'bookings') removeBookingEvent_(d.id); return remove_(sheetKey_(d.sheet), d.id);
     case 'importRequests': return importRequests_(d);
+    case 'importPurchases': return importPurchases_(d);
+    case 'patchPurchases': return patchPurchases_(d);
     case 'uploadImage': return uploadImage_(d);
     case 'recordSale': return clean_(applySale_(d));
     case 'cancelSale': return cancelSale_(d);
@@ -294,15 +299,59 @@ function receivePurchase_(d) {
   const po = find_(readAll_('purchases'), d.id);
   need_(po, '발주 기록을 찾을 수 없습니다', 'not_found');
   need_(po.status !== '입고완료', '이미 입고 처리된 발주입니다');
-  const p = find_(readAll_('products'), po.productId);
-  need_(p, '제품을 찾을 수 없습니다', 'not_found');
-  p.stock = num_(p.stock) + num_(po.qty);
-  if (d.updateCost && num_(po.unitCost) > 0) p.cost = num_(po.unitCost);
-  p.updatedAt = now_();
-  write_('products', p);
+  let p = null;
+  if (!d.noStock) { // noStock: 포장재처럼 재고에 넣지 않는 물건
+    p = find_(readAll_('products'), d.productId || po.productId);
+    need_(p, '제품을 찾을 수 없습니다', 'not_found');
+    p.stock = num_(p.stock) + num_(po.qty);
+    // landed: 배송비까지 나눠 넣은 개당 원가
+    const cost = num_(po.unitCost) + (d.landed && num_(po.qty) ? (num_(po.shipping) + num_(po.freight)) / num_(po.qty) : 0);
+    if (d.updateCost && num_(po.unitCost) > 0) p.cost = Math.round(cost);
+    p.updatedAt = now_();
+    write_('products', p);
+    po.productId = p.id;
+  }
   po.status = '입고완료'; po.receivedAt = now_(); po.updatedAt = now_();
   write_('purchases', po);
-  return { purchase: clean_(po), product: clean_(p) };
+  return { purchase: clean_(po), product: p && clean_(p) };
+}
+
+/** 중국 주문 여러 줄 추가. 이미 있는 주문(주문번호+상품+옵션)은 새로 만들지 않고 빠진 송장만 채움 */
+function importPurchases_(d) {
+  const items = Array.isArray(d.items) ? d.items : [];
+  need_(items.length > 0 && items.length <= 500, '한 번에 1~500줄까지 저장할 수 있습니다');
+  const key = function (x) { return [x.orderNo, x.productName, x.option || ''].join('|'); };
+  const old = readAll_('purchases').filter(function (x) { return x.orderNo; }), add = [];
+  let updated = 0, same = 0;
+  items.forEach(function (it, i) {
+    need_(it.productName && num_(it.qty) > 0, '상품 이름과 수량을 확인하세요');
+    const at = it.orderNo ? old.findIndex(function (x) { return key(x) === key(it); }) : -1;
+    if (at < 0) {
+      add.push(Object.assign({ createdAt: now_(), date: today_() }, it, { id: newId_('O') + i.toString(36).padStart(2, '0'), status: it.trackingNo ? '배송중' : '주문완료', updatedAt: now_() }));
+      return;
+    }
+    const cur = old.splice(at, 1)[0];
+    if (cur.trackingNo || !it.trackingNo) { same++; return; }
+    cur.trackingNo = it.trackingNo; cur.courier = it.courier || cur.courier || '';
+    if (['주문예정', '주문완료'].indexOf(cur.status) >= 0) cur.status = '배송중';
+    cur.updatedAt = now_(); write_('purchases', cur); updated++;
+  });
+  if (add.length) insertMany_('purchases', add);
+  return { added: add.length, updated: updated, same: same };
+}
+
+/** 여러 발주를 한 번에 고침 (배대지 등록, 한국 출고). 입고는 재고가 바뀌므로 receivePurchase로만 */
+function patchPurchases_(d) {
+  const items = Array.isArray(d.items) ? d.items : [], all = readAll_('purchases');
+  need_(items.length > 0, '고칠 주문이 없습니다');
+  const rows = items.map(function (it) {
+    const cur = find_(all, it.id);
+    need_(cur, '발주 기록을 찾을 수 없습니다', 'not_found');
+    need_(cur.status !== '입고완료' && it.status !== '입고완료', '입고는 입고 처리로만 바꿀 수 있습니다');
+    return Object.assign(cur, it, { _row: cur._row, updatedAt: now_() });
+  });
+  rows.forEach(function (r) { write_('purchases', r); });
+  return { count: rows.length };
 }
 
 function createPayment_(d) {

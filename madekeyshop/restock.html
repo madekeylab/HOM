@@ -72,7 +72,7 @@
   $('#siteLogins').innerHTML = '로그인하러 가기: ' + Object.entries(SITES).map(([k, s]) => `<a href="${HOME[k]}" target="_blank" rel="noopener">${s.label}</a>`).join(' · ');
 
   let products = [], purchases = [];
-  const OPEN = ['주문예정', '주문완료', '배송중'];
+  const OPEN = ['주문예정', '주문완료', '배송중', '배대지 등록', '한국행'];
 
   async function load() {
     [products, purchases] = await guard(() => Promise.all([API.call('list', { sheet: 'products' }), API.call('list', { sheet: 'purchases' })]), '불러오기 실패');
@@ -115,15 +115,15 @@
     const f = $('#poFilter').value;
     const pos = purchases.filter((o) => (f === 'open' ? OPEN.includes(o.status) : true)).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
     $('#poRows').innerHTML = pos.length ? pos.map((o) => {
-      const total = num(o.qty) * num(o.unitCost) + num(o.shipping);
+      const total = num(o.qty) * num(o.unitCost) + num(o.shipping) + num(o.freight);
       const done = o.status === '입고완료';
       return `<tr>
         <td style="white-space:nowrap">${esc(o.date || '')}</td>
-        <td class="cell-title">${esc(o.productName)}</td>
+        <td class="cell-title">${esc(o.productName)}${o.option ? `<div class="cell-sub">${esc(o.option)}</div>` : ''}</td>
         <td>${o.url ? `<a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(SITES[o.site]?.label || o.site)}</a>` : esc(SITES[o.site]?.label || o.site || '')}</td>
         <td class="num">${num(o.qty)}</td>
         <td class="num">${won(o.unitCost)}${o.unitCny ? `<div class="cell-sub">¥${num(o.unitCny)}</div>` : ''}</td>
-        <td class="num">${won(o.shipping)}</td>
+        <td class="num">${won(num(o.shipping) + num(o.freight))}</td>
         <td class="num">${won(total)}</td>
         <td>${done ? '<span class="tag good">입고완료</span>' : `<select data-status="${o.id}" aria-label="상태">${PURCHASE_STATUSES.filter((s) => s !== '입고완료').map((s) => `<option${s === o.status ? ' selected' : ''}>${s}</option>`).join('')}</select>`}</td>
         <td class="small muted">${esc(o.memo || '')}</td>
@@ -181,6 +181,7 @@
     if (r) {
       const o = purchases.find((x) => x.id === r.dataset.receive);
       const p = products.find((x) => x.id === o.productId);
+      if (!p) { toast('재고 제품과 연결되지 않은 주문입니다. 중국 주문 화면에서 입고하세요', 3500); return; }
       const costChanged = p && num(o.unitCost) && num(o.unitCost) !== num(p.cost);
       const m = openModal(`<h2>입고 처리</h2><p><b>${esc(o.productName)}</b> ${num(o.qty)}개를 재고에 더합니다.</p>
         ${costChanged ? `<label class="chip"><input type="checkbox" id="uc" checked><span>제품 구매가를 ${won(p.cost)} → ${won(o.unitCost)}로 바꾸기</span></label>` : ''}

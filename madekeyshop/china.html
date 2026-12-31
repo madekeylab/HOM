@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>중국 주문 · 메이드키</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  #pasteBox { min-height: 150px; font-size: 13px; white-space: pre; }
+  #prev input { padding: 6px 8px; font-size: 13px; min-width: 0; width: 100%; }
+  #prev td { padding: 5px 4px; vertical-align: top; } #prev input.miss { border-color: var(--bad); background: var(--bad-soft, #fdecea); }
+  .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 12px; border-radius: 10px; background: #e4ebf6; color: #1f3a5f; }
+  .bar[hidden] { display: none; } .bar .grow { flex: 1; }
+  .group { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 14px; }
+  .group h3 { margin: 0; font-size: 16px; }
+  .group input { padding: 6px 8px; font-size: 13px; width: 100%; min-width: 0; }
+  .group td:nth-child(2) { width: 170px; } .group td:nth-child(3) { width: 80px; } .group td:nth-child(4) { width: 95px; } .group td:last-child { min-width: 190px; }
+  .mark { display: inline-block; padding: 9px 14px; border-radius: 9px; background: #1f3a5f; color: #fff !important; font-weight: 600; text-decoration: none; cursor: grab; }
+  .rates { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; } .rates input { width: 80px; }
+  .drop { border: 1.5px dashed var(--line); border-radius: 10px; padding: 14px; text-align: center; } .drop.over { border-color: #1f3a5f; background: #e4ebf6; }
+  td.mono, .mono { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div><h1>중국 주문</h1><p>1688 · 타오바오 · 핀둬둬 주문을 모으고 중한E젯 입고등록부터 매장 입고까지 관리합니다.</p></div>
+    <div class="toolbar" style="margin:0"><button id="xlsxBtn">엑셀 저장</button><button id="fcBtn">중한E젯 입고등록 <span class="tag info" id="fcCount">0</span></button><button class="primary" id="importBtn">주문 가져오기</button></div>
+  </div>
+  <div class="panel">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="toolbar">
+      <input type="search" id="search" placeholder="상품 · 주문번호 · 송장 검색" aria-label="검색">
+      <div class="rates small muted">
+        <label>1위안 = <input type="number" id="rate" min="1" step="0.1"> 원</label>
+        <label>1달러 = <input type="number" id="usdRate" min="1" step="0.01"> 위안</label>
+      </div>
+    </div>
+    <div class="bar" id="bar" hidden><b id="selCount"></b><span class="grow small" id="selSum"></span><button class="sm" id="shipBtn">한국 출고 기록</button><button class="sm primary" id="recvBtn">매장 입고</button></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th><input type="checkbox" id="all" aria-label="모두 고르기"></th><th>주문일</th><th>상품</th><th class="num">수량</th><th class="num">위안 단가</th><th class="num">개당 원가</th><th>중국 송장</th><th>상태</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="8" class="empty">불러오는 중…</td></tr></tbody>
+    </table></div>
+    <p class="small muted" id="total"></p>
+  </div>
+</main>
+
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/china.js"></script>
+<script>
+(async () => {
+  const { $, $$, esc, num, won, SITES, CATEGORIES, PURCHASE_STATUSES, toast, openModal, guard, todayISO, nowISO } = MK, C = MKC;
+  MK.adminShell('china.html');
+  await MK.ensureAdmin();
+  const siteName = (s) => (SITES[s] ? SITES[s].label : s === 'etc' ? '기타' : s || '');
+  const CN = ['1688', 'taobao', 'pdd'];
+  const saved = (el, key, def) => { el.value = localStorage.getItem(key) || def; el.addEventListener('change', () => { if (!(num(el.value) > 0)) el.value = def; localStorage.setItem(key, el.value); render(); }); };
+  let products = [], list = [], shown = [], tab = 'open'; const picked = new Set();
+  const OPEN = PURCHASE_STATUSES.filter((s) => s !== '입고완료' && s !== '취소');
+  const landed = (o) => num(o.unitCost) + (num(o.qty) ? (num(o.shipping) + num(o.freight)) / num(o.qty) : 0);
+  const toDeclare = (o) => o.trackingNo && o.status === '배송중' && !o.forecastAt;
+  const TABS = [
+    ['open', '진행 중', (o) => OPEN.includes(o.status)],
+    ['notrack', '송장 없음', (o) => ['주문완료', '배송중'].includes(o.status) && !o.trackingNo],
+    ['declare', '입고등록 필요', toDeclare],
+    ['wh', '중한E젯', (o) => o.status === '배대지 등록'],
+    ['kr', '한국행', (o) => o.status === '한국행'],
+    ['done', '입고완료', (o) => o.status === '입고완료'],
+    ['', '전체', () => true],
+  ];
+  const cny = (v) => '¥' + num(v).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
+
+  async function load() {
+    const [p, o] = await guard(() => Promise.all([API.call('list', { sheet: 'products' }), API.call('list', { sheet: 'purchases' })]), '불러오기 실패');
+    products = p; list = o.filter((x) => x.site !== 'coupang');
+    for (const id of [...picked]) if (!list.some((x) => x.id === id)) picked.delete(id);
+    render();
+  }
+  function render() {
+    $('#tabs').innerHTML = TABS.map(([k, l, f]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${l} <span class="count">${list.filter(f).length}</span></button>`).join('');
+    $('#fcCount').textContent = new Set(list.filter(toDeclare).map((o) => o.trackingNo)).size;
+    const q = $('#search').value.trim().toLowerCase();
+    shown = list.filter(TABS.find((t) => t[0] === tab)[2])
+      .filter((o) => !q || [o.productName, o.option, o.orderNo, o.trackingNo, o.krTracking, o.seller, o.memo].join(' ').toLowerCase().includes(q))
+      .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.orderNo || '').localeCompare(a.orderNo || ''));
+    $('#rows').innerHTML = shown.length ? shown.map((o) => `<tr data-id="${esc(o.id)}">
+      <td><input type="checkbox" data-pick aria-label="${esc(o.productName)} 고르기"${picked.has(o.id) ? ' checked' : ''}></td>
+      <td class="small" style="white-space:nowrap">${esc(o.date || '')}<div class="cell-sub">${esc(siteName(o.site))}</div></td>
+      <td style="min-width:200px"><button class="link">${esc(o.productName)}</button><div class="cell-sub">${esc([o.option, o.orderNo].filter(Boolean).join(' · '))}</div></td>
+      <td class="num">${num(o.qty).toLocaleString()}</td>
+      <td class="num">${o.unitCny === '' || o.unitCny === undefined ? '–' : cny(o.unitCny)}</td>
+      <td class="num" title="상품값 + 중국 배송비 + 국제 배송비">${won(landed(o))}${landed(o) > num(o.unitCost) ? '<div class="cell-sub">배송비 포함</div>' : ''}</td>
+      <td class="small mono" style="white-space:nowrap">${o.trackingNo ? `${esc(o.trackingNo)}<div class="cell-sub">${esc(o.courier || '택배사 모름')}</div>` : '–'}</td>
+      <td style="white-space:nowrap"><span class="tag ${o.status === '입고완료' ? 'good' : o.status === '취소' ? '' : 'info'}">${esc(o.status || '')}</span></td>
+    </tr>`).join('') : `<tr><td colspan="8" class="empty">${list.length ? '조건에 맞는 주문이 없습니다.' : '아직 중국 주문이 없습니다. "주문 가져오기"로 시작하세요.'}</td></tr>`;
+    const sum = shown.reduce((s, o) => s + landed(o) * num(o.qty), 0), sumC = shown.reduce((s, o) => s + num(o.unitCny) * num(o.qty), 0);
+    $('#total').textContent = shown.length ? `${shown.length}줄 · 상품값 ${cny(sumC)} · 배송비 포함 ${won(sum)}` : '';
+    bar();
+  }
+  const chosen = () => list.filter((o) => picked.has(o.id));
+  function bar() {
+    const c = chosen(); $('#bar').hidden = !c.length; $('#all').checked = shown.length > 0 && shown.every((o) => picked.has(o.id));
+    $('#selCount').textContent = `${c.length}줄 선택`; $('#selSum').textContent = cny(c.reduce((s, o) => s + num(o.unitCny) * num(o.qty), 0));
+  }
+  saved($('#rate'), 'mk-cny-rate', 195); saved($('#usdRate'), 'mk-usd-cny', 7);
+
+  $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; picked.clear(); render(); } });
+  $('#search').addEventListener('input', render);
+  $('#all').addEventListener('change', (e) => { shown.forEach((o) => (e.target.checked ? picked.add(o.id) : picked.delete(o.id))); render(); });
+  $('#rows').addEventListener('change', (e) => { if (!e.target.matches('[data-pick]')) return; const id = e.target.closest('tr').dataset.id; e.target.checked ? picked.add(id) : picked.delete(id); bar(); });
+  $('#rows').addEventListener('click', (e) => { if (e.target.closest('.link')) openEdit(list.find((o) => o.id === e.target.closest('tr').dataset.id)); });
+
+  // ---------------- 주문 가져오기 ----------------
+  $('#importBtn').addEventListener('click', () => {
+    const m = openModal(`<h2>주문 가져오기</h2>
+      <div class="form-grid"><div class="field"><label for="iSite">구매처</label><select id="iSite">${CN.map((s) => `<option value="${s}">${siteName(s)}</option>`).join('')}<option value="etc">기타</option></select></div>
+      <div class="field full drop" id="drop"><label for="iFile" style="cursor:pointer">엑셀(.xlsx) · CSV 파일을 여기에 끌어 놓거나 눌러서 고르세요</label><input type="file" id="iFile" accept=".xlsx,.csv,.txt" style="margin-top:8px"></div>
+      <div class="field full"><label for="pasteBox">또는 붙여 넣기 (엑셀·구글 시트 표, 주문 목록이나 주문 상세 화면에서 복사한 글자)</label><textarea id="pasteBox" placeholder="사이트의 주문 화면에서 글자를 끌어 복사(Ctrl+C)한 뒤 여기에 붙여 넣으세요"></textarea></div></div>
+      <div id="msg" class="small"></div><div id="prev"></div>
+      <div class="actions"><button id="addRow" type="button">빈 줄 추가</button><button class="primary" id="iSave" disabled>저장</button></div>`, { wide: true, confirmClose: true });
+    const el = (s) => m.el.querySelector(s); let items = [], warn = [];
+    const COLS = [['name', '상품', 220], ['option', '옵션', 120], ['qty', '수량', 64], ['unitCny', '단가 ¥', 74], ['shipCny', '배송비 ¥', 70], ['orderNo', '주문번호', 150], ['courier', '택배사', 70], ['trackingNo', '송장번호', 140]];
+    const draw = () => {
+      const bad = items.filter((x) => x.issues.length).length, known = new Set(list.filter((o) => o.orderNo).map((o) => o.orderNo)), dup = items.filter((x) => x.orderNo && known.has(x.orderNo)).length;
+      el('#msg').innerHTML = items.length || warn.length ? `<p class="notice ${bad || warn.length ? '' : 'info'}">${[items.length ? `<b>${items.length}줄</b>을 읽었습니다. 저장 전에 상품, 수량, 가격이 맞는지 확인하세요.` : '주문을 찾지 못했습니다.', bad ? `빨간 칸 ${bad}줄은 값을 찾지 못했습니다.` : '', dup ? `이미 있는 주문번호가 ${dup}줄 있습니다. 같은 상품은 새로 만들지 않고 송장번호만 채웁니다.` : '', ...warn.map(esc)].filter(Boolean).join('<br>')}</p>` : '';
+      el('#prev').innerHTML = items.length ? `<div class="table-wrap"><table><thead><tr>${COLS.map((c) => `<th>${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>${items.map((x, i) => `<tr data-i="${i}">${COLS.map(([k, l, w]) => `<td style="min-width:${w}px"><input data-k="${k}" aria-label="${l}" value="${esc(x[k])}"${(k === 'qty' && x.issues.includes('수량')) || (k === 'unitCny' && x.issues.includes('단가')) ? ' class="miss"' : ''}></td>`).join('')}<td><button class="ghost sm danger" data-x aria-label="이 줄 빼기">×</button></td></tr>`).join('')}</tbody></table></div>` : '';
+      el('#iSave').disabled = !items.length; el('#iSave').textContent = items.length ? `${items.length}줄 저장` : '저장';
+    };
+    const show = (r) => { items = r.items; warn = r.warn; if (items[0] && items[0].site && [...el('#iSite').options].some((o) => o.value === items[0].site)) el('#iSite').value = items[0].site; draw(); };
+    const file = async (f) => { if (!f) return; try { show(await C.parseFile(f, el('#iSite').value)); } catch (e) { items = []; warn = [e.message]; draw(); } };
+    el('#pasteBox').addEventListener('input', () => { const t = el('#pasteBox').value; if (t.trim()) show(C.parse(t, el('#iSite').value)); else { items = []; warn = []; draw(); } });
+    el('#iFile').addEventListener('change', (e) => file(e.target.files[0]));
+    const drop = el('#drop');
+    ['dragover', 'dragleave', 'drop'].forEach((n) => drop.addEventListener(n, (e) => { e.preventDefault(); drop.classList.toggle('over', n === 'dragover'); if (n === 'drop') file(e.dataTransfer.files[0]); }));
+    el('#iSite').addEventListener('change', () => items.forEach((x) => (x.site = el('#iSite').value)));
+    el('#prev').addEventListener('input', (e) => { const k = e.target.dataset.k; if (k) { items[e.target.closest('tr').dataset.i][k] = e.target.value; e.target.classList.remove('miss'); } });
+    el('#prev').addEventListener('click', (e) => { if (e.target.closest('[data-x]')) { items.splice(e.target.closest('tr').dataset.i, 1); draw(); } });
+    el('#addRow').addEventListener('click', () => { items.push({ name: '', option: '', qty: 1, unitCny: '', shipCny: 0, orderNo: '', courier: '', trackingNo: '', date: '', seller: '', url: '', site: el('#iSite').value, issues: [] }); draw(); });
+    el('#iSave').addEventListener('click', async () => {
+      const at = items.findIndex((x) => !String(x.name).trim() || !(num(x.qty) > 0));
+      if (at >= 0) return toast(`${at + 1}번째 줄의 상품 이름과 수량을 확인하세요`);
+      const noPrice = items.filter((x) => String(x.unitCny).trim() === '').length;
+      if (noPrice && !confirm(`단가가 비어 있는 줄이 ${noPrice}개 있습니다. 그대로 저장할까요?`)) return;
+      const rate = num($('#rate').value);
+      // 주문 하나의 중국 배송비는 그 주문의 상품들에 금액 비율로 나눔
+      const orders = {}; items.forEach((x, i) => { const k = x.orderNo || '#' + i; (orders[k] = orders[k] || []).push(x); });
+      Object.values(orders).forEach((g) => { const s = C.allocate(Math.round(g.reduce((t, x) => t + num(x.shipCny), 0) * rate), g.map((x) => num(x.unitCny) * num(x.qty))); g.forEach((x, i) => (x.ship = s[i])); });
+      const names = new Map(products.map((p) => [p.name.trim(), p.id])), before = new Map(list.filter((o) => o.productId).map((o) => [o.productName + '|' + (o.option || ''), o.productId]));
+      const rows = items.map((x) => { const nm = String(x.name).trim(), op = String(x.option).trim(); return {
+        date: x.date || todayISO(), site: x.site || el('#iSite').value, orderNo: String(x.orderNo).trim(), productName: nm, option: op, seller: x.seller || '', qty: num(x.qty),
+        unitCny: String(x.unitCny).trim() === '' ? '' : num(x.unitCny), unitCost: Math.round(num(x.unitCny) * rate * 10) / 10, shipping: x.ship,
+        courier: C.courierIn(x.courier) || String(x.courier).trim(), trackingNo: String(x.trackingNo).replace(/\s/g, ''), url: x.url || '', productId: before.get(nm + '|' + op) || names.get(nm) || '',
+      }; });
+      const btn = el('#iSave'); btn.disabled = true;
+      try { const r = await guard(() => API.call('importPurchases', { items: rows }), '저장 실패'); m.close(); toast([`새 주문 ${r.added}줄`, r.updated && `송장 ${r.updated}개 채움`, r.same && `이미 있는 ${r.same}줄은 그대로`].filter(Boolean).join(' · '), 3500); load(); } catch (e) { btn.disabled = false; }
+    });
+  });
+
+  // ---------------- 한 줄 고치기 ----------------
+  function openEdit(o) {
+    const locked = o.status === '입고완료';
+    const f = (k, l, t = 'text', extra = '') => `<div class="field"><label for="e-${k}">${l}</label><input id="e-${k}" type="${t}" value="${esc(o[k] ?? '')}" ${extra}></div>`;
+    const m = openModal(`<h2>주문 고치기</h2><form id="ef"><div class="form-grid">
+      <div class="field full"><label for="e-productName">상품</label><input id="e-productName" value="${esc(o.productName)}" required></div>
+      ${f('option', '옵션')}${f('qty', '수량', 'number', `min="1" required${locked ? ' disabled' : ''}`)}${f('unitCny', '위안 단가', 'number', 'min="0" step="0.01"')}${f('unitCost', '개당 원가 (원)', 'number', 'min="0" step="0.1"')}
+      ${f('shipping', '중국 배송비 (원)', 'number', 'min="0"')}${f('freight', '국제 배송비 (원)', 'number', 'min="0"')}
+      ${f('orderNo', '주문번호')}<div class="field"><label for="e-courier">중국 택배사</label><input id="e-courier" list="cour" value="${esc(o.courier || '')}"><datalist id="cour">${C.COURIERS.map((c) => `<option>${c}</option>`).join('')}</datalist></div>
+      ${f('trackingNo', '중국 송장번호')}${f('declareName', '신고 품명', 'text', `placeholder="${esc(C.guessName(o))}"`)}${f('krTracking', '한국 송장번호')}
+      <div class="field"><label for="e-status">상태</label><select id="e-status"${locked ? ' disabled' : ''}>${(locked ? ['입고완료'] : [...OPEN, '취소']).map((s) => `<option${s === o.status ? ' selected' : ''}>${s}</option>`).join('')}</select></div>
+      <div class="field full"><label for="e-memo">메모</label><input id="e-memo" value="${esc(o.memo || '')}"></div>
+      </div><div class="actions"><button type="button" class="ghost danger" id="eDel">삭제</button>${o.url ? `<a class="site-btn search" href="${esc(o.url)}" target="_blank" rel="noopener">주문 페이지</a>` : ''}<button class="primary" type="submit">저장</button></div></form>`, { confirmClose: true });
+    const v = (k) => m.el.querySelector('#e-' + k).value.trim();
+    m.el.querySelector('#e-unitCny').addEventListener('input', () => { if (v('unitCny')) m.el.querySelector('#e-unitCost').value = Math.round(num(v('unitCny')) * num($('#rate').value) * 10) / 10; });
+    m.el.querySelector('#ef').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const item = { id: o.id };
+      ['productName', 'option', 'orderNo', 'declareName', 'krTracking', 'memo'].forEach((k) => (item[k] = v(k)));
+      item.trackingNo = v('trackingNo').replace(/\s/g, ''); item.courier = C.courierIn(v('courier')) || v('courier');
+      ['unitCny', 'unitCost', 'shipping', 'freight'].forEach((k) => (item[k] = v(k) === '' ? '' : num(v(k))));
+      if (!locked) {
+        item.qty = num(v('qty')); item.status = v('status');
+        if (item.trackingNo && !o.trackingNo && item.status === '주문완료') item.status = '배송중';
+        if (['주문예정', '주문완료', '배송중'].includes(item.status) || item.trackingNo !== (o.trackingNo || '')) item.forecastAt = ''; // 되돌리거나 송장이 바뀌면 다시 등록
+        if (item.trackingNo !== (o.trackingNo || '') && item.status === '배대지 등록') item.status = '배송중';
+      }
+      await guard(() => API.call('upsert', { sheet: 'purchases', item }), '저장 실패'); m.close(); toast('저장했습니다'); load();
+    });
+    m.el.querySelector('#eDel').addEventListener('click', async () => {
+      if (!confirm(`"${o.productName}" 주문 기록을 삭제할까요? (재고는 바뀌지 않습니다)`)) return;
+      await guard(() => API.call('remove', { sheet: 'purchases', id: o.id }), '삭제 실패'); m.close(); load();
+    });
+  }
+
+  // ---------------- 중한E젯 입고등록 ----------------
+  $('#fcBtn').addEventListener('click', () => {
+    const m = openModal(`<h2>중한E젯 입고등록</h2>
+      <details${localStorage.getItem('mk-fill-ready') ? '' : ' open'}><summary><b>처음 한 번: 채우기 버튼 만들기</b></summary>
+        <p class="small">아래 버튼을 브라우저 위쪽 <b>북마크바로 끌어다 놓으세요</b>. 북마크바가 안 보이면 Ctrl+Shift+B를 누르면 나옵니다. PC 크롬 · 엣지 · 웨일에서 쓰세요.</p>
+        <p><a class="mark" id="mark">중한E젯 채우기</a></p>
+        <label class="small"><input type="checkbox" id="ready"${localStorage.getItem('mk-fill-ready') ? ' checked' : ''}> 북마크바에 넣었어요</label></details>
+      <ol class="small"><li>묶음마다 <b>중한E젯 열기</b>를 누릅니다. 로그인되어 있지 않으면 로그인한 뒤 다시 누르세요.</li><li>열린 화면에서 북마크바의 <b>중한E젯 채우기</b>를 누르면 칸이 채워집니다.</li><li>내용을 확인하고 <b>提交</b>를 직접 누른 뒤, 여기로 돌아와 <b>등록했어요</b>를 누릅니다.</li></ol>
+      <p class="notice small">신고 금액은 실제 구매 금액으로 계산합니다. 판매용 물건은 개인 면세 대상이 아니므로 사업자 통관이 필요한지 중한E젯에 확인하세요.</p>
+      <div id="groups"></div>`, { wide: true });
+    const el = (s) => m.el.querySelector(s);
+    el('#mark').href = C.bookmarklet();
+    el('#mark').addEventListener('click', (e) => { e.preventDefault(); toast('누르지 말고 북마크바로 끌어다 놓으세요'); });
+    el('#ready').addEventListener('change', (e) => (e.target.checked ? localStorage.setItem('mk-fill-ready', '1') : localStorage.removeItem('mk-fill-ready')));
+    let groups = [];
+    const draw = () => {
+      const by = {}; C.parcels(list.filter(toDeclare), num($('#usdRate').value)).forEach((p) => (by[p.courier] = by[p.courier] || []).push(p));
+      groups = []; Object.keys(by).sort((a, b) => !a - !b).forEach((c) => { for (let i = 0; i < by[c].length; i += 20) groups.push({ c, l: by[c].slice(i, i + 20) }); }); // 한 번에 20개씩
+      el('#groups').innerHTML = groups.length ? groups.map((g, i) => `<div class="group" data-g="${i}">
+        <div class="panel-head"><h3>${esc(g.c || '택배사 모름')} · 택배 ${g.l.length}개</h3><div class="toolbar" style="margin:0"><button class="sm" data-copy>내용 복사</button><button class="sm primary" data-open>중한E젯 열기</button><button class="sm" data-done>등록했어요</button></div></div>
+        <div class="table-wrap"><table><thead><tr><th>송장번호</th><th>신고 품명</th><th class="num">수량</th><th class="num">금액 (USD)</th><th>주문한 상품</th></tr></thead><tbody>${g.l.map((p, j) => `<tr data-p="${j}"><td class="mono small">${esc(p.trackingNo)}</td><td style="min-width:130px"><input data-f="name" value="${esc(p.name)}" aria-label="신고 품명"></td><td style="min-width:70px"><input data-f="qty" type="number" value="${p.qty}" aria-label="수량"></td><td style="min-width:90px"><input data-f="usd" type="number" step="0.01" value="${p.usd}" aria-label="금액"></td><td class="small">${p.items.map((o) => esc(o.productName + (o.option ? ' (' + o.option + ')' : '')).slice(0, 60)).join('<br>')}${/[가-힣]/.test(p.name) ? '<div class="cell-sub neg">품명을 중국어로 바꿔 주세요</div>' : ''}${p.battery ? '<div class="cell-sub neg">배터리 제품일 수 있음: 보낼 수 있는 배송 방법 확인</div>' : ''}${p.noPrice ? '<div class="cell-sub neg">단가가 없는 상품이 있어 금액이 실제보다 적음</div>' : ''}</td></tr>`).join('')}</tbody></table></div></div>`).join('')
+        : '<p class="empty">등록할 택배가 없습니다. 송장번호가 있는 "배송중" 주문이 여기에 모입니다.</p>';
+    };
+    el('#groups').addEventListener('input', (e) => { const f = e.target.dataset.f; if (f) groups[e.target.closest('[data-g]').dataset.g].l[e.target.closest('[data-p]').dataset.p][f] = f === 'name' ? e.target.value : num(e.target.value); });
+    el('#groups').addEventListener('click', async (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const g = groups[b.closest('[data-g]').dataset.g], data = { c: g.c, l: g.l.map((p) => [p.trackingNo, p.name.trim(), p.qty, p.usd]) };
+      if (!('done' in b.dataset) && g.l.some((p) => !p.name.trim() || !(p.qty > 0) || !(p.usd > 0))) return toast('품명, 수량, 금액이 비어 있는 줄을 채워 주세요');
+      if ('copy' in b.dataset) { try { await navigator.clipboard.writeText(JSON.stringify(data)); toast('복사했습니다. 중한E젯 채우기가 물어보면 붙여 넣으세요'); } catch (x) { prompt('아래 내용을 복사하세요', JSON.stringify(data)); } }
+      if ('open' in b.dataset) window.open(C.forecastUrl(data), '_blank', 'noopener');
+      if ('done' in b.dataset) {
+        if (!confirm(`${g.l.length}개 택배를 중한E젯에서 제출까지 마쳤나요?`)) return;
+        b.disabled = true;
+        try {
+          await guard(() => API.call('patchPurchases', { items: g.l.flatMap((p) => p.ids.map((id) => Object.assign({ id, status: '배대지 등록', forecastAt: nowISO() }, p.ids.length === 1 ? { declareName: p.name.trim() } : {}))) }), '저장 실패');
+          toast('등록 완료로 바꿨습니다'); await load(); draw();
+        } catch (x) { b.disabled = false; }
+      }
+    });
+    draw();
+  });
+
+  // ---------------- 한국 출고 기록: 국제 배송비 나누기 ----------------
+  $('#shipBtn').addEventListener('click', () => {
+    const c = chosen().filter((o) => OPEN.includes(o.status)); if (!c.length) return toast('진행 중인 주문을 고르세요');
+    const m = openModal(`<h2>한국 출고 기록</h2><p>${c.length}줄을 한 상자로 묶습니다. 국제 배송비는 각 상품의 원가에 더해집니다.</p>
+      <form id="sf"><div class="form-grid"><div class="field"><label for="sTr">한국 송장번호</label><input id="sTr"></div><div class="field"><label for="sFee">국제 배송비 · 세금 합계 (원)</label><input id="sFee" type="number" min="0" required></div>
+      <div class="field"><label for="sBy">나누는 기준</label><select id="sBy"><option value="price">상품 금액 비율</option><option value="qty">수량 비율</option></select></div></div>
+      <div id="sPrev" class="small"></div>
+      <div class="actions"><a class="site-btn search" href="${C.CNKRED}user.php?act=income" target="_blank" rel="noopener">중한E젯 출고 화면</a><button class="primary" type="submit">한국행으로 저장</button></div></form>`, { confirmClose: true });
+    const el = (s) => m.el.querySelector(s);
+    const split = () => C.allocate(num(el('#sFee').value), c.map((o) => (el('#sBy').value === 'qty' ? num(o.qty) : num(o.unitCost) * num(o.qty))));
+    const prev = () => { const s = split(); el('#sPrev').innerHTML = `<div class="table-wrap"><table><tbody>${c.map((o, i) => `<tr><td>${esc(o.productName)} <span class="muted">${esc(o.option || '')}</span></td><td class="num">+${won(s[i])}</td><td class="num">개당 ${won(landed(Object.assign({}, o, { freight: s[i] })))}</td></tr>`).join('')}</tbody></table></div>`; };
+    el('#sFee').addEventListener('input', prev); el('#sBy').addEventListener('change', prev); prev();
+    el('#sf').addEventListener('submit', async (e) => {
+      e.preventDefault(); const s = split();
+      await guard(() => API.call('patchPurchases', { items: c.map((o, i) => ({ id: o.id, status: '한국행', krTracking: el('#sTr').value.trim(), freight: s[i] })) }), '저장 실패');
+      m.close(); picked.clear(); toast('한국행으로 바꿨습니다'); load();
+    });
+  });
+
+  // ---------------- 매장 입고 ----------------
+  $('#recvBtn').addEventListener('click', () => {
+    const c = chosen().filter((o) => OPEN.includes(o.status)); if (!c.length) return toast('진행 중인 주문을 고르세요');
+    const opts = (o) => `<option value="">어디에 넣을지 고르세요</option><option value="skip">재고에 넣지 않음 (포장재 · 소모품)</option><optgroup label="새 제품으로 등록">${Object.entries(CATEGORIES).map(([k, x]) => `<option value="new:${k}">새 ${x.label}</option>`).join('')}</optgroup><optgroup label="있는 제품에 더하기">${products.slice().sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((p) => `<option value="${esc(p.id)}"${p.id === o.productId ? ' selected' : ''}>${esc(p.name)} (재고 ${num(p.stock)})</option>`).join('')}</optgroup>`;
+    const m = openModal(`<h2>매장 입고</h2><p>${c.length}줄을 재고에 더합니다. 개수를 확인한 뒤 진행하세요.</p>
+      <div class="table-wrap"><table><thead><tr><th>주문한 상품</th><th class="num">수량</th><th class="num">개당 원가</th><th>넣을 곳</th></tr></thead><tbody>${c.map((o) => `<tr data-r="${esc(o.id)}"><td>${esc(o.productName)}<div class="cell-sub">${esc(o.option || '')}</div></td><td class="num">${num(o.qty)}</td><td class="num">${won(landed(o))}</td><td><select aria-label="${esc(o.productName)} 넣을 곳" style="max-width:260px">${opts(o)}</select></td></tr>`).join('')}</tbody></table></div>
+      <p><label class="chip"><input type="checkbox" id="uc" checked><span>제품 구매가를 배송비 포함 원가로 바꾸기</span></label></p>
+      <p class="small muted">새로 등록한 제품은 판매가 0원, 쇼룸 숨김으로 만들어집니다. 재고 현황에서 판매가를 넣어 주세요.</p>
+      <div class="actions"><button class="primary" id="go">입고 처리</button></div>`, { wide: true });
+    m.el.querySelector('#go').addEventListener('click', async (e) => {
+      const sel = $$('[data-r] select', m.el), empty = sel.find((s) => !s.value);
+      if (empty) { empty.focus(); return toast('넣을 곳을 모두 골라 주세요'); }
+      e.target.disabled = true; let done = 0;
+      try {
+        for (const [i, o] of c.entries()) {
+          e.target.textContent = `처리 중 ${i + 1}/${c.length}`;
+          let to = sel[i].value;
+          if (to.startsWith('new:')) {
+            const p = await API.call('upsert', { sheet: 'products', item: { category: to.slice(4), name: [o.productName, o.option].filter(Boolean).join(' '), cost: Math.round(landed(o)), price: 0, stock: 0, minStock: 0, showroom: false, preferredSite: o.site, ...(SITES[o.site] && o.url ? { [SITES[o.site].key]: o.url } : {}) } });
+            to = p.id; sel[i].insertAdjacentHTML('beforeend', `<option value="${esc(to)}">${esc(p.name)}</option>`); sel[i].value = to; // 뒤에서 실패해도 다시 만들지 않게
+          }
+          await API.call('receivePurchase', to === 'skip' ? { id: o.id, noStock: true } : { id: o.id, productId: to, landed: true, updateCost: m.el.querySelector('#uc').checked });
+          done++;
+        }
+        toast(`${done}줄을 입고했습니다`);
+      } catch (x) { console.error(x); toast(`${done}줄 입고 후 멈췄습니다: ${x.message}`, 5000); }
+      m.close(); picked.clear(); load();
+    });
+  });
+
+  // ---------------- 엑셀 ----------------
+  $('#xlsxBtn').addEventListener('click', () => {
+    if (!shown.length) return toast('저장할 주문이 없습니다');
+    const N = (v) => (v === '' || v === undefined || v === null ? '' : num(v));
+    const blob = C.makeXlsx(['주문일', '구매처', '주문번호', '상품', '옵션', '수량', '위안 단가', '위안 합계', '개당 원가(원)', '중국 배송비(원)', '국제 배송비(원)', '배송비 포함 개당 원가(원)', '총액(원)', '택배사', '중국 송장번호', '신고 품명', '한국 송장번호', '상태', '판매자', '메모'],
+      shown.map((o) => [o.date, siteName(o.site), o.orderNo, o.productName, o.option, num(o.qty), N(o.unitCny), Math.round(num(o.unitCny) * num(o.qty) * 100) / 100, N(o.unitCost), N(o.shipping), N(o.freight), Math.round(landed(o)), Math.round(landed(o) * num(o.qty)), o.courier, o.trackingNo, o.declareName || C.guessName(o), o.krTracking, o.status, o.seller, o.memo]),
+      [12, 10, 24, 40, 20, 8, 10, 12, 12, 14, 14, 18, 14, 10, 20, 16, 18, 12, 18, 24]);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `메이드키_중국주문_${todayISO()}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>
