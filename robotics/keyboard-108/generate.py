@@ -112,19 +112,29 @@ edge((R,0),(W-R,0)); edge((W-R,0),(W,R),(W-q,q)); edge((W,R),(W,H-R)); edge((W,H
 edge((W-R,H),(R,H)); edge((R,H),(0,H-R),(q,H-q)); edge((0,H-R),(0,R)); edge((0,R),(R,0),(q,q))
 
 # ── 스위치, 스태빌라이저 구멍, 다이오드
-holes = []; thpads = []
+holes = []; thpads = []; smd = []
 for i,k in enumerate(keys,1):
     x,y = k['px'],k['py']; k['id']=i; cn,rn,dn = f"COL{k['c']}",f"ROW{k['r']}",f'D{i}_A'; w=max(k['w'],k['h'])
-    f = pcbnew.FootprintLoad(FP+'Button_Switch_Keyboard.pretty','SW_Cherry_MX_1.00u_PCB')
-    f.SetReference(f'SW{i}'); f.SetValue(k['name']); f.SetPosition(V(x+2.54,y-5.08)); f.Reference().SetVisible(False)
-    for p in f.Pads():
-        px,py = pcbnew.ToMM(p.GetPosition()); num=p.GetNumber()
-        if num=='1': assert math.dist((px,py),(x+2.54,y-5.08))<.01; p.SetNet(net(dn)); n=dn
-        elif num=='2': assert math.dist((px,py),(x-3.81,y-2.54))<.01; p.SetNet(net(cn)); n=cn
-        else: n=None
-        dia = pcbnew.ToMM(p.GetSize().x)
-        if n: obstacle((px,py),(px,py),dia/2,ids(n),[0,1]); thpads.append((px,py,dia,1.5,n))
-        else: obstacle((px,py),(px,py),dia/2,-1,[0,1],.3); holes.append((px,py,dia))
+    # Kailh MX 핫스왑 소켓 CPG151101S11: 뒷면 SMD 패드 + 도금 구멍. 도금 구멍이 앞면 열 배선과 이어 준다
+    f = pcbnew.FOOTPRINT(b); f.SetReference(f'SW{i}'); f.SetValue(k['name']); f.SetPosition(V(x,y)); f.SetAttributes(pcbnew.FP_SMD)
+    f.Reference().SetVisible(False); f.Value().SetVisible(False)
+    for dx,d in ((0,4.0),(-5.08,1.7),(5.08,1.7)): npth(f,x+dx,y,d)
+    for num,hx,hy,sx,n in (('1',2.54,-5.08,6.09,dn),('2',-3.81,-2.54,-7.36,cn)):
+        def pad(attr,shape,cx,size,layers,drill=None):
+            p = pcbnew.PAD(f); p.SetNumber(num); p.SetAttribute(attr); p.SetShape(shape); p.SetSize(V(*size)); p.SetLayerSet(layers)
+            if drill: p.SetDrillSize(V(drill,drill))
+            p.SetNet(net(n)); f.Add(p); p.SetPosition(V(x+cx,y+hy)); p.SetPos0(V(cx,hy))
+        pad(pcbnew.PAD_ATTRIB_PTH,pcbnew.PAD_SHAPE_CIRCLE,hx,(3.4,3.4),pcbnew.PAD.PTHMask(),3.0)
+        ls = pcbnew.LSET(); [ls.AddLayer(l) for l in (Bc,pcbnew.B_Mask,pcbnew.B_Paste)]
+        pad(pcbnew.PAD_ATTRIB_SMD,pcbnew.PAD_SHAPE_RECT,sx,(2.55,2.5),ls)
+        cu = pcbnew.LSET(); cu.AddLayer(Bc); g = (hx+sx)/2; pad(pcbnew.PAD_ATTRIB_SMD,pcbnew.PAD_SHAPE_RECT,g,(abs(sx-hx),2.5),cu)   # 구멍과 패드를 잇는 넓은 구리
+        obstacle((x+hx,y+hy),(x+hx,y+hy),1.7,ids(n),[0,1]); thpads.append((x+hx,y+hy,3.4,3.0,n))
+        obstacle((x+hx,y+hy),(x+sx,y+hy),1.8,ids(n),[1]); smd.append((x+sx,y+hy,2.55,2.5))
+    def line(p,q_,l):
+        t = pcbnew.PCB_SHAPE(b); t.SetShape(pcbnew.SHAPE_T_SEGMENT); t.SetStart(V(x+p[0],y+p[1])); t.SetEnd(V(x+q_[0],y+q_[1])); t.SetWidth(mm(.12)); t.SetLayer(l); b.Add(t)
+    c4 = [(-7,-7),(7,-7),(7,7),(-7,7),(-7,-7)]
+    for p,q_ in zip(c4,c4[1:]): line(p,q_,pcbnew.F_SilkS)
+    line((-3.9,-6.9),(0.2,-6.9),pcbnew.B_SilkS); line((-2.4,-.55),(-3.6,-.55),pcbnew.B_SilkS)      # 소켓 위치 표시
     if w>=2:
         s = {2:11.938,2.25:11.938,2.75:11.938,6.25:50.0}[w]
         for sg in (-1,1):
@@ -150,7 +160,7 @@ for n in range(1,41):
     obstacle((x,y),(x,y),.85,ids(nn),[0,1]); thpads.append((x,y,1.7,1.0,nn))
 f.Reference().SetPosition(V(25.5,PY+8)); f.Value().SetPosition(V(25.5,PY+10.5)); f.Value().SetLayer(pcbnew.F_SilkS); b.Add(f)
 for s,xy in (('< USB',(5,PY+10.5)),('1',(1.6,YB-1.8)),('40',(1.8,YT+1.8))): silk(s,*xy)
-silk('KEYBOARD-108  REV A',150,8,2.2); silk('20 COL x 6 ROW  /  RP2040 PICO  /  1N4148W: BAR = ROW SIDE',150,12,1.1)
+silk('KEYBOARD-108  REV B',150,8,2.2); silk('20 COL x 6 ROW  /  RP2040 PICO  /  1N4148W: BAR = ROW SIDE',150,12,1.1)
 
 # ── 나사 구멍 M2: 구리 부품과 떨어진 위치
 mounts = [(62,6),(W/2,6),(W-4,4)]
@@ -181,8 +191,8 @@ for r,p in enumerate(ROWPINS):                                       # 뒷면: P
     px,py=pinpos(p)
     track(chamfer([(px,py),(px,YB-3),(px+1.27,YB-1.73),(px+1.27,yh),(xb,yh),(xb,yr),(max(k['cath'][0] for k in ks),yr)],.4),1,f'ROW{r}')
     for k in ks: track([k['cath'],(k['cath'][0],yr)],1,f'ROW{r}')
-for k in keys:                                                       # 뒷면: 스위치 -> 다이오드
-    a=(k['px']+2.54,k['py']-5.08); an=k['an']; d=an[0]-a[0]; track([a,(an[0],a[1]+d),an] if a[1]+d<=an[1] else [a,(a[0]+(an[1]-a[1]),an[1]),an],1,f"D{k['id']}_A")
+for k in keys:                                                       # 뒷면: 소켓 -> 다이오드
+    a=(k['px']+6.09,k['py']-5.08); an=k['an']; track([a,(an[0],a[1]+an[0]-a[0]),an],1,f"D{k['id']}_A")
 
 # ── 배선 2: 나머지는 A* 탐색 (45도, 2층, 비아)
 def astar(src, goals, n, sl=(0,1), prefer=0):
@@ -265,7 +275,7 @@ for n in os.listdir(gd): os.remove(f'{gd}/{n}')
 os.rmdir(gd)
 with open(fab+'/bom.csv','w',newline='',encoding='utf-8-sig') as fh:
     w=csv.writer(fh); w.writerow(['Comment','Designator','Footprint','Quantity'])
-    w.writerow(['1N4148W',','.join(f'D{i}' for i in range(1,109)),'SOD-123',108]); w.writerow(['Cherry MX 5-pin',','.join(f'SW{i}' for i in range(1,109)),'MX THT',108]); w.writerow(['Raspberry Pi Pico','U1','2x20 2.54mm',1])
+    w.writerow(['1N4148W',','.join(f'D{i}' for i in range(1,109)),'SOD-123',108]); w.writerow(['Kailh CPG151101S11 MX hotswap socket',','.join(f'SW{i}' for i in range(1,109)),'SW_MX_HS_CPG151101S11',108]); w.writerow(['MX compatible switch (not soldered)','','',108]); w.writerow(['Raspberry Pi Pico','U1','2x20 2.54mm',1])
 with open(fab+'/diode-positions.csv','w',newline='') as fh:
     w=csv.writer(fh); w.writerow(['Designator','Mid X','Mid Y','Layer','Rotation'])
     for d in sorted((f for f in b.GetFootprints() if f.GetReference()[0]=='D'),key=lambda f:int(f.GetReference()[1:])):
@@ -278,7 +288,7 @@ for t in b.GetTracks():
     s=pcbnew.ToMM(t.GetStart()); q_=pcbnew.ToMM(t.GetEnd()); n=t.GetNetname()
     if t.GetClass()=='PCB_VIA': vi.append([round(s[0],3),round(s[1],3),n])
     else: tr.append([*(round(v,3) for v in (*s,*q_)),LAY.index(t.GetLayer()),n])
-data=dict(W=W,H=H,U=U,PY=PY,tracks=tr,vias=vi,holes=[[round(v,3) for v in h] for h in holes],pads=[[*(round(v,3) for v in p[:4]),p[4]] for p in thpads],
+data=dict(W=W,H=H,U=U,PY=PY,tracks=tr,vias=vi,holes=[[round(v,3) for v in h] for h in holes],smd=[[round(v,3) for v in p] for p in smd],pads=[[*(round(v,3) for v in p[:4]),p[4]] for p in thpads],
   keys=[dict(id=k['id'],n=k['name'],w=k['w'],h=k['h'],x=round(k['px'],3),y=round(k['py'],3),r=k['r'],c=k['c'],d=[round(v,3) for v in (*k['an'],*k['cath'])]) for k in keys],
   rg=[GPIO[p] for p in ROWPINS],cg=[GPIO[p] for p in COLPINS])
 tpl=open(HERE+'/viewer.template.html',encoding='utf-8').read()
