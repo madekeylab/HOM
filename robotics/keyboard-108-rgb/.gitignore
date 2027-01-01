@@ -1,0 +1,5 @@
+pcb/*.kicad_prl
+pcb/drc.rpt
+pcb/mech.json
+pcb/board.dsn
+__pycache__/
