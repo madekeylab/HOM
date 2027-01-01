@@ -17,6 +17,7 @@ ANSI 104키에 숫자패드 위 4키를 더한 풀배열 기판입니다. `viewe
 - `fab/keyboard-108-gerbers.zip`: PCB 업체에 올리는 거버와 드릴 파일
 - `fab/bom.csv`, `fab/diode-positions.csv`: 부품 목록, 다이오드 자동 실장 좌표 (소켓 좌표는 미포함)
 - `pcb/keyboard-108.kicad_pcb`: KiCad 7 이상에서 여는 원본
+- `case/`: 3D 프린트용 케이스 (STL, STEP, 조립 안내는 `case/README.md`)
 - `matrix.csv`: 키별 행, 열, GPIO
 - `generate.py`: 위 파일을 모두 다시 만드는 스크립트 (`viewer.html`은 `viewer.template.html`에서 생성)
 

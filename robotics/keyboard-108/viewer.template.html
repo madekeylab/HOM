@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>108키 핫스왑 키보드 PCB</title>
+<title>108키 핫스왑 키보드</title>
 <style>
 :root{--ink:#1c2230;--line:#b9bec9;--hot:#e4572e}
 body{margin:0;height:100dvh;overflow:hidden;background:#dfe2e7;color:var(--ink);font:15px/1.5 system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
@@ -16,8 +16,8 @@ button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head><body>
-<div id="top" class="panel"><h1>108키 핫스왑 PCB</h1>
-<button data-v="2" aria-pressed="true">키캡</button><button data-v="1" aria-pressed="false">스위치</button><button data-v="0" aria-pressed="false">기판만</button><button id="flip" aria-pressed="false">뒷면 보기</button></div>
+<div id="top" class="panel"><h1>108키 핫스왑 키보드</h1>
+<button data-v="2" aria-pressed="true">키캡</button><button data-v="1" aria-pressed="false">스위치</button><button data-v="0" aria-pressed="false">기판만</button><button id="case" aria-pressed="true">케이스</button><button id="explode" aria-pressed="false">분해</button><button id="flip" aria-pressed="false">뒷면 보기</button></div>
 <div id="info" class="panel"><div id="msg" role="status">3D를 불러오는 중…</div></div>
 <script type="module">
 import * as THREE from 'three';
@@ -25,6 +25,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 const D = /*DATA*/null;                       // generate.py가 실제 기판 데이터를 넣는다
+const CASE = /*CASE*/null;                    // case/make_case.py가 케이스 모양을 넣는다
 const T = 1.6, { W, H, U } = D, $ = (s) => document.querySelector(s);
 const HELP = '키를 클릭하면 Pico까지 이어지는 실제 배선이 표시됩니다.';
 
@@ -110,6 +111,24 @@ for (const k of D.keys) {
   const h = new THREE.Mesh(new THREE.BoxGeometry(k.w * U, 1, k.h * U), new THREE.MeshBasicMaterial({ visible: false })); h.position.set(k.x, 0, k.y); h.userData = { k, cap }; model.add(h); hits.push(h);
 }
 
+// 케이스: 윗판 3조각, 바닥 3조각, 뒷발, 이음새 키
+const shell = new THREE.Group(); model.add(shell); let apart = 0, wantApart = 0;
+const topMat = mat('#2f4a5c', .7), lowMat = mat('#d9d4c7', .75), footMat = mat('#e4572e', .7);
+for (const [n, m] of Object.entries(CASE ?? {})) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(m.v, 3)); g.setIndex(m.f);
+  const flat = g.toNonIndexed(); flat.computeVertexNormals();
+  for (const [dx, dz] of m.copies ?? [[0, 0]]) {
+    const o = new THREE.Mesh(flat, n.startsWith('top') ? topMat : n.startsWith('bottom') ? lowMat : footMat);
+    const i = /^(top|bottom)/.test(n) ? +n.at(-1) - 2 : 0;
+    o.position.set(dx, 0, dz); o.userData = { x: dx, lift: n.startsWith('top') ? 55 : n === 'key' ? -28 : n.startsWith('foot') ? -75 : -45, side: i * 14 };
+    o.castShadow = o.receiveShadow = true; shell.add(o);
+  }
+}
+if (!CASE) for (const s of ['#case', '#explode']) $(s).hidden = true;
+const press = (s, v) => $(s).setAttribute('aria-pressed', String(v));
+$('#case').onclick = () => { shell.visible = !shell.visible; press('#case', shell.visible); };
+$('#explode').onclick = () => { wantApart = wantApart ? 0 : 1; if (wantApart) { shell.visible = true; press('#case', true); } press('#explode', wantApart === 1); };
+
 // 선택한 키의 넷(행, 열, 다이오드)을 강조
 const hot = new THREE.Group(); model.add(hot); let sel = null;
 const tone = { col: '#ffb000', row: '#00b8d9', d: '#e4572e' };
@@ -146,6 +165,7 @@ function resize() {
   controls.target.set(0, 0, 0); camera.position.set(0, d * .8, d * .6);
 }
 addEventListener('resize', resize); resize(); view(2); select(null);
-renderer.setAnimationLoop(() => { const a = flip ? Math.PI : 0; pcb.rotation.x += still.matches ? a - pcb.rotation.x : (a - pcb.rotation.x) * .12; controls.update(); renderer.render(scene, camera); });
-window.kb = { hits, camera, sel: () => sel?.userData.k.n, hot };
+renderer.setAnimationLoop(() => { const a = flip ? Math.PI : 0; pcb.rotation.x += still.matches ? a - pcb.rotation.x : (a - pcb.rotation.x) * .12; apart += (wantApart - apart) * (still.matches ? 1 : .12); for (const o of shell.children) { o.position.y = o.userData.lift * apart; o.position.x = o.userData.x + o.userData.side * apart; }
+  controls.update(); renderer.render(scene, camera); });
+window.kb = { shell, hits, camera, sel: () => sel?.userData.k.n, hot };
 </script></body></html>

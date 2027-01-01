@@ -292,6 +292,7 @@ data=dict(W=W,H=H,U=U,PY=PY,tracks=tr,vias=vi,holes=[[round(v,3) for v in h] for
   keys=[dict(id=k['id'],n=k['name'],w=k['w'],h=k['h'],x=round(k['px'],3),y=round(k['py'],3),r=k['r'],c=k['c'],d=[round(v,3) for v in (*k['an'],*k['cath'])]) for k in keys],
   rg=[GPIO[p] for p in ROWPINS],cg=[GPIO[p] for p in COLPINS])
 tpl=open(HERE+'/viewer.template.html',encoding='utf-8').read()
+cm=HERE+'/case/case-mesh.json'; tpl=tpl.replace('/*CASE*/null',open(cm).read() if os.path.exists(cm) else 'null')
 open(HERE+'/viewer.html','w',encoding='utf-8').write(tpl.replace('/*DATA*/null',json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')))
 print(f'기판 {W:.2f} x {H:.2f} mm, 배선 {len(tr)}, 비아 {len(vi)}, 나사 구멍',[tuple(round(v,1) for v in m) for m in mounts])
 sys.exit(bool(fails))
