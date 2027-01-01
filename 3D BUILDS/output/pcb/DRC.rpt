@@ -1,0 +1,19 @@
+** Drc report for HOM65.kicad_pcb **
+** Created on 2027-01-01T08:32:28+0000 **
+** Report includes: Errors, Warnings, Exclusions **
+
+** Found 2 DRC violations **
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; warning
+    @(350.0000 mm, 68.8750 mm): Segment on Edge.Cuts
+    @(195.3000 mm, 70.0500 mm): Segment of J1 on B.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; warning
+    @(350.0000 mm, 68.8750 mm): Segment on Edge.Cuts
+    @(204.7000 mm, 70.0500 mm): Segment of J1 on B.Silkscreen
+
+** Found 0 unconnected pads **
+
+** Found 0 Footprint errors **
+
+** End of Report **

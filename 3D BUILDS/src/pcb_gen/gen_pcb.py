@@ -16,7 +16,7 @@ P = lambda x, y: VECTOR2I(FromMM(round(x + 200, 4)), FromMM(round(130 - y, 4)))
 
 # Parts on the back, in the strip behind the keys: ref -> (x, y, rotation as seen from the top)
 BACK = {
-    "J1": (0, 57.95, 0), "U2": (0, 48.6, 270), "R1": (-5.0, 50.4, 90), "R2": (5.0, 50.4, 90),
+    "J1": (0, 57.95, 0), "U2": (0, 49.0, 270), "R1": (-5.0, 50.4, 90), "R2": (5.0, 50.4, 90),
     "F1": (-9.5, 55.2, 90), "U3": (-16.0, 54.6, 180), "C1": (-12.6, 54.0, 90), "C2": (-19.4, 54.0, 90), "C3": (-22.2, 54.6, 90),
     "U4": (10.8, 55.5, 180), "C4": (10.8, 59.5, 0), "R7": (16.8, 58.6, 90),
     "U1": (24.0, 52.8, 270),
@@ -80,7 +80,7 @@ def place(net_path, out, dsn):
     ds.m_CopperEdgeClearance = FromMM(0.3); ds.m_HoleClearance = FromMM(0.2); ds.m_HoleToHoleMin = FromMM(0.25)
     ds.m_MinSilkTextHeight = FromMM(0.7)
     nc = ds.m_NetSettings.GetDefaultNetclass()
-    nc.SetClearance(FromMM(0.15)); nc.SetTrackWidth(FromMM(0.2)); nc.SetViaDiameter(FromMM(0.6)); nc.SetViaDrill(FromMM(0.3))
+    nc.SetClearance(FromMM(0.15)); nc.SetTrackWidth(FromMM(0.15)); nc.SetViaDiameter(FromMM(0.6)); nc.SetViaDrill(FromMM(0.3))
     for name, w, pats in (("Power5V", 0.5, ("+5V", "/USB and power/VBUS")), ("Power3V3", 0.3, ("+3V3",))):
         c = pcbnew.NETCLASS(name)
         c.SetClearance(FromMM(0.15)); c.SetTrackWidth(FromMM(w)); c.SetViaDiameter(FromMM(0.6)); c.SetViaDrill(FromMM(0.3))
@@ -184,11 +184,13 @@ def finish(path, ses):
         z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_NEVER)
         z.SetAssignedPriority(0)
         board.Add(z)
+    board.GetDesignSettings().m_MinResolvedSpokes = 1   # each ground pad also has its own track
     fill = lambda: pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     fill()
     # Ground stitching: a via wherever both pours have room for it.
     polys = [z.GetFilledPolysList(z.GetLayer()) for z in board.Zones()]
-    vias, n = [], 0
+    vias = []
+    holes = [i.GetPosition() for i in list(board.GetPads()) + list(board.GetTracks()) if (i.Type() == pcbnew.PCB_VIA_T or i.Type() == pcbnew.PCB_PAD_T and i.GetDrillSize().x)]
     for iy in range(int((PCB["y1"] - PCB["y0"]) / 6.35)):
         for ix in range(int((PCB["x1"] - PCB["x0"]) / 6.35)):
             for dx, dy in ((0, 0), (1.5, 0), (-1.5, 0), (0, 1.5), (0, -1.5)):
@@ -198,6 +200,23 @@ def finish(path, ses):
                     v = pcbnew.PCB_VIA(board)
                     v.SetPosition(c); v.SetDrill(FromMM(0.3)); v.SetWidth(FromMM(0.6)); v.SetNet(gnd)
                     vias.append(v); break
+    # A piece of either pour that got no via yet gets one wherever it fits.
+    for p in polys:
+        for k in range(p.OutlineCount()):
+            o = p.Outline(k); bb = o.BBox()
+            if o.Area() < 1e12 or any(o.PointInside(v.GetPosition()) for v in vias): continue
+            step = FromMM(0.2); at = None
+            for x in range(bb.GetLeft(), bb.GetRight(), step):
+                for y in range(bb.GetTop(), bb.GetBottom(), step):
+                    c = VECTOR2I(x, y)
+                    ring = [VECTOR2I(x + int(FromMM(0.27) * math.cos(a * math.pi / 8)), y + int(FromMM(0.27) * math.sin(a * math.pi / 8))) for a in range(16)]
+                    if o.PointInside(c) and all(q.Contains(r) for q in polys for r in ring) and not any((c - h).EuclideanNorm() < FromMM(0.6) for h in holes):
+                        at = c; break
+                if at: break
+            if at:
+                v = pcbnew.PCB_VIA(board)
+                v.SetPosition(at); v.SetDrill(FromMM(0.3)); v.SetWidth(FromMM(0.5)); v.SetNet(gnd); vias.append(v)
+            else: print("no room for a ground via in", bb.GetCenter().x / 1e6, bb.GetCenter().y / 1e6, o.Area() / 1e12, "mm2")
     for v in vias: board.Add(v)
     for z in board.Zones(): z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
     fill()
