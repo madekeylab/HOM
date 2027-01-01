@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>108키 핫스왑 키보드</title>
+<style>
+:root{--ink:#1c2230;--line:#b9bec9;--hot:#e4572e}
+body{margin:0;height:100dvh;overflow:hidden;background:#dfe2e7;color:var(--ink);font:15px/1.5 system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+canvas{display:block;touch-action:none}
+.panel{position:fixed;left:16px;right:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#top{top:16px}#info{bottom:16px;pointer-events:none}
+h1{font-size:17px;margin:0;padding:7px 14px;background:#fff;border-radius:6px}
+button{font:inherit;min-height:40px;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:#fff;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+#msg{background:#fff;border-radius:6px;padding:10px 14px;max-width:62ch}
+#msg b{font-size:17px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<div id="top" class="panel"><h1>108키 핫스왑 키보드</h1>
+<button data-v="2" aria-pressed="true">키캡</button><button data-v="1" aria-pressed="false">스위치</button><button data-v="0" aria-pressed="false">기판만</button><button id="case" aria-pressed="true">케이스</button><button id="explode" aria-pressed="false">분해</button><button id="flip" aria-pressed="false">뒷면 보기</button></div>
+<div id="info" class="panel"><div id="msg" role="status">3D를 불러오는 중…</div></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+const D = /*DATA*/null;                       // generate.py가 실제 기판 데이터를 넣는다
+const CASE = /*CASE*/null;                    // case/make_case.py가 케이스 모양을 넣는다
+const T = 1.6, { W, H, U } = D, $ = (s) => document.querySelector(s);
+const HELP = '키를 클릭하면 Pico까지 이어지는 실제 배선이 표시됩니다.';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#dfe2e7');
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .55;
+const camera = new THREE.PerspectiveCamera(32, 1, 5, 6000), controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.minDistance = 60; controls.maxDistance = 3000;
+const sun = new THREE.DirectionalLight('#fff', 2); sun.position.set(-160, 330, 120); sun.castShadow = true; sun.shadow.mapSize.set(4096, 2048);
+Object.assign(sun.shadow.camera, { left: -250, right: 250, top: 160, bottom: -160, far: 900 }); sun.shadow.normalBias = .4; scene.add(sun);
+const pcb = new THREE.Group(), model = new THREE.Group(); pcb.add(model); model.position.set(-W / 2, 0, -H / 2); scene.add(pcb);
+const mat = (color, roughness = .55, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+
+// 기판: 구멍까지 실제 외곽선 그대로
+const shape = new THREE.Shape(), R = 3;
+shape.moveTo(R, 0); shape.lineTo(W - R, 0); shape.absarc(W - R, R, R, -Math.PI / 2, 0); shape.lineTo(W, H - R); shape.absarc(W - R, H - R, R, 0, Math.PI / 2);
+shape.lineTo(R, H); shape.absarc(R, H - R, R, Math.PI / 2, Math.PI); shape.lineTo(0, R); shape.absarc(R, R, R, Math.PI, Math.PI * 1.5);
+for (const [x, y, d] of [...D.holes, ...D.pads.map((p) => [p[0], p[1], p[3]])]) { const h = new THREE.Path(); h.absarc(x, y, d / 2, 0, Math.PI * 2, true); shape.holes.push(h); }
+const core = new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false, curveSegments: 10 }); core.rotateX(Math.PI / 2);
+const coreMesh = new THREE.Mesh(core, [new THREE.MeshBasicMaterial({ visible: false }), mat('#b9a873', .8)]); model.add(coreMesh);
+const TW = Math.min(renderer.capabilities.maxTextureSize, innerWidth < 800 ? 4096 : 8192), S = TW / W;
+function face(side) {                          // 배선, 패드, 글자를 텍스처로 그린다
+  const c = document.createElement('canvas'); c.width = TW; c.height = Math.round(H * S); const g = c.getContext('2d'); g.scale(S, S);
+  g.fillStyle = '#173a63'; g.fillRect(0, 0, W, H); g.lineCap = 'round';
+  for (const [w, col] of [[.75, '#0e2747'], [.25, '#3d78b8']]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); for (const t of D.tracks) if (t[4] === side) { g.moveTo(t[0], t[1]); g.lineTo(t[2], t[3]); } g.stroke(); }
+  const dot = (x, y, d, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, d / 2, 0, 7); g.fill(); };
+  for (const v of D.vias) dot(v[0], v[1], .6, '#3d78b8');
+  for (const p of D.pads) dot(p[0], p[1], p[2], '#d9b45a');
+  g.strokeStyle = g.fillStyle = '#f2f4f7'; g.lineWidth = .15; g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (side === 0) {
+    for (const k of D.keys) { g.strokeRect(k.x - 7, k.y - 7, 14, 14); g.font = '600 1.5px ui-monospace,monospace'; g.fillText(k.n, k.x, k.y + 8.3); }
+    g.font = '700 3.2px ui-monospace,monospace'; g.fillText('KEYBOARD-108  REV B', 150, 8); g.font = '500 1.6px ui-monospace,monospace'; g.fillText('20 COL x 6 ROW / RP2040 PICO', 150, 12.5);
+  } else { g.fillStyle = '#d9b45a'; for (const p of D.smd) g.fillRect(p[0] - p[2] / 2, p[1] - p[3] / 2, p[2], p[3]); for (const k of D.keys) { g.fillStyle = '#d9b45a'; for (const i of [0, 2]) g.fillRect(k.d[i] - .6, k.d[i + 1] - .45, 1.2, .9); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.flipY = false; return t;
+}
+for (const side of [0, 1]) {
+  const geo = new THREE.ShapeGeometry(shape, 10), p = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / W, p.getY(i) / H);
+  geo.rotateX(Math.PI / 2); const n = geo.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, side ? -1 : 1, 0);
+  // 도형 좌표를 (x, z)로 눕히면 앞뒤가 뒤집히므로 면 방향을 직접 정한다
+  if (!side) { const ix = geo.index.array; for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]]; }
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: face(side), roughness: .42, metalness: .08 }));
+  m.position.y = side ? -T - .02 : .02; m.receiveShadow = !side; model.add(m);
+}
+
+// 부품
+const inst = (geo, m, list, y, parent) => { const o = new THREE.InstancedMesh(geo, m, list.length), M = new THREE.Matrix4(); list.forEach(([x, z], i) => o.setMatrixAt(i, M.makeTranslation(x, y, z))); o.castShadow = true; parent.add(o); return o; };
+const sw = new THREE.Group(), caps = new THREE.Group(); model.add(sw, caps);
+const at = D.keys.map((k) => [k.x, k.y]);
+const taper = (geo, h, k) => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const s = (p.getY(i) + h / 2) / h * k; p.setX(i, p.getX(i) - Math.sign(p.getX(i)) * s); p.setZ(i, p.getZ(i) - Math.sign(p.getZ(i)) * s); } geo.computeVertexNormals(); return geo; };
+inst(new RoundedBoxGeometry(14, 5, 14, 2, .5), mat('#23262c'), at, 2.5, sw);
+inst(taper(new RoundedBoxGeometry(13.6, 6, 13.6, 2, .5), 6, 1.6), mat('#3a3f49', .4), at, 8, sw);
+inst(new THREE.BoxGeometry(4, 3.6, 1.2), mat('#c8442b'), at, 12.6, sw); inst(new THREE.BoxGeometry(1.2, 3.6, 4), mat('#c8442b'), at, 12.6, sw);
+inst(new THREE.BoxGeometry(1.6, 1.1, 2.7), mat('#1d1f23'), D.keys.map((k) => [k.d[0], (k.d[1] + k.d[3]) / 2]), -T - .65, model);
+inst(new THREE.BoxGeometry(1.62, 1.12, .4), mat('#e6e7ea'), D.keys.map((k) => [k.d[0], k.d[3] - .75]), -T - .65, model);
+inst(new THREE.BoxGeometry(.6, .3, 3.7), mat('#c9ced4', .3, 1), D.keys.map((k) => [k.d[0], (k.d[1] + k.d[3]) / 2]), -T - .2, model);
+// 핫스왑 소켓: 단순화한 몸체 두 덩어리와 양쪽 금속 단자
+const sock = mat('#2a2d33', .5), off = (dx, dz) => D.keys.map((k) => [k.x + dx, k.y + dz]);
+inst(new THREE.BoxGeometry(5.2, 1.8, 4.4), sock, off(2.2, -4.75), -T - .9, model); inst(new THREE.BoxGeometry(5.6, 1.8, 5.6), sock, off(-3.1, -3.9), -T - .9, model);
+inst(new THREE.BoxGeometry(2, 1.2, 1.7), mat('#c9ced4', .3, 1), D.smd.map((p) => [p[0], p[1]]), -T - .6, model);
+const pico = new THREE.Group(); pico.position.set(0, 0, D.PY); model.add(pico);
+const pbox = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; pico.add(o); };
+pbox(51, 1, 21, mat('#17803c', .5), 25.5, 3, 10.5); for (const z of [1.61, 19.39]) pbox(50.6, 2.5, 2.4, mat('#1c1e22'), 25.5, 1.25, z);
+pbox(5.6, 2.6, 7.6, mat('#c9ced4', .3, 1), 1.5, 4.8, 10.5); pbox(7, .9, 7, mat('#1d1f23', .4), 27, 3.95, 10.5); pbox(4, 1.8, 3, mat('#eceef0'), 12.5, 4.4, 14.5);
+inst(new THREE.CylinderGeometry(.75, .75, .3, 16), mat('#d9b45a', .3, 1), Array.from({ length: 40 }, (_, i) => [1.37 + 2.54 * (i % 20), i < 20 ? 1.61 : 19.39]), 3.55, pico);
+
+const SHORT = { Backspace: 'Back', NumEnter: 'Enter', LShift: 'Shift', RShift: 'Shift', LCtrl: 'Ctrl', RCtrl: 'Ctrl', LAlt: 'Alt', RAlt: 'Alt', LWin: 'Win', RWin: 'Win', Left: '←', Right: '→', Up: '↑', Down: '↓', Space: '' };
+const light = mat('#eceae4', .62), dark = mat('#39404d', .62), accent = mat('#e4572e', .6), geos = {};
+const alpha = (k) => k.x < 5 + 15 * U ? k.n.length === 1 || k.n === 'Space' || (/^F\d/.test(k.n) && !(k.n.slice(1) > 4 && k.n.slice(1) < 9)) : /^Num[\d.]$/.test(k.n);
+const hits = [];
+for (const k of D.keys) {
+  const w = k.w * U - .9, d = k.h * U - .9, g = geos[k.w + 'x' + k.h] ??= taper(new RoundedBoxGeometry(w, 8.6, d, 3, 1.1), 8.6, 2.4);
+  const cap = new THREE.Mesh(g, k.n === 'Esc' ? accent : alpha(k) ? light : dark); cap.position.set(k.x, 14.8, k.y); cap.castShadow = cap.receiveShadow = true; caps.add(cap);
+  const text = SHORT[k.n] ?? (k.n === 'Num' ? 'NumLk' : k.n.replace(/^Num(?=.)/, ''));
+  if (text) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128; const q = c.getContext('2d');
+    q.fillStyle = alpha(k) && k.n !== 'Esc' ? '#2a303b' : '#fff'; q.font = `600 ${text.length === 1 ? 92 : 62}px system-ui,sans-serif`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(text, 128, 68, 244);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), new THREE.MeshBasicMaterial({ map: t, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 })); o.rotation.x = -Math.PI / 2; o.position.y = 4.36; cap.add(o);
+  }
+  const h = new THREE.Mesh(new THREE.BoxGeometry(k.w * U, 1, k.h * U), new THREE.MeshBasicMaterial({ visible: false })); h.position.set(k.x, 0, k.y); h.userData = { k, cap }; model.add(h); hits.push(h);
+}
+
+// 케이스: 윗판 3조각, 바닥 3조각, 뒷발, 이음새 키
+const shell = new THREE.Group(); model.add(shell); let apart = 0, wantApart = 0;
+const topMat = mat('#2f4a5c', .7), lowMat = mat('#d9d4c7', .75), footMat = mat('#e4572e', .7);
+for (const [n, m] of Object.entries(CASE ?? {})) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(m.v, 3)); g.setIndex(m.f);
+  const flat = g.toNonIndexed(); flat.computeVertexNormals();
+  for (const [dx, dz] of m.copies ?? [[0, 0]]) {
+    const o = new THREE.Mesh(flat, n.startsWith('top') ? topMat : n.startsWith('bottom') ? lowMat : footMat);
+    const i = /^(top|bottom)/.test(n) ? +n.at(-1) - 2 : 0;
+    o.position.set(dx, 0, dz); o.userData = { x: dx, lift: n.startsWith('top') ? 55 : n === 'key' ? -28 : n.startsWith('foot') ? -75 : -45, side: i * 14 };
+    o.castShadow = o.receiveShadow = true; shell.add(o);
+  }
+}
+if (!CASE) for (const s of ['#case', '#explode']) $(s).hidden = true;
+const press = (s, v) => $(s).setAttribute('aria-pressed', String(v));
+$('#case').onclick = () => { shell.visible = !shell.visible; press('#case', shell.visible); };
+$('#explode').onclick = () => { wantApart = wantApart ? 0 : 1; if (wantApart) { shell.visible = true; press('#case', true); } press('#explode', wantApart === 1); };
+
+// 선택한 키의 넷(행, 열, 다이오드)을 강조
+const hot = new THREE.Group(); model.add(hot); let sel = null;
+const tone = { col: '#ffb000', row: '#00b8d9', d: '#e4572e' };
+function select(h) {
+  if (sel) sel.userData.cap.position.y = 14.8;
+  hot.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); hot.clear(); sel = h;
+  if (!h) { $('#msg').textContent = HELP; return; }
+  const k = h.userData.k; h.userData.cap.position.y = 11.6;
+  for (const [n, col] of [[`COL${k.c}`, tone.col], [`ROW${k.r}`, tone.row], [`D${k.id}_A`, tone.d]]) {
+    const ts = D.tracks.filter((t) => t[5] === n), o = new THREE.InstancedMesh(new THREE.BoxGeometry(1, .12, 1), new THREE.MeshBasicMaterial({ color: col, depthTest: false, transparent: true, toneMapped: false }), ts.length), M = new THREE.Object3D();
+    ts.forEach((t, i) => { const dx = t[2] - t[0], dz = t[3] - t[1], L = Math.hypot(dx, dz); M.position.set((t[0] + t[2]) / 2, t[4] ? -T - .1 : .1, (t[1] + t[3]) / 2); M.rotation.y = -Math.atan2(dz, dx); M.scale.set(L + .7, 1, .8); M.updateMatrix(); o.setMatrixAt(i, M.matrix); });
+    o.renderOrder = 10; o.frustumCulled = false; hot.add(o);
+  }
+  const m = $('#msg'), b = document.createElement('b'); b.textContent = k.n;
+  const sp = (t, c) => { const s = document.createElement('span'); s.textContent = '■'; s.style.color = c; m.append(' ', s, ` ${t}`); };
+  m.replaceChildren(b); sp(`열 ${k.c} (GP${D.cg[k.c]})`, tone.col); sp(`행 ${k.r} (GP${D.rg[k.r]})`, tone.row); sp(`다이오드 D${k.id}`, tone.d);
+}
+const ray = new THREE.Raycaster(), pt = new THREE.Vector2(), cv = renderer.domElement; let down;
+const pick = (e) => { const r = cv.getBoundingClientRect(); pt.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(pt, camera); return ray.intersectObjects(hits)[0]?.object; };
+cv.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+cv.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) { const h = pick(e); select(h === sel ? null : h ?? null); } });
+cv.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') cv.style.cursor = pick(e) ? 'pointer' : 'grab'; });
+function view(v) {
+  caps.visible = v === 2; sw.visible = v > 0;
+  document.querySelectorAll('[data-v]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.v === v)));
+  const y = [0, 6, 19][v]; hits.forEach((h) => { h.position.y = y; });     // 보이는 표면에서 클릭을 받는다
+}
+document.querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => view(+b.dataset.v); });
+let flip = false; $('#flip').onclick = () => { flip = !flip; $('#flip').setAttribute('aria-pressed', String(flip)); };
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+function resize() {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+  const d = Math.max(W * .56 / (Math.tan(16 * Math.PI / 180) * camera.aspect), H * .95 / Math.tan(16 * Math.PI / 180) * .75) + 40;
+  controls.target.set(0, 0, 0); camera.position.set(0, d * .8, d * .6);
+}
+addEventListener('resize', resize); resize(); view(2); select(null);
+renderer.setAnimationLoop(() => { const a = flip ? Math.PI : 0; pcb.rotation.x += still.matches ? a - pcb.rotation.x : (a - pcb.rotation.x) * .12; apart += (wantApart - apart) * (still.matches ? 1 : .12); for (const o of shell.children) { o.position.y = o.userData.lift * apart; o.position.x = o.userData.x + o.userData.side * apart; }
+  controls.update(); renderer.render(scene, camera); });
+window.kb = { shell, hits, camera, sel: () => sel?.userData.k.n, hot };
+</script></body></html>
