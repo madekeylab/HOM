@@ -1,0 +1,12 @@
+partdown 3
+part "스태빌라이저 축" {
+  material "POM" (density: 1410 kg/m3)
+  color "#f1efe9"
+  bought
+  designation ""
+  sketch plan on xy(4.4 mm) { block = rect(5 mm, 5 mm, corner: 0.3 mm) }
+  block = extrude(plan, 7.3 mm)
+  sketch cross_plan on xy(11.7 mm) { cross = rect(4 mm, 1.2 mm) + rect(1.2 mm, 4 mm) }
+  cross = extrude(cross_plan, 3.5 mm)
+  frame top = place(origin: [0, 0, 15.2 mm], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,35 @@
+partdown 3
+part "상부 케이스" {
+  material "6061-T6"
+  color "#ece5d6"
+  made by machine then "bead blast" then "anodize"
+  or made by print(process: "SLS"), material "PA12"
+  or made by print(process: "FDM"), material "PETG", warning "322 mm는 대부분의 가정용 프린터보다 길어 둘로 나눠야 합니다"
+  param bezel = 8 mm in 6..9 mm "앞 테두리 높이"
+  param deck = 12 mm in 10..13 mm "뒤 데크 높이"
+  // 앞은 낮고, 뒤로 가며 전자부품 위의 데크로 올라가는 옆모습
+  sketch side_view on yz {
+    outline = polygon([[-55.5 mm, -3.5 mm], [69 mm, -3.5 mm], [69 mm, deck], [45 mm, deck], [22 mm, bezel], [-55.5 mm, bezel]], corner: [0, 0, 0, 25 mm, 25 mm, 0])
+  }
+  body = extrude(side_view, 322 mm, both: true)
+  // 위에서 본 둥근 외곽
+  sketch plan_view on xy { outline = rect(322 mm, 124.5 mm, center: [0, 6.75 mm], corner: 6 mm) }
+  corners = cut(plan_view, outside: true)
+  // 손목이 닿는 바깥 모서리를 부드럽게
+  soft_rim = fillet(edges(body.top + body.side(edge[3]) + body.side(edge[4]) + body.side(corner[3]) + body.side(corner[4]), corners.walls), 1.5 mm)
+  // 키가 올라오는 개구부
+  sketch well_plan on xy { well = rect(305.8 mm, 96.2 mm, corner: 2 mm) }
+  well = cut(well_plan)
+  // 데크 아래 전자부품과 보강판 자리
+  sketch pocket_plan on xy(deck - 3.5 mm) { pocket = rect(305.8 mm, 24 mm, center: [0, 50 mm], corner: 3 mm) }
+  pocket = cut(pocket_plan, depth: deck)
+  // 개스킷과 보강판 날개가 들어가는 홈
+  sketch tab_plan on xy(2 mm) { tabs = rect(21 mm, 8 mm, center: [-104 mm, -48.6 mm], corner: 1.5 mm) + rect(21 mm, 8 mm, center: [-30 mm, -48.6 mm], corner: 1.5 mm) + rect(21 mm, 8 mm, center: [30 mm, -48.6 mm], corner: 1.5 mm) + rect(21 mm, 8 mm, center: [104 mm, -48.6 mm], corner: 1.5 mm) + rect(21 mm, 8 mm, center: [-104 mm, 62.6 mm], corner: 1.5 mm) + rect(21 mm, 8 mm, center: [-30 mm, 62.6 mm], corner: 1.5 mm) + rect(21 mm, 8 mm, center: [30 mm, 62.6 mm], corner: 1.5 mm) + rect(21 mm, 8 mm, center: [104 mm, 62.6 mm], corner: 1.5 mm) + rect(7.2 mm, 21 mm, center: [-153.6 mm, -25 mm], corner: 1.5 mm) + rect(7.2 mm, 21 mm, center: [-153.6 mm, 35 mm], corner: 1.5 mm) + rect(7.2 mm, 21 mm, center: [153.6 mm, -25 mm], corner: 1.5 mm) + rect(7.2 mm, 21 mm, center: [153.6 mm, 35 mm], corner: 1.5 mm) }
+  tab_pockets = cut(tab_plan, depth: 6 mm)
+  // 하부에서 올라오는 케이스 나사
+  case_taps = hole(body.bottom, at: [[-156.4 mm, 51.2 mm], [156.4 mm, 51.2 mm], [-156.4 mm, -64.7 mm], [156.4 mm, -64.7 mm], [-66 mm, 51.6 mm], [66 mm, 51.6 mm], [-66 mm, -65.2 mm], [66 mm, -65.2 mm], [-156.5 mm, -5 mm], [156.5 mm, -5 mm]], thread: "M2.5", depth: 8 mm)
+  // 데크 오른쪽의 작은 이름
+  sketch name_plan on xy(deck) { words = text("HOM65", height: 4 mm, font: bold, at: [142 mm, 56.5 mm], align: center) }
+  name = cut(name_plan, depth: 0.4 mm)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

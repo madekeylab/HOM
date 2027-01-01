@@ -1,0 +1,12 @@
+partdown 3
+part "리셋·부트 버튼" {
+  material "304 stainless"
+  color "#c3c6c9"
+  bought
+  designation ""
+  sketch plan on xy { outline = rect(5.1 mm, 5.1 mm, corner: 0.5 mm) }
+  body = extrude(plan, 1 mm, down: true)
+  sketch cap_plan on xy(-1 mm) { cap = circle(d: 2.4 mm) }
+  cap = extrude(cap_plan, 0.5 mm, down: true)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

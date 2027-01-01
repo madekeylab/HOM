@@ -1,0 +1,21 @@
+partdown 3
+part "스태빌라이저" {
+  material "PA66" (density: 1140 kg/m3)
+  color "#c9ccce"
+  bought
+  designation "기판 고정식 스태빌라이저 {spread:mm}"
+  // rough: 시판 나사 고정식 제품의 겉모양
+  param spread = 11.938 mm in 10..50 mm "중심에서 축까지"
+  sketch plan on xy { boxes = repeat(rect(6.6 mm, 12.6 mm, center: [0, -0.635 mm], corner: 0.6 mm), at: [[spread, 0], [-spread, 0]]) }
+  boxes = extrude(plan, 8 mm)
+  // 키캡이 끝까지 내려와도 닿지 않도록 위쪽은 앞뒤로 짧다.
+  sketch upper_plan on xy(8 mm) { uppers = repeat(rect(6.6 mm, 9 mm, corner: 0.6 mm), at: [[spread, 0], [-spread, 0]]) }
+  uppers = extrude(upper_plan, 2.6 mm)
+  sketch well_plan on xy(10.6 mm) { wells = repeat(rect(5.9 mm, 6 mm, corner: 0.3 mm), at: [[spread, 0], [-spread, 0]]) }
+  wells = cut(well_plan, depth: 10.4 mm)
+  // 양쪽을 함께 움직이게 하는 철사
+  wire = tube(along: [[-spread, -6 mm, 1.2 mm], [-spread, -8.6 mm, 1.2 mm], [spread, -8.6 mm, 1.2 mm], [spread, -6 mm, 1.2 mm]], d: 1.6 mm, bend: 1.2 mm)
+  color wire "#b9bdc1"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame seat_turned = place(origin: [0, 0, 0], z: [0, 0, 1], x: [-1, 0, 0])
+}

@@ -1,0 +1,43 @@
+partdown 3
+part "하부 케이스" {
+  material "6061-T6"
+  color "#ece5d6"
+  made by machine then "bead blast" then "anodize"
+  or made by print(process: "SLS"), material "PA12"
+  or made by print(process: "FDM"), material "PETG", warning "322 mm는 대부분의 가정용 프린터보다 길어 둘로 나눠야 합니다"
+  param lean = 6 deg in 3..8 deg "타이핑 각도"
+  param front = 13 mm in 13..16 mm "앞쪽 깊이"
+  param floor = 2.5 mm in 2..3 mm "바닥 두께"
+  let back = front + 124.5 mm * tan(lean)
+  // 위에서 본 외곽
+  sketch plan_view on xy(-3.5 mm) { outline = rect(322 mm, 124.5 mm, center: [0, 6.75 mm], corner: 6 mm) }
+  body = extrude(plan_view, 30 mm, down: true)
+  // 바닥을 기울여 타이핑 각도를 만든다.
+  sketch wedge_view on yz { below = polygon([[-60 mm, -front + 4.5 mm * tan(lean)], [75 mm, -back - 6 mm * tan(lean)], [75 mm, -50 mm], [-60 mm, -50 mm]]) }
+  wedge = cut(wedge_view)
+  // 책상 쪽 모서리 그림자 선
+  low_rim = chamfer(edges(wedge.walls, body.sides), 0.6 mm)
+  // 상하부 이음매의 가는 그림자 선
+  seam_line = chamfer(edges(body.start, body.sides), 0.5 mm)
+  // 기판 아래 빈 공간. 바닥은 책상과 나란하다.
+  sketch cavity_view on yz { space = polygon([[-48.4 mm, -3 mm], [-48.4 mm, -front - 7.1 mm * tan(lean) + floor], [62 mm, -front - 117.5 mm * tan(lean) + floor], [62 mm, -3 mm]]) }
+  cavity = cut(cavity_view, depth: 305.8 mm, both: true)
+  cavity_corners = fillet(edges(cavity, vertical), 3 mm)
+  // USB-C 플러그가 끝까지 들어가는 뒤쪽 구멍
+  sketch port_view on xz(-65.5 mm) { port = rect(12.8 mm, 7.2 mm, center: [0, -8.23 mm], corner: 2.5 mm) }
+  port = cut(port_view, depth: 9 mm, both: true)
+  // 케이스 나사와 머리 자리
+  case_screws = hole(body.start, at: [[-156.4 mm, -51.2 mm], [156.4 mm, -51.2 mm], [-156.4 mm, 64.7 mm], [156.4 mm, 64.7 mm], [-66 mm, -51.6 mm], [66 mm, -51.6 mm], [-66 mm, 65.2 mm], [66 mm, 65.2 mm], [-156.5 mm, 5 mm], [156.5 mm, 5 mm]], d: 2.8 mm)
+  sketch head_plan on xy(-8 mm) { heads = repeat(circle(d: 4.8 mm), at: [[-156.4 mm, -51.2 mm], [156.4 mm, -51.2 mm], [-156.4 mm, 64.7 mm], [156.4 mm, 64.7 mm], [-66 mm, -51.6 mm], [66 mm, -51.6 mm], [-66 mm, 65.2 mm], [66 mm, 65.2 mm], [-156.5 mm, 5 mm], [156.5 mm, 5 mm]]) }
+  heads = cut(head_plan, depth: 30 mm)
+  // 클립으로 누르는 리셋·부트 구멍
+  sketch pinhole_plan on xy(-10 mm) { dots = repeat(circle(d: 2.5 mm), at: [[42 mm, 55 mm], [52 mm, 55 mm]]) }
+  pinholes = cut(pinhole_plan, depth: 25 mm)
+  // 고무발 자리
+  frame base = place(origin: [0, 6.75 mm, -front - 62.25 mm * tan(lean)], z: [0, -sin(lean), -cos(lean)], x: [1, 0, 0])
+  sketch foot_plan on base { feet = repeat(circle(d: 12.3 mm), at: [[-138 mm, 48 mm], [138 mm, 48 mm], [-138 mm, -46 mm], [138 mm, -46 mm]]) }
+  foot_seats = cut(foot_plan, depth: 0.8 mm)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame screws = axis(case_screws, at: body.start)
+  frame desk = place(origin: [0, 6.75 mm, -front - 62.25 mm * tan(lean)], z: [0, sin(lean), cos(lean)], x: [1, 0, 0])
+}

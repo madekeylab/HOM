@@ -1,0 +1,15 @@
+partdown 3
+part "핫스왑 소켓" {
+  material "PA66" (density: 1140 kg/m3)
+  color "#4a4f57"
+  bought
+  designation ""
+  // rough: 몸통만 그렸다. 금속 접점은 기판 설계의 패드를 따른다.
+  sketch plan on xy(-1.6 mm) {
+    outline = polygon([[-6 mm, 0.95 mm], [-2.2 mm, 0.95 mm], [-1.2 mm, 2.7 mm], [4.8 mm, 2.7 mm], [4.8 mm, 6.8 mm], [-3.6 mm, 6.8 mm], [-6 mm, 4.6 mm]])
+    pins = repeat(circle(d: 1.7 mm), at: [[-3.81 mm, 2.54 mm], [2.54 mm, 5.08 mm]])
+    body = outline - pins
+  }
+  body = extrude(plan, 1.8 mm, down: true)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

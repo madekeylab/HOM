@@ -1,0 +1,13 @@
+partdown 3
+part "개스킷 패드" {
+  material "PORON foam" (density: 320 kg/m3)
+  color "#6f7f8c"
+  made by cut
+  or made by laser, material "Silicone sponge" (density: 400 kg/m3)
+  param length = 18 mm in 10..19 mm "길이"
+  // 눌린 상태의 두께. 2.5 mm 폼을 2 mm로 누른다.
+  param thick = 2 mm in 1.5..2.5 mm "눌린 두께"
+  sketch plan on xy { outline = rect(length, 3.2 mm) }
+  pad = extrude(plan, thick)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

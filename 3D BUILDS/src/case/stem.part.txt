@@ -1,0 +1,12 @@
+partdown 3
+part "스위치 축" {
+  material "POM" (density: 1410 kg/m3)
+  color "#d9633f"
+  bought
+  designation ""
+  sketch block_plan on xy(6 mm) { outline = rect(7 mm, 5.6 mm, corner: 0.4 mm) }
+  block = extrude(block_plan, 5.4 mm)
+  sketch cross_plan on xy(11.4 mm) { cross = rect(4 mm, 1.2 mm) + rect(1.2 mm, 4 mm) }
+  cross = extrude(cross_plan, 3.8 mm)
+  frame top = place(origin: [0, 0, 15.2 mm], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,12 @@
+partdown 3
+part "M2 접시머리 나사" {
+  material "304 stainless"
+  color "#b9bdc1"
+  bought
+  designation "ISO 10642 M2 x 3"
+  sketch half_plan on xz { half = polygon([[0, 0], [1.9 mm, 0], [1 mm, -0.9 mm], [1 mm, -3 mm], [0, -3 mm]]) }
+  body = revolve(half_plan, axis: y)
+  sketch socket_plan on xy { hex = ngon(6, across: 1.2 mm) }
+  socket = cut(socket_plan, depth: 0.7 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

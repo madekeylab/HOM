@@ -1,0 +1,19 @@
+partdown 3
+part "USB-C 단자" {
+  material "304 stainless"
+  color "#c3c6c9"
+  bought
+  designation ""
+  sketch shell_plan on xz {
+    outer = rect(8.94 mm, 3.26 mm, center: [0, -1.63 mm], corner: 1.4 mm)
+    inner = rect(8.34 mm, 2.66 mm, center: [0, -1.63 mm], corner: 1.1 mm)
+    ring = outer - inner
+  }
+  shell = extrude(shell_plan, 7.3 mm)
+  sketch back_plan on xz(6.3 mm) { back = rect(8.6 mm, 2.9 mm, center: [0, -1.63 mm], corner: 1.2 mm) }
+  back = extrude(back_plan, 1 mm)
+  sketch tongue_plan on xz(0.8 mm) { tongue = rect(6.6 mm, 0.7 mm, center: [0, -1.63 mm]) }
+  tongue = extrude(tongue_plan, 6 mm)
+  color tongue "#2e3338"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

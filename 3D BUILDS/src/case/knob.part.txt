@@ -1,0 +1,25 @@
+partdown 3
+part "볼륨 노브" {
+  material "6061-T6"
+  color "#d9633f"
+  made by turn then mill then "anodize"
+  or made by print(process: "SLA"), material "Tough resin" (density: 1180 kg/m3)
+  param d = 17.6 mm in 15..18 mm "지름"
+  param height = 14 mm in 12..18 mm "높이"
+  param flutes: count = 40 in 24..60 "홈 개수"
+  // 손끝이 걸리는 가는 세로 홈
+  sketch plan on xy { outline = circle(d: d) - spin(circle(d: 0.9 mm, center: [d / 2, 0]), count: flutes) }
+  grip = extrude(plan, height - 3 mm)
+  // 윗부분은 매끈한 띠
+  sketch cap_plan on xy(height - 3 mm) { disc = circle(d: d - 1 mm) }
+  band = extrude(cap_plan, 3 mm)
+  rim = chamfer(edges(band.top, band.sides), 0.8 mm)
+  // 가운데가 살짝 오목한 윗면
+  sketch dish_plan on band.top { disc = circle(d: d - 5 mm) }
+  dish = cut(dish_plan, depth: 0.5 mm)
+  // 엔코더 축 구멍과 옆면 멈춤나사
+  bore = hole(grip.bottom, at: [0, 0], d: 6.05 mm, depth: 6.3 mm)
+  frame side = place(origin: [0, -d / 2, 4 mm], z: [0, -1, 0])
+  grub = hole(side, at: [0, 0], thread: "M3", depth: d / 2)
+  frame seat = place(origin: [0, 0, 6 mm], z: [0, 0, 1], x: [1, 0, 0])
+}

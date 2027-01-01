@@ -1,0 +1,46 @@
+partdown 3
+part "보강판 (FR4)" {
+  material "FR4" (density: 1850 kg/m3, modulus: 18 GPa, yield: 200 MPa)
+  color "#3f4a46"
+  made by cnc_router then drill
+  or made by machine, material "Polycarbonate"
+  param thick = 1.5 mm in 1..1.6 mm "판 두께"
+  param cutout = 14 mm in 13.9..14.1 mm "스위치 구멍"
+  // 스위치와 기판을 붙잡는 판이며, 가장자리 날개가 개스킷 사이에 끼인다.
+  sketch plan on xy {
+    body = rect(305 mm, 109.2 mm, center: [0, 6.8 mm], corner: 2 mm)
+    holes = repeat(rect(cutout, cutout, corner: 0.3 mm), at: [[-142.875 mm, 38.1 mm], [-123.825 mm, 38.1 mm], [-104.775 mm, 38.1 mm], [-85.725 mm, 38.1 mm], [-66.675 mm, 38.1 mm], [-47.625 mm, 38.1 mm], [-28.575 mm, 38.1 mm], [-9.525 mm, 38.1 mm], [9.525 mm, 38.1 mm], [28.575 mm, 38.1 mm], [47.625 mm, 38.1 mm], [66.675 mm, 38.1 mm], [85.725 mm, 38.1 mm], [114.3 mm, 38.1 mm], [-138.1125 mm, 19.05 mm], [-114.3 mm, 19.05 mm], [-95.25 mm, 19.05 mm], [-76.2 mm, 19.05 mm], [-57.15 mm, 19.05 mm], [-38.1 mm, 19.05 mm], [-19.05 mm, 19.05 mm], [0, 19.05 mm], [19.05 mm, 19.05 mm], [38.1 mm, 19.05 mm], [57.15 mm, 19.05 mm], [76.2 mm, 19.05 mm], [95.25 mm, 19.05 mm], [119.0625 mm, 19.05 mm], [142.875 mm, 19.05 mm], [-135.7313 mm, 0], [-109.5375 mm, 0], [-90.4875 mm, 0], [-71.4375 mm, 0], [-52.3875 mm, 0], [-33.3375 mm, 0], [-14.2875 mm, 0], [4.7625 mm, 0], [23.8125 mm, 0], [42.8625 mm, 0], [61.9125 mm, 0], [80.9625 mm, 0], [111.9188 mm, 0], [142.875 mm, 0], [-130.9688 mm, -19.05 mm], [-100.0125 mm, -19.05 mm], [-80.9625 mm, -19.05 mm], [-61.9125 mm, -19.05 mm], [-42.8625 mm, -19.05 mm], [-23.8125 mm, -19.05 mm], [-4.7625 mm, -19.05 mm], [14.2875 mm, -19.05 mm], [33.3375 mm, -19.05 mm], [52.3875 mm, -19.05 mm], [71.4375 mm, -19.05 mm], [97.6312 mm, -19.05 mm], [123.825 mm, -19.05 mm], [142.875 mm, -19.05 mm], [-140.4938 mm, -38.1 mm], [-116.6813 mm, -38.1 mm], [-92.8688 mm, -38.1 mm], [-21.4313 mm, -38.1 mm], [50.0062 mm, -38.1 mm], [73.8187 mm, -38.1 mm], [104.775 mm, -38.1 mm], [123.825 mm, -38.1 mm], [142.875 mm, -38.1 mm]])
+    stabs = repeat(rect(7 mm, 15 mm, corner: 0.5 mm), at: [[102.362 mm, 37.465 mm], [126.238 mm, 37.465 mm], [99.9808 mm, -0.635 mm], [123.8568 mm, -0.635 mm], [-142.9067 mm, -19.685 mm], [-119.0307 mm, -19.685 mm], [-71.4313 mm, -37.465 mm], [28.5687 mm, -37.465 mm]])
+    encoder = rect(15 mm, 14.5 mm, center: [142.875 mm, 38.1 mm], corner: 0.5 mm)
+    outline = body + rect(20 mm, 4.6 mm, center: [-104 mm, -49.7 mm]) + rect(20 mm, 4.6 mm, center: [-30 mm, -49.7 mm]) + rect(20 mm, 4.6 mm, center: [30 mm, -49.7 mm]) + rect(20 mm, 4.6 mm, center: [104 mm, -49.7 mm]) + rect(20 mm, 4.6 mm, center: [-104 mm, 63.7 mm]) + rect(20 mm, 4.6 mm, center: [-30 mm, 63.7 mm]) + rect(20 mm, 4.6 mm, center: [30 mm, 63.7 mm]) + rect(20 mm, 4.6 mm, center: [104 mm, 63.7 mm]) + rect(4 mm, 20 mm, center: [-154.5 mm, -25 mm]) + rect(4 mm, 20 mm, center: [-154.5 mm, 35 mm]) + rect(4 mm, 20 mm, center: [154.5 mm, -25 mm]) + rect(4 mm, 20 mm, center: [154.5 mm, 35 mm]) - holes - stabs - encoder
+  }
+  plate = extrude(plan, thick, down: true)
+  // 접시머리 M2 나사가 스위치 아래로 숨는다.
+  standoff_holes = hole(plate.top, at: [[-133.35 mm, 28.575 mm], [133.35 mm, 28.575 mm], [-85.725 mm, 28.575 mm], [85.725 mm, 28.575 mm], [0, 28.575 mm], [-85.725 mm, -9.525 mm], [85.725 mm, -9.525 mm], [0, -9.525 mm]], d: 2.2 mm, countersink_d: 3.8 mm)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1])
+  frame standoffs = axis(standoff_holes, at: plate.top)
+  frame pad_up_0 = place(origin: [-104 mm, -50.2 mm, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_low_0 = place(origin: [-104 mm, -50.2 mm, -thick - 2 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_up_1 = place(origin: [-30 mm, -50.2 mm, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_low_1 = place(origin: [-30 mm, -50.2 mm, -thick - 2 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_up_2 = place(origin: [30 mm, -50.2 mm, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_low_2 = place(origin: [30 mm, -50.2 mm, -thick - 2 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_up_3 = place(origin: [104 mm, -50.2 mm, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_low_3 = place(origin: [104 mm, -50.2 mm, -thick - 2 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_up_4 = place(origin: [-104 mm, 64.2 mm, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_low_4 = place(origin: [-104 mm, 64.2 mm, -thick - 2 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_up_5 = place(origin: [-30 mm, 64.2 mm, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_low_5 = place(origin: [-30 mm, 64.2 mm, -thick - 2 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_up_6 = place(origin: [30 mm, 64.2 mm, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_low_6 = place(origin: [30 mm, 64.2 mm, -thick - 2 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_up_7 = place(origin: [104 mm, 64.2 mm, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_low_7 = place(origin: [104 mm, 64.2 mm, -thick - 2 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame pad_up_8 = place(origin: [-154.7 mm, -25 mm, 0], z: [0, 0, 1], x: [0, 1, 0])
+  frame pad_low_8 = place(origin: [-154.7 mm, -25 mm, -thick - 2 mm], z: [0, 0, 1], x: [0, 1, 0])
+  frame pad_up_9 = place(origin: [-154.7 mm, 35 mm, 0], z: [0, 0, 1], x: [0, 1, 0])
+  frame pad_low_9 = place(origin: [-154.7 mm, 35 mm, -thick - 2 mm], z: [0, 0, 1], x: [0, 1, 0])
+  frame pad_up_10 = place(origin: [154.7 mm, -25 mm, 0], z: [0, 0, 1], x: [0, 1, 0])
+  frame pad_low_10 = place(origin: [154.7 mm, -25 mm, -thick - 2 mm], z: [0, 0, 1], x: [0, 1, 0])
+  frame pad_up_11 = place(origin: [154.7 mm, 35 mm, 0], z: [0, 0, 1], x: [0, 1, 0])
+  frame pad_low_11 = place(origin: [154.7 mm, 35 mm, -thick - 2 mm], z: [0, 0, 1], x: [0, 1, 0])
+}

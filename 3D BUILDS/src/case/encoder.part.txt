@@ -1,0 +1,16 @@
+partdown 3
+part "로터리 엔코더" {
+  material "Zinc alloy" (density: 5000 kg/m3)
+  color "#b9bdc1"
+  bought
+  designation ""
+  // rough: EC11 겉모양. 축의 납작한 면은 뺐다.
+  sketch plan on xy { outline = rect(12 mm, 12 mm, corner: 0.5 mm) }
+  body = extrude(plan, 6.5 mm)
+  sketch neck_plan on body.top { neck = circle(d: 7 mm) }
+  neck = extrude(neck_plan, 7 mm)
+  sketch shaft_plan on xy { shaft = circle(d: 6 mm) }
+  shaft = extrude(shaft_plan, 20 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame spindle = place(origin: [0, 0, 20 mm], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,24 @@
+partdown 3
+part "MX 스위치 몸통" {
+  material "PA66" (density: 1140 kg/m3)
+  color "#c9ccce"
+  bought
+  designation "MX 호환 5핀 기계식 스위치"
+  // rough: 시판 MX 스위치의 겉모양만 옮겼고 스프링과 접점은 뺐다.
+  sketch low_plan on xy { outline = rect(13.9 mm, 13.9 mm, corner: 0.5 mm) }
+  low = extrude(low_plan, 5 mm)
+  sketch flange_plan on xy(5 mm) { outline = rect(15.6 mm, 15.6 mm, corner: 0.8 mm) }
+  rim = extrude(flange_plan, 1 mm)
+  sketch lid_low on xy(6 mm) { outline = rect(14.4 mm, 14.4 mm, corner: 1 mm) }
+  sketch lid_high on xy(11.6 mm) { outline = rect(10.8 mm, 10.2 mm, corner: 1 mm) }
+  lid = loft([lid_low, lid_high])
+  sketch well_plan on xy(11.6 mm) { well = rect(7.6 mm, 6.2 mm, corner: 0.4 mm) }
+  well = cut(well_plan, depth: 10 mm)
+  // 기판 구멍에 꽂히는 기둥과 금속 핀
+  sketch post_plan on xy { post = circle(d: 3.9 mm) + repeat(circle(d: 1.65 mm), at: [[-5.08 mm, 0], [5.08 mm, 0]]) }
+  post = extrude(post_plan, 3 mm, down: true)
+  sketch pin_plan on xy { pins = repeat(circle(d: 1.4 mm), at: [[-3.81 mm, 2.54 mm], [2.54 mm, 5.08 mm]]) }
+  pins = extrude(pin_plan, 3.2 mm, down: true)
+  color pins "#c9a24a"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

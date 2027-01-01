@@ -1,0 +1,13 @@
+partdown 3
+part "칩" {
+  material "Epoxy" (density: 1900 kg/m3)
+  color "#3a3d42"
+  bought
+  designation ""
+  // rough: 위치는 예시이며 실제 배치는 PCB 설계 파일을 따른다.
+  param size = 7 mm in 3..8 mm "한 변"
+  param height = 0.9 mm in 0.6..2.2 mm "높이"
+  sketch plan on xy { outline = rect(size, size, corner: 0.2 mm) }
+  body = extrude(plan, height, down: true)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,33 @@
+partdown 3
+part "글자 키캡" {
+  material "PBT" (density: 1380 kg/m3)
+  color "#dcdad4"
+  made by injection_mold
+  or made by print(process: "SLA"), material "Tough resin" (density: 1180 kg/m3)
+  param units: ratio = 1 in 1..6.25 "키 너비 (u)"
+  param row: count = 2 in 0..4 "줄 (0이 맨 뒤)"
+  param spread = 0 mm in 0..50 mm "스태빌라이저 간격"
+  let w = units * 19.05 mm - 0.95 mm
+  let h = [9 mm, 7.9 mm, 7.2 mm, 7.2 mm, 7.6 mm][row]
+  let lean = [0.12, 0.07, 0, -0.06, -0.05][row]
+  // 아래가 넓고 위가 좁은 키캡 몸통
+  sketch foot on xy { outline = rect(w, 18.1 mm, corner: 1 mm) }
+  sketch crest on xy(14 mm) { outline = rect(w - 9.8 mm, 11.3 mm, center: [0, 1 mm], corner: 2.4 mm) }
+  body = loft([foot, crest])
+  // 손끝이 모이는 오목한 윗면. 줄마다 높이와 기울기가 다르다.
+  let dish = plot(v, from: -1.2, to: 1.2, count: 5, at: plot(u, from: -1.9, to: 1.9, count: 7, at: [(w - 5.6 mm) / 2 * u, 10 mm * v, h - 0.7 mm + lean * 10 mm * v + 0.7 mm * u * u]))
+  crown = cut(surface: dish, toward: [0, 0, 1])
+  // 손가락이 닿는 모서리를 부드럽게
+  soft = fillet(edges(crown), 0.7 mm)
+  // 스위치가 들어가는 속 빈 안쪽
+  sketch inner_low on xy { outline = rect(w - 3 mm, 15.1 mm, corner: 0.8 mm) }
+  sketch inner_high on xy(5.2 mm) { outline = rect(w - 6.6 mm, 12.6 mm, center: [0, 0.3 mm], corner: 1.2 mm) }
+  hollow = cut(loft: [inner_low, inner_high])
+  // 스위치 십자 축을 잡는 기둥
+  sketch post_plan on xy(0.6 mm) { posts = repeat(circle(d: 5.5 mm), at: [[0, 0], [spread, 0], [-spread, 0]]) }
+  posts = extrude(post_plan, 4.9 mm)
+  sketch cross_plan on xy(4 mm) { cross = repeat(rect(4.1 mm, 1.3 mm) + rect(1.3 mm, 4.1 mm), at: [[0, 0], [spread, 0], [-spread, 0]]) }
+  cross = cut(cross_plan, depth: 4 mm)
+  frame seat = place(origin: [0, 0, -11.2 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame stem_top = place(origin: [0, 0, 4 mm], z: [0, 0, 1], x: [1, 0, 0])
+}

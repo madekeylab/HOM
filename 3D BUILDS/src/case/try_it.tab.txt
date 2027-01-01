@@ -1,0 +1,726 @@
+{
+ "title": "Try it",
+ "show": "world",
+ "format": "4.163",
+ "physics": 8,
+ "result": "simulated",
+ "place": "desk",
+ "about": "키 눌림과 노브 회전은 물리 시뮬레이션이고, 화면의 글자와 볼륨 막대는 연출입니다.",
+ "design": {},
+ "joints": {
+  "press_esc": {
+   "spring": "0.08 N/mm",
+   "rest": "5 mm",
+   "damping": "0.002 N·s/mm",
+   "sound": "plain"
+  },
+  "press_h": {
+   "spring": "0.08 N/mm",
+   "rest": "5 mm",
+   "damping": "0.002 N·s/mm",
+   "sound": "plain"
+  },
+  "press_o": {
+   "spring": "0.08 N/mm",
+   "rest": "5 mm",
+   "damping": "0.002 N·s/mm",
+   "sound": "plain"
+  },
+  "press_m": {
+   "spring": "0.08 N/mm",
+   "rest": "5 mm",
+   "damping": "0.002 N·s/mm",
+   "sound": "plain"
+  },
+  "press_6": {
+   "spring": "0.08 N/mm",
+   "rest": "5 mm",
+   "damping": "0.002 N·s/mm",
+   "sound": "plain"
+  },
+  "press_5": {
+   "spring": "0.08 N/mm",
+   "rest": "5 mm",
+   "damping": "0.002 N·s/mm",
+   "sound": "plain"
+  },
+  "press_enter": {
+   "spring": "0.08 N/mm",
+   "rest": "5 mm",
+   "damping": "0.002 N·s/mm",
+   "sound": "plain"
+  },
+  "press_space": {
+   "spring": "0.08 N/mm",
+   "rest": "5 mm",
+   "damping": "0.002 N·s/mm",
+   "sound": "plain"
+  },
+  "knob_turn": {
+   "sound": "ratchet"
+  }
+ },
+ "props": {
+  "monitor": {
+   "at": [
+    0,
+    "150 mm",
+    0
+   ],
+   "fixed": true,
+   "material": "aluminum",
+   "shapes": [
+    {
+     "box": [
+      "560 mm",
+      "14 mm",
+      "290 mm"
+     ],
+     "round": "6 mm",
+     "at": [
+      0,
+      0,
+      "235 mm"
+     ],
+     "color": "#c9ccd0"
+    },
+    {
+     "box": [
+      "546 mm",
+      "2 mm",
+      "276 mm"
+     ],
+     "round": "0.9 mm",
+     "at": [
+      0,
+      "-7.5 mm",
+      "235 mm"
+     ],
+     "color": "#f4f1ea",
+     "finish": "matte",
+     "material": "ABS"
+    },
+    {
+     "box": [
+      "60 mm",
+      "10 mm",
+      "110 mm"
+     ],
+     "at": [
+      0,
+      "8 mm",
+      "60 mm"
+     ],
+     "color": "#c9ccd0"
+    },
+    {
+     "box": [
+      "220 mm",
+      "120 mm",
+      "8 mm"
+     ],
+     "round": "3.9 mm",
+     "at": [
+      0,
+      "10 mm",
+      "4 mm"
+     ],
+     "color": "#c9ccd0"
+    }
+   ]
+  },
+  "mug": {
+   "model": "mug",
+   "at": [
+    "240 mm",
+    "70 mm",
+    0
+   ]
+  },
+  "letter_h": {
+   "at": [
+    "-120 mm",
+    "140.6 mm",
+    "232 mm"
+   ],
+   "fixed": true,
+   "opacity": 0,
+   "shapes": [
+    {
+     "box": [
+      "50 mm",
+      "66 mm",
+      "0.6 mm"
+     ],
+     "turn": [
+      "90 deg",
+      0,
+      0
+     ],
+     "text": "H",
+     "ink": "#20324a",
+     "color": "#f4f1ea",
+     "ghost": true
+    }
+   ]
+  },
+  "letter_o": {
+   "at": [
+    "-68 mm",
+    "140.6 mm",
+    "232 mm"
+   ],
+   "fixed": true,
+   "opacity": 0,
+   "shapes": [
+    {
+     "box": [
+      "50 mm",
+      "66 mm",
+      "0.6 mm"
+     ],
+     "turn": [
+      "90 deg",
+      0,
+      0
+     ],
+     "text": "O",
+     "ink": "#20324a",
+     "color": "#f4f1ea",
+     "ghost": true
+    }
+   ]
+  },
+  "letter_m": {
+   "at": [
+    "-16 mm",
+    "140.6 mm",
+    "232 mm"
+   ],
+   "fixed": true,
+   "opacity": 0,
+   "shapes": [
+    {
+     "box": [
+      "50 mm",
+      "66 mm",
+      "0.6 mm"
+     ],
+     "turn": [
+      "90 deg",
+      0,
+      0
+     ],
+     "text": "M",
+     "ink": "#20324a",
+     "color": "#f4f1ea",
+     "ghost": true
+    }
+   ]
+  },
+  "letter_6": {
+   "at": [
+    "36 mm",
+    "140.6 mm",
+    "232 mm"
+   ],
+   "fixed": true,
+   "opacity": 0,
+   "shapes": [
+    {
+     "box": [
+      "50 mm",
+      "66 mm",
+      "0.6 mm"
+     ],
+     "turn": [
+      "90 deg",
+      0,
+      0
+     ],
+     "text": "6",
+     "ink": "#20324a",
+     "color": "#f4f1ea",
+     "ghost": true
+    }
+   ]
+  },
+  "letter_5": {
+   "at": [
+    "88 mm",
+    "140.6 mm",
+    "232 mm"
+   ],
+   "fixed": true,
+   "opacity": 0,
+   "shapes": [
+    {
+     "box": [
+      "50 mm",
+      "66 mm",
+      "0.6 mm"
+     ],
+     "turn": [
+      "90 deg",
+      0,
+      0
+     ],
+     "text": "5",
+     "ink": "#20324a",
+     "color": "#f4f1ea",
+     "ghost": true
+    }
+   ]
+  },
+  "caret": {
+   "at": [
+    "-150 mm",
+    "140.2 mm",
+    "232 mm"
+   ],
+   "fixed": true,
+   "shapes": [
+    {
+     "box": [
+      "4 mm",
+      "0.6 mm",
+      "50 mm"
+     ],
+     "color": "#e8643c",
+     "ghost": true
+    }
+   ]
+  },
+  "volume_rail": {
+   "at": [
+    "0 mm",
+    "140.6 mm",
+    "140 mm"
+   ],
+   "fixed": true,
+   "shapes": [
+    {
+     "box": [
+      "240 mm",
+      "0.6 mm",
+      "8 mm"
+     ],
+     "color": "#d5d0c4",
+     "ghost": true
+    }
+   ]
+  },
+  "volume": {
+   "at": [
+    "-120 mm",
+    "140.1 mm",
+    "140 mm"
+   ],
+   "fixed": true,
+   "shapes": [
+    {
+     "box": [
+      "60 mm",
+      "0.6 mm",
+      "8 mm"
+     ],
+     "at": [
+      "30 mm",
+      0,
+      0
+     ],
+     "color": "#e8643c",
+     "ghost": true
+    }
+   ]
+  }
+ },
+ "grips": {
+  "cap_key_esc": {
+   "kind": "finger",
+   "at": [
+    0,
+    0,
+    "8.3 mm"
+   ],
+   "from": [
+    0.15,
+    -1,
+    0.7
+   ]
+  },
+  "cap_key_h": {
+   "kind": "finger",
+   "at": [
+    0,
+    0,
+    "6.5 mm"
+   ],
+   "from": [
+    0.15,
+    -1,
+    0.7
+   ]
+  },
+  "cap_key_o": {
+   "kind": "finger",
+   "at": [
+    0,
+    0,
+    "7.2 mm"
+   ],
+   "from": [
+    0.15,
+    -1,
+    0.7
+   ]
+  },
+  "cap_key_m": {
+   "kind": "finger",
+   "at": [
+    0,
+    0,
+    "6.5 mm"
+   ],
+   "from": [
+    0.15,
+    -1,
+    0.7
+   ]
+  },
+  "cap_key_6": {
+   "kind": "finger",
+   "at": [
+    0,
+    0,
+    "8.3 mm"
+   ],
+   "from": [
+    0.15,
+    -1,
+    0.7
+   ]
+  },
+  "cap_key_5": {
+   "kind": "finger",
+   "at": [
+    0,
+    0,
+    "8.3 mm"
+   ],
+   "from": [
+    0.15,
+    -1,
+    0.7
+   ]
+  },
+  "knob": {
+   "kind": "pinch",
+   "at": [
+    0,
+    0,
+    "9 mm"
+   ],
+   "from": [
+    0.35,
+    -1,
+    0.55
+   ],
+   "thumb": [
+    -1,
+    0,
+    0
+   ]
+  },
+  "design": [
+   {
+    "kind": "edge",
+    "at": [
+     "-161 mm",
+     0,
+     "2 mm"
+    ],
+    "from": [
+     -1,
+     0,
+     0
+    ],
+    "thumb": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "kind": "edge",
+    "at": [
+     "161 mm",
+     0,
+     "2 mm"
+    ],
+    "from": [
+     1,
+     0,
+     0
+    ],
+    "thumb": [
+     0,
+     0,
+     1
+    ]
+   }
+  ]
+ },
+ "camera": {
+  "from": [
+   "-12 deg",
+   "20 deg"
+  ],
+  "at": [
+   0,
+   "40 mm",
+   "125 mm"
+  ],
+  "span": "660 mm"
+ },
+ "scenes": [
+  {
+   "title": "타건해 보기",
+   "inputs": [
+    "300 mm <= all.xsize <= 340 mm"
+   ],
+   "duration": "8.7 s",
+   "expect": [
+    "design stays upright",
+    "joint of press_h over -0.5 mm",
+    "joint of knob_turn under -140 deg"
+   ],
+   "steps": [
+    {
+     "t": "0.60 s",
+     "for": "0.14 s",
+     "drive": "press_h",
+     "to": "-4 mm",
+     "grip": "cap_key_h",
+     "button": "HOM65 입력"
+    },
+    {
+     "t": "0.76 s",
+     "for": "0.16 s",
+     "drive": "press_h",
+     "to": 0,
+     "grip": "cap_key_h"
+    },
+    {
+     "t": "0.70 s",
+     "for": "0.06 s",
+     "change": "letter_h",
+     "opacity": 1
+    },
+    {
+     "t": "0.70 s",
+     "for": "0.06 s",
+     "change": "caret",
+     "shift": [
+      "57 mm",
+      0,
+      0
+     ]
+    },
+    {
+     "t": "1.22 s",
+     "for": "0.14 s",
+     "drive": "press_o",
+     "to": "-4 mm",
+     "grip": "cap_key_o"
+    },
+    {
+     "t": "1.38 s",
+     "for": "0.16 s",
+     "drive": "press_o",
+     "to": 0,
+     "grip": "cap_key_o"
+    },
+    {
+     "t": "1.32 s",
+     "for": "0.06 s",
+     "change": "letter_o",
+     "opacity": 1
+    },
+    {
+     "t": "1.32 s",
+     "for": "0.06 s",
+     "change": "caret",
+     "shift": [
+      "109 mm",
+      0,
+      0
+     ]
+    },
+    {
+     "t": "1.84 s",
+     "for": "0.14 s",
+     "drive": "press_m",
+     "to": "-4 mm",
+     "grip": "cap_key_m"
+    },
+    {
+     "t": "2.00 s",
+     "for": "0.16 s",
+     "drive": "press_m",
+     "to": 0,
+     "grip": "cap_key_m"
+    },
+    {
+     "t": "1.94 s",
+     "for": "0.06 s",
+     "change": "letter_m",
+     "opacity": 1
+    },
+    {
+     "t": "1.94 s",
+     "for": "0.06 s",
+     "change": "caret",
+     "shift": [
+      "161 mm",
+      0,
+      0
+     ]
+    },
+    {
+     "t": "2.46 s",
+     "for": "0.14 s",
+     "drive": "press_6",
+     "to": "-4 mm",
+     "grip": "cap_key_6"
+    },
+    {
+     "t": "2.62 s",
+     "for": "0.16 s",
+     "drive": "press_6",
+     "to": 0,
+     "grip": "cap_key_6"
+    },
+    {
+     "t": "2.56 s",
+     "for": "0.06 s",
+     "change": "letter_6",
+     "opacity": 1
+    },
+    {
+     "t": "2.56 s",
+     "for": "0.06 s",
+     "change": "caret",
+     "shift": [
+      "213 mm",
+      0,
+      0
+     ]
+    },
+    {
+     "t": "3.08 s",
+     "for": "0.14 s",
+     "drive": "press_5",
+     "to": "-4 mm",
+     "grip": "cap_key_5"
+    },
+    {
+     "t": "3.24 s",
+     "for": "0.16 s",
+     "drive": "press_5",
+     "to": 0,
+     "grip": "cap_key_5"
+    },
+    {
+     "t": "3.18 s",
+     "for": "0.06 s",
+     "change": "letter_5",
+     "opacity": 1
+    },
+    {
+     "t": "3.18 s",
+     "for": "0.06 s",
+     "change": "caret",
+     "shift": [
+      "265 mm",
+      0,
+      0
+     ]
+    },
+    {
+     "t": "4.70 s",
+     "for": "1.8 s",
+     "drive": "knob_turn",
+     "to": "-160 deg",
+     "grip": "knob",
+     "button": "노브로 볼륨 올리기"
+    },
+    {
+     "t": "4.70 s",
+     "for": "1.8 s",
+     "change": "volume",
+     "scale": [
+      3.4,
+      1,
+      1
+     ]
+    },
+    {
+     "t": "7.50 s",
+     "for": "0.14 s",
+     "drive": "press_esc",
+     "to": "-4 mm",
+     "grip": "cap_key_esc",
+     "button": "Esc로 지우기"
+    },
+    {
+     "t": "7.66 s",
+     "for": "0.16 s",
+     "drive": "press_esc",
+     "to": 0,
+     "grip": "cap_key_esc"
+    },
+    {
+     "t": "7.60 s",
+     "for": "0.06 s",
+     "change": "letter_h",
+     "opacity": 0
+    },
+    {
+     "t": "7.60 s",
+     "for": "0.06 s",
+     "change": "letter_o",
+     "opacity": 0
+    },
+    {
+     "t": "7.60 s",
+     "for": "0.06 s",
+     "change": "letter_m",
+     "opacity": 0
+    },
+    {
+     "t": "7.60 s",
+     "for": "0.06 s",
+     "change": "letter_6",
+     "opacity": 0
+    },
+    {
+     "t": "7.60 s",
+     "for": "0.06 s",
+     "change": "letter_5",
+     "opacity": 0
+    },
+    {
+     "t": "7.60 s",
+     "for": "0.06 s",
+     "change": "caret",
+     "shift": [
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  }
+ ]
+}

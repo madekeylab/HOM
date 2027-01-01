@@ -1,0 +1,11 @@
+partdown 3
+part "고무발" {
+  material "Silicone rubber" (density: 1150 kg/m3)
+  color "#8b8f92"
+  bought
+  designation "접착식 고무발 지름 12 mm x 2.5 mm"
+  sketch plan on xy(0.8 mm) { outline = circle(d: 12 mm) }
+  pad = extrude(plan, 2.5 mm, down: true)
+  rim = fillet(edges(pad.end, pad.sides), 0.8 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

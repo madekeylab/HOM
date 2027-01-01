@@ -1,0 +1,12 @@
+partdown 3
+part "M2.5 렌치볼트 (케이스)" {
+  material "304 stainless"
+  color "#b9bdc1"
+  bought
+  designation "ISO 4762 M2.5 x 10"
+  sketch half_plan on xz { half = polygon([[0, -7 mm], [2.25 mm, -7 mm], [2.25 mm, -4.5 mm], [1.25 mm, -4.5 mm], [1.25 mm, 5.5 mm], [0, 5.5 mm]]) }
+  body = revolve(half_plan, axis: y)
+  sketch socket_plan on xy(-5.7 mm) { hex = ngon(6, across: 2 mm) }
+  socket = cut(socket_plan, depth: 2 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
