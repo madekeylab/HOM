@@ -30,9 +30,14 @@ export_all() {
   kicad-cli pcb export drill --excellon-separate-th -o "$g/" HOM65.kicad_pcb
   (cd "$g" && python3 -c "import zipfile,glob; z=zipfile.ZipFile('../HOM65_gerber.zip','w',zipfile.ZIP_DEFLATED); [z.write(f) for f in sorted(glob.glob('*'))]")
   kicad-cli pcb export pos --format csv --units mm --side both --exclude-dnp -o "$tmp/pos.csv" HOM65.kicad_pcb
-  python3 "$here/tidy_csv.py" "$tmp/pos.csv" "$out/fabrication/HOM65_positions.csv" "$out/fabrication/HOM65_BOM.csv"
+  "$pcbpy" "$here/tidy_csv.py" "$tmp/pos.csv" "$out/fabrication/HOM65_positions.csv" "$out/fabrication/HOM65_BOM.csv" HOM65.kicad_pcb
   kicad-cli pcb render --side top -w 2400 --height 900 --zoom 2.4 -o "$out/pcb/HOM65_top.png" HOM65.kicad_pcb
   kicad-cli pcb render --side bottom -w 2400 --height 900 --zoom 2.4 -o "$out/pcb/HOM65_bottom.png" HOM65.kicad_pcb
+  # 보강판: 3D 부품에서 기판 파일을 만들어 거버로
+  mkdir -p plate "$tmp/plate"; "$pcbpy" "$here/gen_plate.py" "$here/../case/plate.part.txt" plate/HOM65_plate.kicad_pcb
+  kicad-cli pcb export gerbers --layers F.Cu,B.Cu,F.Silkscreen,F.Mask,B.Mask,Edge.Cuts -o "$tmp/plate/" plate/HOM65_plate.kicad_pcb
+  kicad-cli pcb export drill -o "$tmp/plate/" plate/HOM65_plate.kicad_pcb
+  (cd "$tmp/plate" && python3 -c "import zipfile,glob,sys; z=zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED); [z.write(f) for f in sorted(glob.glob('*'))]" "$out/fabrication/HOM65_plate_gerber.zip")
 }
 case "${1:-export}" in
   all) place; route; export_all ;;

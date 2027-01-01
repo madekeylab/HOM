@@ -1,11 +1,21 @@
 """Put the position file and the BOM into the shape assembly houses ask for.
 
-tidy_csv.py POS_IN POS_OUT BOM
+tidy_csv.py POS_IN POS_OUT BOM BOARD      (needs KiCad's Python)
 """
 import csv, re, sys
+import pcbnew
 
-pos_in, pos_out, bom = sys.argv[1:]
+pos_in, pos_out, bom, board = sys.argv[1:]
 rows = list(csv.reader(open(pos_in)))[1:]
+# Sockets are drawn around the switch and the encoder around pin A; the machine picks a part by its middle.
+b = pcbnew.LoadBoard(board)
+for r in rows:
+    fp = b.FindFootprintByReference(r[0])
+    if fp and (r[0] == "ENC1" or "MX_Hotswap" in r[2]):
+        at = [p.GetPosition() for p in fp.Pads() if p.GetNumber()]
+        mid = [(min(v) + max(v)) / 2e6 for v in ([p.x for p in at], [p.y for p in at])]
+        r[3], r[4] = f"{mid[0]:.6f}", f"{-mid[1]:.6f}"
+        if r[0] != "ENC1": r[6] = "bottom"   # the footprint belongs to the switch in front, the socket sits behind
 with open(pos_out, "w", newline="") as f:
     w = csv.writer(f, lineterminator="\n")
     w.writerow("Designator,Val,Package,Mid X,Mid Y,Rotation,Layer".split(","))

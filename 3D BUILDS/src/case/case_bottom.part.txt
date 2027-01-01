@@ -20,7 +20,7 @@ part "하부 케이스" {
   // 상하부 이음매의 가는 그림자 선
   seam_line = chamfer(edges(body.start, body.sides), 0.5 mm)
   // 기판 아래 빈 공간. 바닥은 책상과 나란하다.
-  sketch cavity_view on yz { space = polygon([[-48.4 mm, -3 mm], [-48.4 mm, -front - 7.1 mm * tan(lean) + floor], [62 mm, -front - 117.5 mm * tan(lean) + floor], [62 mm, -3 mm]]) }
+  sketch cavity_view on yz { space = polygon([[-48.4 mm, -3 mm], [-48.4 mm, -front - 7.1 mm * tan(lean) + floor], [62 mm, -front - 117.5 mm * tan(lean) + floor], [62 mm, -3 mm]], corner: [0, 3 mm, 3 mm, 0]) }
   cavity = cut(cavity_view, depth: 305.8 mm, both: true)
   cavity_corners = fillet(edges(cavity, vertical), 3 mm)
   // USB-C 플러그가 끝까지 들어가는 뒤쪽 구멍

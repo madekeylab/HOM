@@ -150,7 +150,7 @@
     {
      "title": "보강판 가공 맡기기",
      "outsourced": true,
-     "note": "기판 업체에 구리 없는 두께 {plate.thick as length} 판으로 주문할 수 있습니다.\n스위치 구멍은 {plate.cutout as length:2}, 모서리 반지름은 0.5 mm 이하로 요청하세요.",
+     "note": "기판 업체에 HOM65_plate_gerber.zip을 보내 구리 없는 FR4로 주문하세요.\n{plate.thick as length} 두께가 없으면 1.6 mm로 고르세요.\n스위치 구멍은 {plate.cutout as length:2}, 모서리 반지름은 0.5 mm입니다.",
      "do": {
       "tool": "cnc_router"
      }

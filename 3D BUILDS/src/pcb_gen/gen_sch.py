@@ -150,13 +150,19 @@ class Sheet:
 R0402, C0402 = "Resistor_SMD:R_0402_1005Metric", "Capacitor_SMD:C_0402_1005Metric"
 
 
+# Values that come from the standard range: maker's number and LCSC number.
+STOCK = {"5.1k 1%": ("0402WGF5101TCE", "C25905"), "27": ("0402WGF270JTCE", "C25100"), "10k": ("0402WGF1002TCE", "C25744"), "1k": ("0402WGF1001TCE", "C11702"),
+         "1uF": ("CL05A105KA5NQNC", "C52923"), "10uF": ("CL21A106KAYNNNE", "C15850"), "100nF": ("CL05B104KO5NNNC", "C1525"), "15pF C0G": ("0402CG150J500NT", "C1548")}
+stock = lambda val: dict(zip(("MPN", "LCSC"), STOCK[val]))
+
+
 def res(s, ref, val, x, y, rot=0, **k):
-    if rot in (0, 180): return s.sym("Device:R", ref, val, x, y, rot, R0402, rp=(2.032, -1.016), vp=(2.032, 1.524), **k)
-    return s.sym("Device:R", ref, val, x, y, rot, R0402, rp=(0, -2.54), vp=(0, 2.794), just="center", **k)
+    if rot in (0, 180): return s.sym("Device:R", ref, val, x, y, rot, R0402, stock(val), rp=(2.032, -1.016), vp=(2.032, 1.524), **k)
+    return s.sym("Device:R", ref, val, x, y, rot, R0402, stock(val), rp=(0, -2.54), vp=(0, 2.794), just="center", **k)
 
 
 def cap(s, ref, val, x, y, fp=C0402):
-    return s.sym("Device:C", ref, val, x, y, 0, fp, rp=(1.778, -2.286), vp=(1.778, 2.54), just="left")
+    return s.sym("Device:C", ref, val, x, y, 0, fp, stock(val), rp=(1.778, -2.286), vp=(1.778, 2.54), just="left")
 
 
 # ------------------------------------------------------------------ USB and power
@@ -171,7 +177,7 @@ def usb_power():
     s.local("VBUS", 62.23, y)
     s.power("PWR_FLAG", 71.12, y); s.dot(71.12, y)
     p = s.sym("Device:Polyfuse_Small", "F1", "500mA / 6V", 78.74, y, 90, "Fuse:Fuse_1206_3216Metric",
-              {"MPN": "1206L050YR", "Note": "PTC resettable, hold 0.5 A"}, rp=(0, -3.302), vp=(0, 3.302), just="center")
+              {"MPN": "1206L050YR", "LCSC": "C163512", "Note": "PTC resettable, hold 0.5 A"}, rp=(0, -3.302), vp=(0, 3.302), just="center")
     xr = max(p.values())[0]
     s.wire((xr, y), (104.14, y)); s.power("+5V", 91.44, y); s.dot(91.44, y)
     s.power("PWR_FLAG", 104.14, y)
@@ -285,7 +291,7 @@ def mcu():
     s.box(25.4, 177.8, 139.7, 243.84, "12 MHz crystal")
     y = 205.74
     xt = s.sym("Device:Crystal_GND24", "Y1", "12MHz 10pF", 81.28, y, 0, "Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm",
-               {"MPN": "ABM8-272-T3"}, rp=(0, -8.89), vp=(0, -6.35), just="center")
+               {"MPN": "ABM8-272-T3", "LCSC": "C20625731"}, rp=(0, -8.89), vp=(0, -6.35), just="center")
     s.power("GND", *xt["2"])
     for ref, pin, xx in (("C5", "1", 66.04), ("C6", "3", 99.06)):
         c = cap(s, ref, "15pF C0G", xx, 213.36); s.power("GND", *c["2"]); s.wire(c["1"], (xx, y), xt[pin])
@@ -351,7 +357,7 @@ def matrix():
         if k["ref"]:
             w = f"{k['w']:g}u"
             b = s.sym("Switch:SW_Push", k["ref"], f"{k['label']}", x + 10.16, y, 0, "HOM65:MX_Hotswap",
-                      {"MPN": "Kailh CPG151101S11", "Key": f"{k['label']} {w}"}, rp=(0, -6.35), vp=(0, 3.048), just="center")
+                      {"MPN": "CPG151101S11-16", "LCSC": "C41430893", "Key": f"{k['label']} {w}"}, rp=(0, -6.35), vp=(0, 3.048), just="center")
             s.wire((x, y), b["1"])
         else:
             s.wire((dx - 5.08, y), (dx, y)); s.label("ENC_SW", dx - 5.08, y, 180, "passive")
@@ -362,7 +368,7 @@ def matrix():
     bx, by = 38.1, 289.56
     s.box(bx, by, 220.98, 345.44, "Rotary encoder with push switch")
     e = s.sym("Device:RotaryEncoder_Switch", "ENC1", "EC11E", 104.14, 320.04, 0, "Rotary_Encoder:RotaryEncoder_Alps_EC11E-Switch_Vertical_H20mm",
-              {"MPN": "EC11E18244A5"}, rp=(0, -10.16), vp=(0, -7.62), just="center")
+              {"MPN": "EC11E18244A5", "LCSC": "C255515"}, rp=(0, -10.16), vp=(0, -7.62), just="center")
     for pin, n in (("A", "ENC_A"), ("B", "ENC_B")):
         x, y = e[pin]; s.wire((x, y), (x - 7.62, y)); s.label(n, x - 7.62, y, 180, "output")
     x, y = e["C"]; s.wire((x, y), (x - 22.86, y), (x - 22.86, y + 7.62)); s.power("GND", x - 22.86, y + 7.62)

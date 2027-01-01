@@ -21,7 +21,8 @@ info = {
     "features": {"bootmagic": True, "mousekey": True, "extrakey": True, "nkro": True, "encoder": True},
     "matrix_pins": {"rows": [pin[f"ROW{r}"] for r in range(5)], "cols": [pin[f"COL{c}"] for c in range(15)]},
     "diode_direction": "COL2ROW",
-    "encoder": {"rotary": [{"pin_a": pin["ENC_A"], "pin_b": pin["ENC_B"]}]},
+    # EC11E18244A5: 36 detents and 18 pulses a turn, so two steps of the signal per detent
+    "encoder": {"rotary": [{"pin_a": pin["ENC_A"], "pin_b": pin["ENC_B"], "resolution": 2}]},
     "layouts": {"LAYOUT": {"layout": lay}},
 }
 json.dump(info, open(f"{OUT}/keyboard.json", "w"), indent=4); open(f"{OUT}/keyboard.json", "a").write("\n")

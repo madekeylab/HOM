@@ -3,6 +3,7 @@
 
   gen_pcb.py place NETLIST OUT.kicad_pcb OUT.dsn     footprints, outline, rules, Specctra file to route
   gen_pcb.py finish OUT.kicad_pcb ROUTED.ses         bring the tracks back, pour ground, stitch
+  gen_pcb.py fields NETLIST OUT.kicad_pcb            part numbers only, tracks untouched
 """
 import math, re, sys, os
 import pcbnew
@@ -167,6 +168,18 @@ def place(net_path, out, dsn):
     print("placed", len(comps), "parts,", len(made), "nets")
 
 
+def update_fields(net_path, path):
+    """Copy part numbers from the schematic to a board that is already routed."""
+    comps, _ = netlist(net_path)
+    board = pcbnew.LoadBoard(path)
+    for ref, (_, _, _, fs, _) in comps.items():
+        fp = board.FindFootprintByReference(ref)
+        for k, v in fs.items():
+            if k in ("Footprint", "Datasheet", "Description"): continue
+            fp.SetField(k, v); fp.GetFieldByName(k).SetVisible(False)
+    pcbnew.SaveBoard(path, board)
+
+
 def finish(path, ses):
     board = pcbnew.LoadBoard(path)
     assert pcbnew.ImportSpecctraSES(board, ses)
@@ -225,4 +238,4 @@ def finish(path, ses):
 
 
 if __name__ == "__main__":
-    {"place": place, "finish": finish}[sys.argv[1]](*sys.argv[2:])
+    {"place": place, "finish": finish, "fields": update_fields}[sys.argv[1]](*sys.argv[2:])
