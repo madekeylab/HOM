@@ -11,8 +11,9 @@ final class GunModel {
     private var animation: Task<Void, Never>?
 
     private let restPose = Transform(
+        scale: [0.6, 0.6, 0.6],
         rotation: simd_quatf(angle: 0.10, axis: [0, 1, 0]),
-        translation: [0.085, -0.075, -0.30]
+        translation: [0.065, -0.075, -0.30]
     )
 
     init() {
