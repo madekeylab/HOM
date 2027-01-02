@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "메이드키 1688 주문 정리",
+  "version": "1.0.0",
+  "description": "로그인된 1688에서 내 주문을 읽어 엑셀로 만듭니다.",
+  "permissions": ["scripting", "storage"],
+  "host_permissions": ["https://air.1688.com/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "1688 주문 정리" }
+}

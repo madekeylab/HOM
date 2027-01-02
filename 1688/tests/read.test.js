@@ -53,4 +53,4 @@ test('송장별로 묶어 신고: 품명 합치기, 달러 환산, 배터리 표
 test('배송비 나누기: 합계가 항상 같음', () => {
   assert.deepEqual(C.allocate(10000, [1, 1, 1]), [3333, 3333, 3334]); assert.deepEqual(C.allocate(100, [0, 0]), [50, 50]); assert.equal(C.allocate(12345, [3, 7, 11, 0]).reduce((a, b) => a + b), 12345);
 });
-test('매장 프로그램의 china.js가 소스와 같음', () => assert.equal(require('fs').readFileSync(B.OUT, 'utf8'), B.build(), 'node 1688/build.js 를 실행하세요'));
+test('합쳐 둔 파일이 소스와 같음', () => { for (const k in B.OUT) assert.equal(require('fs').readFileSync(B.OUT[k], 'utf8'), B.build(k), 'node 1688/build.js 를 실행하세요'); });
