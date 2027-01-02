@@ -1,0 +1,8 @@
+const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path'),{spawn}=require('child_process');
+const [,,mode,...a]=process.argv;const names=fs.readdirSync('img').filter(f=>f.endsWith('.png')).map(f=>f.slice(0,-4));
+(async()=>{const srv=http.createServer((q,r)=>{if(q.url=='/'){r.setHeader('content-type','text/html;charset=utf-8');return r.end('<meta charset=utf-8><body><script src="/bundle.js"></script>')}fs.createReadStream('.'+q.url).on('error',()=>{r.statusCode=404;r.end()}).pipe(r)}).listen(0);
+const b=await chromium.launch(),p=await b.newPage();p.on('pageerror',e=>{console.error('ERR',e.message)});await p.goto('http://localhost:'+srv.address().port);await p.evaluate(n=>init(n),names);
+const fr=(i,f,n)=>p.evaluate(([i,f,n])=>renderFrame(i,f,n),[i,f,n]).then(s=>Buffer.from(s.split(',')[1],'base64'));
+if(mode=='sheet'){const[s,e,st,out]=[+a[0],+a[1],+a[2],a[3]];fs.mkdirSync(out,{recursive:true});for(let t=s;t<e-1e-6;t+=st)fs.writeFileSync(`${out}/${String(Math.round(t*1000)).padStart(5,'0')}.jpg`,await fr(Math.round(t*30),30,1))}
+else{const[s,e,out]=[+a[0],+a[1],a[2]];const ff=spawn('ffmpeg',['-v','error','-y','-f','image2pipe','-framerate','30','-c:v','mjpeg','-i','-','-c:v','libx264','-preset','medium','-crf','15','-pix_fmt','yuv420p','-vf','scale=out_color_matrix=bt709:out_range=tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-threads','1',out]);for(let i=s;i<e;i++){const d=await fr(i,30,9);if(!ff.stdin.write(d))await new Promise(r=>ff.stdin.once('drain',r))}ff.stdin.end();await new Promise(r=>ff.on('close',r))}
+await b.close();srv.close()})().catch(e=>{console.error(e);process.exit(1)});
