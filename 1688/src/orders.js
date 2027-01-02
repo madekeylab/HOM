@@ -1,4 +1,4 @@
-/* 1688 주문 목록 자료를 주문 줄로 바꾸고 엑셀로 만들기 */
+/* 구매처에서 읽은 주문(모두 같은 모양)을 주문 줄로 바꾸고 엑셀로 만들기 */
 (function (M) {
   const { str, toNum, courierIn, dateIn, makeXlsx, guessName } = M;
 
@@ -13,11 +13,14 @@
     return ways.find((w) => (w.entryIds || []).includes(str(entry.id))) || {};
   }
 
-  /** orders: page.js가 추려 준 주문. details: 주문번호 → 주문 상세에서 더 읽은 { ways, carriage, date } */
-  function from1688(orders, details = {}) {
+  const SITE = { 1688: '1688', taobao: '타오바오', pdd: '핀둬둬' };
+  const LINK = { 1688: (id) => `https://detail.1688.com/offer/${id}.html`, taobao: (id) => `https://item.taobao.com/item.htm?id=${id}`, pdd: (id) => `https://mobile.yangkeduo.com/goods.html?goods_id=${id}` };
+
+  /** orders: page-*.js가 추려 준 주문. details: 주문번호 → 주문 상세에서 더 읽은 { ways, carriage, date } */
+  function fromOrders(orders, details = {}) {
     const out = [], warn = [], seen = new Set(); let closed = 0;
     for (const o of orders) {
-      const no = str(o.id); if (!no || seen.has(no)) continue; seen.add(no);
+      const no = str(o.id), site = o.site || '1688', key = site + no; if (!no || seen.has(key)) continue; seen.add(key);
       const status = statusOf(o.status);
       if (status === '취소') { closed++; continue; }
       const d = details[no] || {}, ways = []; // 같은 송장은 한 번만
@@ -30,16 +33,16 @@
       const rows = (o.entries || []).map((e) => {
         const own = str(e.trackingNo) ? { no: str(e.trackingNo), company: (ways.find((w) => w.no === str(e.trackingNo)) || {}).company } : wayOf(e, ways);
         return {
-          site: '1688', orderNo: no, date: dayOf(o.date || d.date || o.payDate), seller: str(o.seller), status, name: str(e.name) || '(상품 이름 없음)', option: str(e.option),
+          site, orderNo: no, date: dayOf(o.date || d.date || o.payDate), seller: str(o.seller), status, name: str(e.name) || '(상품 이름 없음)', option: str(e.option),
           qty: toNum(e.qty), unitCny: toNum(e.price), shipCny: ship, trackingNo: str(own.no), courier: courierIn(own.company) || str(own.company),
-          url: /^\d+$/.test(str(e.offerId)) ? `https://detail.1688.com/offer/${e.offerId}.html` : '', refund: !!e.refund, memo: [],
+          url: /^\d+$/.test(str(e.offerId)) ? LINK[site](e.offerId) : '', refund: !!e.refund, memo: [],
         };
       });
       if (!rows.length) { warn.push(`주문 ${no}은 상품을 읽지 못했습니다.`); continue; }
       if (ways.length > 1 && rows.some((r) => !r.trackingNo)) rows.forEach((r) => { if (!r.trackingNo) r.memo.push('송장 여러 개: ' + ways.map((w) => w.no).join(' / ')); });
       const sum = rows.reduce((s, r) => s + (r.unitCny || 0) * (r.qty || 0), 0) + (ship || 0);
       if (paid && Math.abs(sum - paid) >= 0.01) rows[0].memo.push(`실제 결제 ¥${paid} (할인 등 차이 ¥${Math.round((paid - sum) * 100) / 100})`);
-      if (ship === '' && paid && Math.abs(sum - paid) >= 0.01) rows[0].memo.push('배송비 확인 필요');
+      if (ship === '' && paid && paid - sum >= 0.01) rows[0].memo.push('배송비 확인 필요');
       rows.forEach((r) => { if (r.refund) r.memo.push('환불 있음'); r.memo = r.memo.join(', '); r.issues = [!r.qty && '수량', r.unitCny === '' && '단가'].filter(Boolean); });
       out.push(...rows);
     }
@@ -53,20 +56,20 @@
   const WIDTH = [12, 10, 24, 44, 24, 8, 10, 12, 16, 12, 14, 14, 10, 10, 20, 16, 12, 24, 40, 30];
   const cell = (v) => (v === null || v === undefined ? '' : v);
   /** 배송비는 주문에 한 번만 적음(더했을 때 맞도록). 원화는 위안에 환율을 곱해 원 단위로 반올림 */
-  function table1688(items, rate) {
+  function tableOrders(items, rate) {
     let last = ''; const krw = (v) => (v === '' || v === null || v === undefined || !(rate > 0) ? '' : Math.round(v * rate));
     return items.map((i) => {
-      const first = i.orderNo !== last; last = i.orderNo;
+      const key = i.site + i.orderNo, first = key !== last; last = key;
       const sum = i.qty !== '' && i.unitCny !== '' ? Math.round(i.qty * i.unitCny * 100) / 100 : '', ship = first ? cell(i.shipCny) : '';
-      return [i.date, i.site, i.orderNo, i.name, i.option, cell(i.qty), cell(i.unitCny), sum, ship, krw(i.unitCny), krw(sum), krw(ship), rate > 0 ? rate : '', i.courier, i.trackingNo, guessName({ productName: i.name, option: i.option }), i.status, i.seller, i.url, i.memo || ''];
+      return [i.date, SITE[i.site], i.orderNo, i.name, i.option, cell(i.qty), cell(i.unitCny), sum, ship, krw(i.unitCny), krw(sum), krw(ship), rate > 0 ? rate : '', i.courier, i.trackingNo, guessName({ productName: i.name, option: i.option }), i.status, i.seller, i.url, i.memo || ''];
     });
   }
-  const excel1688 = (items, rate) => makeXlsx(HEAD, table1688(items, rate), WIDTH);
+  const excelOrders = (items, rate) => makeXlsx(HEAD, tableOrders(items, rate), WIDTH);
   /** 상품값 + 배송비 합계 */
-  function total1688(items, rate) {
-    const t = table1688(items, rate), add = (a, b) => t.reduce((s, r) => s + (Number(r[a]) || 0) + (Number(r[b]) || 0), 0);
+  function totalOrders(items, rate) {
+    const t = tableOrders(items, rate), add = (a, b) => t.reduce((s, r) => s + (Number(r[a]) || 0) + (Number(r[b]) || 0), 0);
     return { cny: Math.round(add(7, 8) * 100) / 100, krw: add(10, 11) };
   }
 
-  Object.assign(M, { from1688, table1688, excel1688, total1688, HEAD1688: HEAD });
+  Object.assign(M, { fromOrders, tableOrders, excelOrders, totalOrders, HEAD_ORDERS: HEAD });
 })(globalThis.MKC = globalThis.MKC || {});

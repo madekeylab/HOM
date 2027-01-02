@@ -143,7 +143,7 @@
       const t2 = all.match(/(?:运单号码?|快递单号|物流单号|物流编号)\s*[:：]?\s*([A-Z]{0,4}\d{9,20})/i) || [];
       const ship = all.match(/运费(?!险)[^\d\n¥￥]{0,6}\n?\s*[¥￥]?\s*(\d+(?:\.\d+)?)/), pay = all.match(/实付[^\d\n]{0,10}\n?\s*[¥￥]?\s*(\d[\d,]*(?:\.\d+)?)/);
       const base = { site: siteIn(all) || site, orderNo, date, seller: '', trackingNo: (t[2] || t2[1] || '').toUpperCase(), courier: courierIn(t[1] || (t2[1] ? all : '')), status: '' };
-      let cur = null; const items = [];
+      let cur = null, price = false; const items = []; // price: 바로 앞 줄이 가격
       for (const raw of b) {
         let l = raw;
         if (ORDER_RE.test(l) || /\d{9,}/.test(l) || (dateIn(l) && l.length <= 25)) continue; // 주문번호 · 송장 · 날짜 줄
@@ -161,7 +161,8 @@
             if (rest.length > cur.name.length && !cur.option) { cur.pre = cur.name; cur.name = rest; } else cur.option = [cur.option, rest].filter(Boolean).join(' ');
           }
         }
-        if (mp && cur && cur.unitCny === '') cur.unitCny = toNum(mp[1]);
+        if (mp && cur && (cur.unitCny === '' || (price && cur.qty === '' && toNum(mp[1]) < cur.unitCny))) cur.unitCny = toNum(mp[1]); // 원래 가격 다음 줄의 할인 가격
+        price = !!mp && !mq;
         if (cur && cur.qty === '' && (mq || (bare && cur.unitCny !== ''))) cur.qty = Number((mq || bare)[1]);
       }
       const good = items.filter((x) => x.unitCny !== '' || x.qty !== '');

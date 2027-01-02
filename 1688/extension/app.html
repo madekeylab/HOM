@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>1688 주문 정리</title>
+<title>중국 주문 정리</title>
 <style>
   :root { color-scheme: light dark; --line: light-dark(#dcdfe4, #3a3f47); --soft: light-dark(#f5f6f8, #23262b); --sub: light-dark(#5b6470, #a5adb8); --main: #1f6feb; }
   body { margin: 0; font: 15px/1.5 system-ui, "Malgun Gothic", sans-serif; background: light-dark(#fff, #181a1e); color: light-dark(#1b1f24, #e8eaed); }
@@ -10,7 +10,8 @@
   h1 { font-size: 22px; margin: 0 0 18px; }
   .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   select, button, input { font: inherit; padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; }
-  input { width: 90px; text-align: right; } .row label { white-space: nowrap; }
+  #rate { width: 90px; text-align: right; }
+  fieldset { border: 0; margin: 0 0 12px; padding: 0; } legend { float: left; margin-right: 6px; font-weight: 600; } fieldset label { cursor: pointer; } .row label { white-space: nowrap; }
   select option { color: #1b1f24; background: #fff; }
   button { cursor: pointer; } button:disabled { opacity: .5; cursor: default; }
   button.main { background: var(--main); border-color: var(--main); color: #fff; font-weight: 600; }
@@ -27,7 +28,13 @@
 </head>
 <body>
 <main>
-  <h1>1688 주문 정리</h1>
+  <h1>중국 주문 정리</h1>
+  <fieldset class="row">
+    <legend>구매처</legend>
+    <label><input type="checkbox" name="site" value="1688" checked> 1688</label>
+    <label><input type="checkbox" name="site" value="taobao" checked> 타오바오</label>
+    <label><input type="checkbox" name="site" value="pdd" checked> 핀둬둬</label>
+  </fieldset>
   <div class="row">
     <select id="period" aria-label="기간">
       <option value="week">최근 1주</option>
@@ -39,6 +46,7 @@
     <button class="main" id="go">주문 읽어서 엑셀 만들기</button>
     <button id="stop" hidden>멈추기</button>
     <button id="save" hidden>엑셀 다시 저장</button>
+    <button id="shape" hidden>화면 구조 파일 저장</button>
   </div>
   <p id="state" role="status"></p>
   <progress id="bar" hidden></progress>
@@ -47,7 +55,12 @@
   <div class="wrap" id="wrap" hidden><table><thead></thead><tbody></tbody></table></div>
 </main>
 <script src="mkc.js"></script>
-<script src="page.js"></script>
+<script src="page-1688.js"></script>
+<script src="page-taobao.js"></script>
+<script src="page-pdd.js"></script>
+<script src="shape.js"></script>
+<script src="tab.js"></script>
+<script src="sites.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
