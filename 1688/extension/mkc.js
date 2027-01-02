@@ -187,18 +187,24 @@
     return { items: out, warn };
   }
 
-  const HEAD = ['주문일', '구매처', '주문번호', '상품', '옵션', '수량', '위안 단가', '위안 합계', '주문 배송비(위안)', '택배사', '중국 송장번호', '신고 품명', '상태', '판매자', '상품 링크', '메모'];
-  const WIDTH = [12, 10, 24, 44, 24, 8, 10, 12, 16, 10, 20, 16, 12, 24, 40, 30];
+  const HEAD = ['주문일', '구매처', '주문번호', '상품', '옵션', '수량', '위안 단가', '위안 합계', '주문 배송비(위안)', '원화 단가', '원화 합계', '주문 배송비(원)', '적용 환율', '택배사', '중국 송장번호', '신고 품명', '상태', '판매자', '상품 링크', '메모'];
+  const WIDTH = [12, 10, 24, 44, 24, 8, 10, 12, 16, 12, 14, 14, 10, 10, 20, 16, 12, 24, 40, 30];
   const cell = (v) => (v === null || v === undefined ? '' : v);
-  /** 배송비는 주문에 한 번만 적음(더했을 때 맞도록) */
-  function table1688(items) {
-    let last = '';
+  /** 배송비는 주문에 한 번만 적음(더했을 때 맞도록). 원화는 위안에 환율을 곱해 원 단위로 반올림 */
+  function table1688(items, rate) {
+    let last = ''; const krw = (v) => (v === '' || v === null || v === undefined || !(rate > 0) ? '' : Math.round(v * rate));
     return items.map((i) => {
       const first = i.orderNo !== last; last = i.orderNo;
-      return [i.date, i.site, i.orderNo, i.name, i.option, cell(i.qty), cell(i.unitCny), i.qty && i.unitCny ? Math.round(i.qty * i.unitCny * 100) / 100 : '', first ? cell(i.shipCny) : '', i.courier, i.trackingNo, guessName({ productName: i.name, option: i.option }), i.status, i.seller, i.url, i.memo || ''];
+      const sum = i.qty !== '' && i.unitCny !== '' ? Math.round(i.qty * i.unitCny * 100) / 100 : '', ship = first ? cell(i.shipCny) : '';
+      return [i.date, i.site, i.orderNo, i.name, i.option, cell(i.qty), cell(i.unitCny), sum, ship, krw(i.unitCny), krw(sum), krw(ship), rate > 0 ? rate : '', i.courier, i.trackingNo, guessName({ productName: i.name, option: i.option }), i.status, i.seller, i.url, i.memo || ''];
     });
   }
-  const excel1688 = (items) => makeXlsx(HEAD, table1688(items), WIDTH);
+  const excel1688 = (items, rate) => makeXlsx(HEAD, table1688(items, rate), WIDTH);
+  /** 상품값 + 배송비 합계 */
+  function total1688(items, rate) {
+    const t = table1688(items, rate), add = (a, b) => t.reduce((s, r) => s + (Number(r[a]) || 0) + (Number(r[b]) || 0), 0);
+    return { cny: Math.round(add(7, 8) * 100) / 100, krw: add(10, 11) };
+  }
 
-  Object.assign(M, { from1688, table1688, excel1688, HEAD1688: HEAD });
+  Object.assign(M, { from1688, table1688, excel1688, total1688, HEAD1688: HEAD });
 })(globalThis.MKC = globalThis.MKC || {});

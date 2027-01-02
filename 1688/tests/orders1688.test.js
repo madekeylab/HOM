@@ -23,6 +23,12 @@ test('못 읽은 값은 0이나 1로 채우지 않음', () => {
 test('밀리초 날짜는 중국 시각으로', () => assert.equal(C.from1688([o('1', { date: String(Date.UTC(2026, 11, 1, 17)) })]).items[0].date, '2026-12-02'));
 test('만든 표를 매장 프로그램이 다시 읽음', () => {
   const { items } = C.from1688([o('4000000000000000001', { paid: 47, ways: [{ no: '770000000000001', company: '申通' }], entries: [e('1'), e('2', { option: '黑色' })] })]);
-  const back = C.parse([C.HEAD1688, ...C.table1688(items)].map((r) => r.join('\t')).join('\n'), '1688').items;
+  const back = C.parse([C.HEAD1688, ...C.table1688(items, 195)].map((r) => r.join('\t')).join('\n'), '1688').items;
   assert.deepEqual(back.map((i) => [i.orderNo, i.trackingNo, i.qty, i.unitCny, i.shipCny, i.option]), [['4000000000000000001', '770000000000001', 2, 10.5, 5, '白色'], ['4000000000000000001', '770000000000001', 2, 10.5, 0, '黑色']]);
+});
+test('원화는 환율을 곱하고, 모르는 값은 비우고, 배송비는 한 번만 더함', () => {
+  const { items } = C.from1688([o('1', { paid: 47, entries: [e('1'), e('2')] }), o('2', { carriage: null, entries: [e('1', { price: '' })] })]);
+  const k = C.table1688(items, 195.5).map((r) => r.slice(9, 13));
+  assert.deepEqual(k, [[2053, 4106, 978, 195.5], [2053, 4106, '', 195.5], ['', '', '', 195.5]]);
+  assert.deepEqual(C.total1688(items, 195.5), { cny: 47, krw: 9190 });
 });

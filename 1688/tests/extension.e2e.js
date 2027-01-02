@@ -36,7 +36,8 @@ customElements.define('d-root',class extends HTMLElement{constructor(){super();t
   await app.waitForSelector('#go:not([disabled])');
   const body = rows.slice(1), by = (k) => body.find((r) => r[3] === '测试键盘 ' + k);
   assert.equal(body.length, N - 1); assert.equal(by(4), undefined);
-  assert.equal(by(0)[10], '770000000000000'); assert.equal(by(0)[9], '顺丰'); assert.match(by(1)[10], /^7800000/); assert.equal(by(1)[9], '中通'); assert.equal(by(2)[10], 'SF0000000003'); assert.equal(by(2)[9], '顺丰'); assert.equal(by(3)[10] || '', ''); assert.equal(Number(by(6)[8]), 5);
+  assert.equal(by(0)[14], '770000000000000'); assert.equal(by(0)[13], '顺丰'); assert.match(by(1)[14], /^7800000/); assert.equal(by(1)[13], '中通'); assert.equal(by(2)[14], 'SF0000000003'); assert.equal(by(2)[13], '顺丰'); assert.equal(by(3)[14] || '', ''); assert.equal(Number(by(6)[8]), 5); assert.deepEqual(by(0).slice(9, 13).map(Number), [2048, 4095, 975, 195]);
+  await app.fill('#rate', '200'); assert.match(await app.textContent('#sum'), /¥572 = 114,400원/);
   assert.ok(!JSON.stringify(rows).includes('SECRET')); assert.ok(!(await app.content()).includes('SECRET'));
   const first = details; console.log('상세 연 횟수', first, '| 상태:', await app.textContent('#state'), '| 안내:', await app.textContent('#warn'));
   await app.screenshot({ path: path.join(process.env.SHOT || dir, 'app.png') });
