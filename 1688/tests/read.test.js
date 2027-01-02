@@ -1,5 +1,5 @@
-/* 중국 주문 읽기 시험: node --test tests/china.test.js  (주문번호·송장·가게는 모두 지어낸 값) */
-const test = require('node:test'), assert = require('node:assert'), C = require('../assets/china.js');
+/* 주문 읽기 시험: node --test 1688/tests/read.test.js  (주문번호·송장·가게는 모두 지어낸 값) */
+const test = require('node:test'), assert = require('node:assert'), B = require('../build.js'), C = B.load();
 const pick = (x, ...k) => k.map((i) => x[i]);
 
 test('기존 주문내역 시트 형식 (물품·색상·갯수·가격·한화)', () => {
@@ -53,3 +53,4 @@ test('송장별로 묶어 신고: 품명 합치기, 달러 환산, 배터리 표
 test('배송비 나누기: 합계가 항상 같음', () => {
   assert.deepEqual(C.allocate(10000, [1, 1, 1]), [3333, 3333, 3334]); assert.deepEqual(C.allocate(100, [0, 0]), [50, 50]); assert.equal(C.allocate(12345, [3, 7, 11, 0]).reduce((a, b) => a + b), 12345);
 });
+test('매장 프로그램의 china.js가 소스와 같음', () => assert.equal(require('fs').readFileSync(B.OUT, 'utf8'), B.build(), 'node 1688/build.js 를 실행하세요'));

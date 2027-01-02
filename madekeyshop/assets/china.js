@@ -1,13 +1,8 @@
-/*
- * 중국 주문 도우미 (china.html에서 사용)
- *  - 1688 · 타오바오 · 핀둬둬 주문을 엑셀/CSV/표/복사한 화면 글자에서 읽기
- *  - 엑셀(.xlsx) 만들기: 주문번호·송장번호가 숫자로 바뀌어 뒷자리가 깨지지 않도록 글자로 저장
- *  - 중한E젯(cnkred.com) 입고등록(包裹预报) 칸 채우기 버튼 만들기
- */
-(function (root) {
+/* 자동으로 만든 파일입니다. 1688/src를 고친 뒤 node 1688/build.js 를 실행하세요. */
+/* 글자 다듬기: 번호, 날짜, 택배사, 구매처 알아보기 */
+(function (M) {
   const COURIERS = ['顺丰', '中通', '圆通', '申通', '韵达', '极兔', '京东', '邮政', 'EMS', '德邦', '百世', '天天', '丰网', '菜鸟', '跨越', '安能', '壹米滴答', '优速', '宅急送'];
   const COURIER_KO = { 순펑: '顺丰', SF: '顺丰', ZTO: '中通', 중통: '中通', YTO: '圆通', 원통: '圆通', STO: '申通', 신통: '申通', 윈다: '韵达', YUNDA: '韵达', 'J&T': '极兔', JT: '极兔', 징둥: '京东', JD: '京东' };
-  const CNKRED = 'https://www.cnkred.com/';
 
   // ---------------- 글자 다듬기 ----------------
   const str = (v) => String(v ?? '').replace(/[\u200b\ufeff]/g, '').trim();
@@ -35,7 +30,30 @@
   }
   const siteIn = (s) => (/1688|阿里/.test(s) ? '1688' : /拼多多|핀둬둬|yangkeduo|pinduoduo|^pdd$/i.test(s) ? 'pdd' : /淘宝|天猫|타오바오|티몰|taobao|tmall/i.test(s) ? 'taobao' : '');
 
-  // ---------------- 표 읽기 ----------------
+  Object.assign(M, { COURIERS, str, toNum, digitsOf, longNo, courierIn, dateIn, siteIn });
+})(globalThis.MKC = globalThis.MKC || {});
+
+/* 주문 줄 공통 마무리: 빠진 단가 계산, 확인할 칸 표시 */
+(function (M) {
+  /** 빠진 값 채우기 + 확인이 필요한 줄 표시 */
+  function finish(items, warn) {
+    const count = {}; items.forEach((x) => { if (x.orderNo) count[x.orderNo] = (count[x.orderNo] || 0) + 1; });
+    items.forEach((x) => {
+      if (x.unitCny === '' && x.total !== '' && x.qty && (count[x.orderNo] || 1) === 1) x.unitCny = Math.round(Math.max(0, x.total - x.shipCny) / x.qty * 100) / 100;
+      x.name = x.name.replace(/\s+/g, ' ').slice(0, 200); x.option = x.option.replace(/\s+/g, ' ').slice(0, 200);
+      x.issues = [!x.qty && '수량', x.unitCny === '' && '단가'].filter(Boolean);
+      delete x.total; delete x.status;
+    });
+    return { items, warn };
+  }
+
+  Object.assign(M, { finish });
+})(globalThis.MKC = globalThis.MKC || {});
+
+/* 표(엑셀 · CSV · 붙여 넣은 표)에서 주문 읽기 */
+(function (M) {
+  const { str, toNum, digitsOf, longNo, courierIn, dateIn, siteIn, finish } = M;
+
   /** 탭 또는 쉼표로 나뉜 표. 따옴표 안의 줄바꿈 지원 */
   function splitTable(text) {
     text = String(text).replace(/^\ufeff/, '').replace(/\r\n?/g, '\n');
@@ -94,7 +112,13 @@
     return finish(out, warn);
   }
 
-  // ---------------- 화면에서 복사한 글자 읽기 ----------------
+  Object.assign(M, { splitTable, fromTable });
+})(globalThis.MKC = globalThis.MKC || {});
+
+/* 주문 화면에서 복사한 글자에서 주문 읽기 */
+(function (M) {
+  const { COURIERS, str, toNum, courierIn, dateIn, siteIn, finish } = M;
+
   const ORDER_RE = /(?:订单编号|订单号)\s*[:：]?\s*([\d-]{8,})/;
   const NOISE = /还剩|自动确认|交易快照|申请售后|退款|退货|查看|确认收货|联系|再次购买|再来一单|加入购物车|评价|删除|投诉|复制|待付款|待发货|待收货|卖家已发货|买家已付款|交易成功|交易关闭|已签收|运输中|订单详情|订单状态|延长收货|支付宝|支付方式|付款时间|发货时间|成交时间|创建时间|下单时间|拼单时间|收货人|收货地址|手机|商品总价|优惠|红包|开票|发票|客服|催发货|7天无理由|运费险|假一赔|正品|包邮$|先用后付|极速退|转卖|更多|实付|实收|合计|总计|总价|运费|官方电话|物流|快递|共\s*\d+\s*件/;
   const OPT = /^(颜色|颜色分类|规格|型号|尺寸|尺码|款式|套餐|套餐类型|轴体|轴|键盘|配列|适用|材质|数量规格|选项|版本|电压|线径|重量)[^:：]{0,8}[:：]/;
@@ -147,25 +171,11 @@
     return finish(out, warn);
   }
 
-  /** 빠진 값 채우기 + 확인이 필요한 줄 표시 */
-  function finish(items, warn) {
-    const count = {}; items.forEach((x) => { if (x.orderNo) count[x.orderNo] = (count[x.orderNo] || 0) + 1; });
-    items.forEach((x) => {
-      if (x.unitCny === '' && x.total !== '' && x.qty && (count[x.orderNo] || 1) === 1) x.unitCny = Math.round(Math.max(0, x.total - x.shipCny) / x.qty * 100) / 100;
-      x.name = x.name.replace(/\s+/g, ' ').slice(0, 200); x.option = x.option.replace(/\s+/g, ' ').slice(0, 200);
-      x.issues = [!x.qty && '수량', x.unitCny === '' && '단가'].filter(Boolean);
-      delete x.total; delete x.status;
-    });
-    return { items, warn };
-  }
+  Object.assign(M, { fromText });
+})(globalThis.MKC = globalThis.MKC || {});
 
-  function parse(text, site) {
-    if (!str(text)) return { items: [], warn: [] };
-    const table = fromTable(splitTable(text), site);
-    return table && table.items.length ? table : fromText(text, site);
-  }
-
-  // ---------------- 엑셀 파일 ----------------
+/* 엑셀(.xlsx) 읽기와 만들기. 번호가 3.2E+18로 깨지지 않도록 글자로 저장 */
+(function (M) {
   async function inflate(bytes) {
     return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
   }
@@ -204,17 +214,6 @@
     }
     return out;
   }
-  async function parseFile(file, site) {
-    const buf = await file.arrayBuffer(), b = new Uint8Array(buf);
-    if (b[0] === 0x50 && b[1] === 0x4b) {
-      let best = null;
-      for (const rows of await readXlsx(buf)) { const r = fromTable(rows, site); if (r && (!best || r.items.length > best.items.length)) best = r; }
-      return best || { items: [], warn: ['상품 이름과 수량 제목이 있는 표를 찾지 못했습니다.'] };
-    }
-    if (b[0] === 0xd0 && b[1] === 0xcf) throw new Error('예전 엑셀(.xls) 파일입니다. 엑셀에서 열어 .xlsx로 다시 저장한 뒤 올려 주세요');
-    let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { text = new TextDecoder('gbk').decode(b); } // 중국 사이트 CSV는 GBK가 많음
-    return parse(text, site);
-  }
 
   const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
   const crc32 = (b) => { let c = 0xffffffff; for (const x of b) c = CRC[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -243,7 +242,36 @@
     return new Blob([...local, ...central, new Uint8Array(end.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   }
 
-  // ---------------- 배대지 신고 ----------------
+  Object.assign(M, { readXlsx, makeXlsx });
+})(globalThis.MKC = globalThis.MKC || {});
+
+/* 붙여 넣은 글자나 파일의 형식을 알아서 골라 읽기 */
+(function (M) {
+  const { str, splitTable, fromTable, fromText, readXlsx } = M;
+
+  function parse(text, site) {
+    if (!str(text)) return { items: [], warn: [] };
+    const table = fromTable(splitTable(text), site);
+    return table && table.items.length ? table : fromText(text, site);
+  }
+
+  async function parseFile(file, site) {
+    const buf = await file.arrayBuffer(), b = new Uint8Array(buf);
+    if (b[0] === 0x50 && b[1] === 0x4b) {
+      let best = null;
+      for (const rows of await readXlsx(buf)) { const r = fromTable(rows, site); if (r && (!best || r.items.length > best.items.length)) best = r; }
+      return best || { items: [], warn: ['상품 이름과 수량 제목이 있는 표를 찾지 못했습니다.'] };
+    }
+    if (b[0] === 0xd0 && b[1] === 0xcf) throw new Error('예전 엑셀(.xls) 파일입니다. 엑셀에서 열어 .xlsx로 다시 저장한 뒤 올려 주세요');
+    let text; try { text = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { text = new TextDecoder('gbk').decode(b); } // 중국 사이트 CSV는 GBK가 많음
+    return parse(text, site);
+  }
+
+  Object.assign(M, { parse, parseFile });
+})(globalThis.MKC = globalThis.MKC || {});
+
+/* 배대지 신고: 품명 추측, 송장별 묶기, 배송비 나누기 */
+(function (M) {
   const DECLARE = [ // 상품명 낱말 → 신고 품명
     [/键帽|키캡(?!.*키링)|XDA/i, '键帽'], [/钥匙扣|키링/, '钥匙扣'], [/耗材|필라멘트|PLA|PETG/i, '3D打印耗材'], [/鼠标|마우스/, '鼠标'], [/轴体|开关|스위치|리니어|택타일|[축軸轴]\s*($|\s|\()/, '键盘轴体'], [/键盘|키보드|유선|3모드|3채널/, '键盘'], [/包装袋|자봉|폴리백|지퍼백/, '包装袋'],
   ];
@@ -271,7 +299,12 @@
     return weights.map((w, i) => { const v = i === weights.length - 1 ? left : Math.round(total * (sum ? w / sum : 1 / weights.length)); left -= v; return v; });
   }
 
-  // ---------------- 중한E젯 칸 채우기 ----------------
+  Object.assign(M, { guessName, hasBattery, parcels, allocate });
+})(globalThis.MKC = globalThis.MKC || {});
+
+/* 중한E젯(cnkred.com) 입고등록(包裹预报) 칸 채우기 버튼. 제출은 누르지 않음 */
+(function (M) {
+  const CNKRED = 'https://www.cnkred.com/';
   const forecastUrl = (group) => CNKRED + 'user.php?act=addwg#mk=' + encodeURIComponent(JSON.stringify(group));
   /*
    * 북마크 버튼으로 중한E젯 화면 안에서 실행되는 함수. 바깥 변수를 쓰면 안 됨.
@@ -329,6 +362,5 @@
   }
   const bookmarklet = () => 'javascript:' + encodeURIComponent('(' + fillCnkred.toString().replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '').replace(/\n\s*/g, '\n') + ')()');
 
-  const api = { COURIERS, CNKRED, parse, parseFile, readXlsx, makeXlsx, parcels, allocate, guessName, hasBattery, courierIn, dateIn, longNo, forecastUrl, bookmarklet };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MKC = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+  Object.assign(M, { CNKRED, forecastUrl, bookmarklet });
+})(globalThis.MKC = globalThis.MKC || {});

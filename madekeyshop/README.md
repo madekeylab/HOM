@@ -48,14 +48,13 @@ madekeyshop/
 │  ├─ api.js        데이터 연결 (구글 서버 / 데모 모드)
 │  ├─ common.js     서비스 목록, 제품 분류와 항목, 구매처 정의, 공통 기능
 │  ├─ work.js       의뢰서 · 예약 창, 할 일 계산, 문자 문구, 예약 종류 · 검사 항목 목록
-│  ├─ china.js      중국 주문 읽기, 엑셀 만들기, 중한E젯 채우기 버튼
+│  ├─ china.js      중국 주문 도우미 (자동 생성: ../1688/src를 고치고 node 1688/build.js)
 │  └─ style.css     공통 디자인
 ├─ apps-script/
 │  ├─ Code.gs        구글 서버 코드
 │  └─ appsscript.json  서버 권한·배포 설정
 ├─ samples/sample-data.js   데모용 예시 데이터
 ├─ tests/server.test.js     서버 시험 (node --test tests/server.test.js)
-├─ tests/china.test.js      중국 주문 읽기 시험 (node --test tests/china.test.js)
 └─ docs/
    ├─ 설치가이드.md     구글 연동 · 결제 · 웹에 올리기
    ├─ 구매처_가이드.md   핀둬둬 · 1688 · 타오바오 · 쿠팡 재주문 방법과 한계
