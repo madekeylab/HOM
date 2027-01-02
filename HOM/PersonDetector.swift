@@ -61,7 +61,7 @@ final class PersonDetector {
 
     // MARK: Skeleton
 
-    private static let jointNames: [VNHumanBodyPoseObservation.JointName: Joint] = [
+    private static let jointNames: [VNHumanBodyPoseObservation.JointName: BodyJoint] = [
         .nose: .nose, .leftEye: .leftEye, .rightEye: .rightEye,
         .leftEar: .leftEar, .rightEar: .rightEar, .neck: .neck,
         .leftShoulder: .leftShoulder, .rightShoulder: .rightShoulder,
@@ -80,14 +80,14 @@ final class PersonDetector {
 
         // Vision returns 0...1 on both axes; restore the aspect ratio to measure distances.
         let aspect = Double(CVPixelBufferGetWidth(image)) / Double(CVPixelBufferGetHeight(image))
-        let aim = Point(x: 0.5 * aspect, y: 0.5)
+        let aim = ImagePoint(x: 0.5 * aspect, y: 0.5)
         var best: HitZone?
         for person in request.results ?? [] {
             guard let recognized = try? person.recognizedPoints(.all) else { continue }
-            var joints: [Joint: Point] = [:]
+            var joints: [BodyJoint: ImagePoint] = [:]
             for (name, point) in recognized where point.confidence >= minimumConfidence {
                 guard let joint = jointNames[name] else { continue }
-                joints[joint] = Point(x: point.location.x * aspect, y: point.location.y)
+                joints[joint] = ImagePoint(x: point.location.x * aspect, y: point.location.y)
             }
             switch PoseHitTest.zone(at: aim, joints: joints) {
             case .head: return .head

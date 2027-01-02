@@ -159,16 +159,16 @@ final class MatchTests: XCTestCase {
 
 final class PoseHitTestTests: XCTestCase {
     /// Standing person, y up, about 8 units tall.
-    private let person: [Joint: Point] = [
-        .nose: Point(x: 0, y: 7.4), .leftEar: Point(x: -0.35, y: 7.5), .rightEar: Point(x: 0.35, y: 7.5),
-        .neck: Point(x: 0, y: 6.5), .root: Point(x: 0, y: 4.2),
-        .leftShoulder: Point(x: -0.9, y: 6.4), .rightShoulder: Point(x: 0.9, y: 6.4),
-        .leftHip: Point(x: -0.5, y: 4.2), .rightHip: Point(x: 0.5, y: 4.2),
-        .leftKnee: Point(x: -0.5, y: 2.2), .leftAnkle: Point(x: -0.5, y: 0.3),
-        .rightKnee: Point(x: 0.5, y: 2.2), .rightAnkle: Point(x: 0.5, y: 0.3),
+    private let person: [BodyJoint: ImagePoint] = [
+        .nose: ImagePoint(x: 0, y: 7.4), .leftEar: ImagePoint(x: -0.35, y: 7.5), .rightEar: ImagePoint(x: 0.35, y: 7.5),
+        .neck: ImagePoint(x: 0, y: 6.5), .root: ImagePoint(x: 0, y: 4.2),
+        .leftShoulder: ImagePoint(x: -0.9, y: 6.4), .rightShoulder: ImagePoint(x: 0.9, y: 6.4),
+        .leftHip: ImagePoint(x: -0.5, y: 4.2), .rightHip: ImagePoint(x: 0.5, y: 4.2),
+        .leftKnee: ImagePoint(x: -0.5, y: 2.2), .leftAnkle: ImagePoint(x: -0.5, y: 0.3),
+        .rightKnee: ImagePoint(x: 0.5, y: 2.2), .rightAnkle: ImagePoint(x: 0.5, y: 0.3),
     ]
     private func zone(_ x: Double, _ y: Double) -> HitZone? {
-        PoseHitTest.zone(at: Point(x: x, y: y), joints: person)
+        PoseHitTest.zone(at: ImagePoint(x: x, y: y), joints: person)
     }
 
     func testZones() {
@@ -177,6 +177,6 @@ final class PoseHitTestTests: XCTestCase {
         XCTAssertEqual(zone(-0.5, 1.5), .body)
         XCTAssertNil(zone(2.5, 5.5))
         XCTAssertNil(zone(0, 9))
-        XCTAssertNil(PoseHitTest.zone(at: Point(x: 0, y: 0), joints: [:]))
+        XCTAssertNil(PoseHitTest.zone(at: ImagePoint(x: 0, y: 0), joints: [:]))
     }
 }
